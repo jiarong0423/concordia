@@ -31,7 +31,7 @@ One person, no Rovo and no MCP needed. You are a Jira site administrator who hol
 
 | Criterion | Where to look |
 |---|---|
-| Technological implementation | [Rovo, MCP and Teamwork Graph](#rovo-mcp-and-teamwork-graph) · [app README](forge-app/README.md) · [threat model](docs/THREAT_MODEL.md) |
+| Technological implementation | [How it fits together](#how-it-fits-together) · [Rovo, MCP and Teamwork Graph](#rovo-mcp-and-teamwork-graph) · [app README](forge-app/README.md) · [threat model](docs/THREAT_MODEL.md) |
 | Design | [What you see](#what-you-see): one panel, whose turn it is, one solid button |
 | Potential impact | [The problem](#the-problem): any fixed-order release where one person can be away |
 | Innovation | [What you see](#what-you-see): assistant seats that verify privately and never approve · [MCP tool rules](skills/concordia-mcp/SKILL.md) |
@@ -63,6 +63,69 @@ then a **Publish record** that a person fills in after publishing. Concordia doe
 - **All releases** with **Waiting on** and recently released videos; on the Board, **Open points**, **Send reminder** and **Decided before**; Jira write-back (comment, properties, sub-tasks), Teamwork Graph goals and teams, and a SHA-256 hash-chained record kept in the app's own storage (a local anchor checks it while a request is open; when a decision ends, its newest entry is also put on the Jira issue as an anchor).
 
 The panel calls a proposal a **request**, conditions **requirements** and sign-off **approval**. A general setup with seven departments (Product, Engineering, QA, Security, Legal, Marketing, Support) is available at deployment time via the developer Forge variable `CONCORDIA_PROFILE=general` (installers cannot switch profiles in the panel).
+
+## How it fits together
+
+The same three pictures as images: [architecture](docs/images/architecture.png) · [five sign-offs](docs/images/five_step_flow.png) · [who signs off](docs/images/seat_map.png).
+
+### Architecture
+
+Every way in reaches one service layer, so the same rules apply to a person in the panel, a Rovo agent and an outside assistant. Everything runs on Atlassian Forge; the manifest declares no external network permission.
+
+```mermaid
+flowchart TB
+  P["Jira issue panel<br/>people approve here"] --> S
+  R["4 Rovo agents, 1 skill<br/>verify and draft"] --> S
+  M["Atlassian MCP, 31 tools<br/>your own assistant"] --> S
+  V["2 workflow validators"] --> S
+  T["Scheduled triggers"] --> S
+  S["One service layer<br/>identity · admission gate · sign-off chain<br/>release time by fixed rules · assistant seats · record"]
+  S --> SQL[("Forge SQL<br/>SHA-256 hash chain")]
+  S --> KV["Key-value storage"]
+  S --> RT["Realtime"]
+  S --> J["Jira: mention comments,<br/>properties, sub-tasks"]
+  S --> TG["Teamwork Graph<br/>read only"]
+```
+
+### Five sign-offs
+
+```mermaid
+flowchart TB
+  N["Each role states what it needs"] --> W["One release time, from fixed rules"]
+  W --> A["1 Cross-review"] --> B["2 PM draft review"] --> C["3 Final cut and subtitles"] --> D["4 Release sign-off"] --> E["5 Double review"] --> PUB["Publish record<br/>a person publishes, then records it"]
+  A & B & C & D & E -. "send back with a reason" .-> X["Earlier approvals voided<br/>release re-planned"]
+  X -. "new version or Ready for review" .-> A
+  DEP["PM on announced leave:<br/>the deputy signs as Stand-in"] -.-> B
+  DEP -.-> C
+```
+
+### Who signs off
+
+A person on top, their assistant below. The assistant checks evidence and drafts; only the person approves.
+
+```mermaid
+flowchart LR
+  subgraph S1["1 Cross-review"]
+    H1["Peer instructor<br/>approves"] --- G1["Assistant seat<br/>cannot approve"]
+  end
+  subgraph S2["2 PM draft review"]
+    H2["PM<br/>approves"] --- G2["Assistant seat<br/>cannot approve"]
+  end
+  subgraph S3["3 Cut and subtitles"]
+    H3["PM<br/>approves"] --- G3["Assistant seat<br/>cannot approve"]
+  end
+  subgraph S4["4 Release sign-off"]
+    H4["Director<br/>approves"] --- G4["Assistant seat<br/>cannot approve"]
+  end
+  subgraph S5["5 Double review"]
+    H5["Second manager<br/>approves"] --- G5["Assistant seat<br/>cannot approve"]
+  end
+  S1 --> S2 --> S3 --> S4 --> S5
+  DEP["PM deputy seat<br/>during the PM's leave"] -.-> S2
+  DEP -.-> S3
+```
+
+A seat shows Checking, Draft ready, Verified · ready or Done, and a send-back returns it to Checking. There is one seat per role per request, taken only by someone who holds that role or by the active PM deputy. The content instructor, who signs nothing, may also have a seat; the outside video editor has none.
 
 ## Rovo, MCP and Teamwork Graph
 

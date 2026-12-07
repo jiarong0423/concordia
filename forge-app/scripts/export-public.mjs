@@ -46,6 +46,7 @@ export const ALLOW = [
   'forge-app/scripts/fuzz-decisions.mjs',
   'forge-app/scripts/measure-sql-per-call.mjs', 'forge-app/scripts/measure-label.mjs',
   'docs/THREAT_MODEL.md',
+  'docs/images',
   'skills/concordia-mcp/SKILL.md',
 ];
 
