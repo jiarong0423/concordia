@@ -104,20 +104,25 @@ flowchart TB
 A person on top, their assistant below. The assistant checks evidence and drafts; only the person approves.
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph S1["1 Cross-review"]
+    direction LR
     H1["Peer instructor<br/>approves"] --- G1["Assistant seat<br/>cannot approve"]
   end
   subgraph S2["2 PM draft review"]
+    direction LR
     H2["PM<br/>approves"] --- G2["Assistant seat<br/>cannot approve"]
   end
-  subgraph S3["3 Cut and subtitles"]
+  subgraph S3["3 Final cut and subtitles"]
+    direction LR
     H3["PM<br/>approves"] --- G3["Assistant seat<br/>cannot approve"]
   end
   subgraph S4["4 Release sign-off"]
+    direction LR
     H4["Director<br/>approves"] --- G4["Assistant seat<br/>cannot approve"]
   end
   subgraph S5["5 Double review"]
+    direction LR
     H5["Second manager<br/>approves"] --- G5["Assistant seat<br/>cannot approve"]
   end
   S1 --> S2 --> S3 --> S4 --> S5
