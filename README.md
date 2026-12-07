@@ -144,7 +144,20 @@ Known limits (not fixed): an assistant's seat label and a deliverable version la
 
 ## Status (2026-12-07)
 
-Production version 2.3.0 (role assistant verification, with Verified by shown at the top of the panel) is installed on a fresh test site. The judge walkthrough (sample request, five sign-offs, a send-back, PM leave, early publish record, Record and All releases) was run there by hand on 2026-12-05 on version 2.0.0, with one account holding every role: no step failed, and each server action took 10 to 25 seconds. Version 2.1.0 fixed six findings from that walk. The assistant verification (missing items returned privately, then **Verified · ready**, then a person confirms) was walked on the development site on 2026-12-06. PM deputy cover and **Got it** were walked with two accounts on the development site on 2026-12-03 (development 7.28.0); an assistant seat with a drafted approval was also walked there. On 2026-12-07 the same path was run on production 2.3.0 from a command-line MCP client, with one account: it opened a four-role request and sent the requirements, took a seat, was refused with the missing items returned only to it, attached evidence, got **Verified · ready** once the person had set the deliverable version, and the person confirmed the draft in the panel, which moved the chain to step 2. The client was already connected; the endpoint the panel's **Copy link** shows is the one it uses. A chain with five real people has not been run live yet. The four course agents were opened in Rovo chat on a Forge demo site on 2026-12-07 and each answered one starter question; the account there held no role and no request existed, so each reported that it could see nothing for that account. After Pat opened a sample request there the same day (development install, version not re-checked), the Coordination agent read it through Get progress map and Get blockers and named the three roles still owing their requirements; the other three agents have not been walked with a real request. Details and limits: [`forge-app/README.md`](forge-app/README.md).
+Production version 2.3.0 (role assistant verification, with Verified by shown at the top of the panel) is installed on a fresh test site.
+
+Checked live:
+
+- 2026-12-07, production 2.3.0, first-time MCP connection: a command-line client added the endpoint as a new server, signed in with the person's Atlassian account (no key to type), read who the caller is and the request, and took a seat.
+- 2026-12-07, production 2.3.0, the assistant path with one account: it opened a four-role request and sent the requirements, took a seat, was refused with the missing items returned only to it, attached evidence and got **Verified · ready** once the person had set the deliverable version. The person confirmed the draft in the panel, which moved the chain to step 2. The endpoint the panel's **Copy link** shows is the one the client uses.
+- 2026-12-07, Forge demo site, Rovo: the Coordination agent read a sample request through Get progress map and Get blockers and named the three roles still owing their requirements (development install, version not re-checked). All four course agents were opened in Rovo chat there and each answered one starter question; at that point the account held no role and no request existed, so each reported that it could see nothing for that account.
+- 2026-12-06, development site: the assistant verification (missing items returned privately, then **Verified · ready**, then a person confirms).
+- 2026-12-05, production 2.0.0, the judge walkthrough by hand with one account holding every role (sample request, five sign-offs, a send-back, PM leave, early publish record, Record and All releases): no step failed, and each server action took 10 to 25 seconds. Version 2.1.0 fixed six findings from that walk.
+- 2026-12-03, development 7.28.0, two accounts: PM deputy cover and **Got it**, and an assistant seat with a drafted approval.
+
+Not run live yet: a chain with five real people, the other three Rovo agents with a real request, and MCP clients other than the one command-line client.
+
+Details and limits: [`forge-app/README.md`](forge-app/README.md).
 
 ## Read next
 
