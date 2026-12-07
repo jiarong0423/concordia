@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Concordia</title>
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div class="wrap" id="app" role="main" aria-label="Concordia">
+  <div class="skeleton-container" aria-busy="true" aria-live="polite">
+    <div class="skeleton-header bar">
+      <div class="skeleton-title-group">
+        <div class="skeleton-bar skeleton-brand"></div>
+        <div class="skeleton-bar skeleton-sub"></div>
+      </div>
+      <div class="skeleton-bar skeleton-badge"></div>
+    </div>
+    <div class="skeleton-notice">
+      <span class="skeleton-spinner" aria-hidden="true"></span>
+      <span>Loading the release decisions for this issue…</span>
+    </div>
+    <div class="skeleton-tabs">
+      <div class="skeleton-bar skeleton-tab skeleton-tab-active"></div>
+      <div class="skeleton-bar skeleton-tab"></div>
+      <div class="skeleton-bar skeleton-tab"></div>
+    </div>
+    <div class="skeleton-card card">
+      <div class="skeleton-row">
+        <div class="skeleton-bar skeleton-headline"></div>
+        <div class="skeleton-bar skeleton-pill"></div>
+      </div>
+      <div class="skeleton-bar skeleton-meta"></div>
+      <div class="skeleton-grid">
+        <div class="skeleton-bar skeleton-block"></div>
+        <div class="skeleton-bar skeleton-block"></div>
+        <div class="skeleton-bar skeleton-block"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+<script src="./main.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+.forge-env
+.env
+.env.*
+node_modules/
+*.log
+.DS_Store
+.claude/
+output/
+# local-only: private terms for the export scan, databases, sandbox state, keys, tool folders
+.export-private-terms
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite-*
+.sandbox/
+.cc-writes/
+*.pem
+*.key
+__pycache__/
+*.pyc
