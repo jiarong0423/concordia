@@ -1099,40 +1099,51 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
   /** First run: say what this is in one line, and (for an administrator) offer a working example in one press. */
   function onboardingCard(b) {
     if (b.me.isAdministrator) {
+      // Each sample call is a server round trip of several seconds: the waiting card names the one that is running
+      // (2026-12-09: the course sample took about 40 seconds on production 2.4.0 under one unchanging sentence).
+      const stage = (n, text) => { S.sampleStep = `Step ${n} of ${courseTeam() ? 6 : 4}: ${text}`; render(); };
       // The course sample: one video, two requirements already sent, three sample suggestions (peer_fa, pm_final,
       // director) so judges see several roles' conditions move the release time before the sign-off chain.
       const courseSample = async () => {
+        stage(2, 'opening the request');
         const made = await call('createProposal', { title: 'Sample: Weekly Market Video #1', summary: 'One course video, five sign-offs in order: cross-review, PM draft review, final cut and subtitles, release sign-off, double review. The PM then publishes and records the result.', requiredDepts: 'peer_fa,pm_review,pm_final,director,manager_two', sequential: true });
         if (made.ok === false) return toast(say(made.error), true);
         const proposalId = made.proposalId;
         S.selected = proposalId;
         let failed = null;
+        stage(3, 'adding the sample drafts');
         const suggested = await call('seedSampleSuggestions', { proposalId });
         if (suggested?.ok === false) failed = suggested;
         let version = made.version;
-        for (const [name, extra] of [
-          ['submitReleaseWindow', { dept: 'pm_review', urgency: 'normal' }],
-          ['submitReviewRequirement', { dept: 'manager_two', minReviewHours: 2, preferredReviewHours: 4 }],
+        for (const [n, text, name, extra] of [
+          [4, "sending PM Review's timing", 'submitReleaseWindow', { dept: 'pm_review', urgency: 'normal' }],
+          [5, "sending Second Manager's review time", 'submitReviewRequirement', { dept: 'manager_two', minReviewHours: 2, preferredReviewHours: 4 }],
         ]) {
+          stage(n, text);
           const r = await call(name, { proposalId, expectedVersion: version, ...extra });
           if (r.ok === false) { failed = r; break; }
           version = r.version;
         }
+        stage(6, 'loading the board');
         await refresh(true, true);
         if (failed) toast(`Sample opened, but part of it could not be filled in: ${say(failed.error)}`, true);
         else toast('Sample opened: use and send the three sample drafts to see the release time move');
         return null;
       };
       const openSample = async () => {
+        stage(1, 'giving you every role');
         const r1 = await call('assignMeAll', {});
         if (r1.ok === false) return toast(say(r1.error), true);
         if (courseTeam()) return courseSample();
+        stage(2, 'opening the request');
         const r2 = await call('createProposal', { title: 'Sample: Enterprise GenAI & Pricing Launch', summary: 'Cross-department launch coordinating AI governance (DPIA), SOC 2 compliance, and GTM window.', requiredDepts: 'engineering,security,legal' });
         if (r2.ok === false) return toast(say(r2.error), true);
         S.selected = r2.proposalId;
         // Example suggestions from sample comments, so a site without Rovo still shows what assistants draft (C19).
+        stage(3, 'adding the sample drafts');
         const r3 = await call('seedSampleSuggestions', { proposalId: r2.proposalId });
         // One message: the reload's own "what is new" notice would replace it at once.
+        stage(4, 'loading the board');
         await refresh(true, true);
         if (r3 && r3.ok === false) toast(`Sample ready, but its example suggestions could not be added: ${say(r3.error)}`, true);
         else toast('Sample ready: you hold every department, so you can answer for each one');
@@ -1142,6 +1153,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       const sample = async () => {
         if (S.sampling) return null;
         S.sampling = true;
+        S.sampleStep = null;
         render();
         try { return await working(openSample); } finally { S.sampling = false; render(); }
       };
@@ -4407,7 +4419,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     // Only the panel's own bridge hint is for people; a server hint is written for AI agents.
     if (S.error) panel.append(h('div', { class: 'banner error', role: 'alert' }, `${say(S.error)}${S.error.hint && S.error.code === 'E_BRIDGE' ? ` — ${S.error.hint}` : ''} `, h('button', { disabled: S.busy, onclick: () => refresh(true) }, 'Retry')));
     // The sample is made in several calls and the page may reload between them: no half-made form is ever offered.
-    else if (S.sampling) panel.append(h('div', { class: 'card', role: 'status' }, h('p', {}, 'Preparing the sample… this can take a few seconds.')));
+    else if (S.sampling) panel.append(h('div', { class: 'card', role: 'status' }, h('p', {}, courseTeam() ? 'Preparing the sample… about 40 seconds on a live site.' : 'Preparing the sample… this can take a few seconds.'), S.sampleStep ? h('p', { class: 'small muted' }, S.sampleStep) : null));
     else if (!S.board) panel.append(h('p', { class: 'muted' }, 'Reading this issue…'));
     else panel.append(...(S.tab === 'board' ? boardView() : S.tab === 'upcoming' ? upcomingView() : accessView()).filter(Boolean));
     app.append(panel);
