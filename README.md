@@ -2,13 +2,15 @@
 
 **AI checks the work. People sign it.** A Forge app for Jira Cloud: five sign-offs in order on the issue, an assistant seat beside each signing role over Atlassian MCP, a deputy who covers the PM's leave by the rules, and a hash-chained record. Only a person presses **Confirm approval**.
 
+**Underneath: a general multi-department rules engine.** Each request names the departments that must answer, fixed rules (not a model) find a release time that meets every hard requirement or name the clash, and the sign-offs go into a hash-chained record. The course video team is the installed list; seven product-release departments also ship (`CONCORDIA_PROFILE=general`, set at deploy time). That setup is narrower: no "Who signs off" card or automatic deputy, and only Legal is person-only unless an approver is named.
+
 | | |
 |---|---|
 | **Demo video** (2 min 55 s) | https://youtu.be/nIA_yVluQDg |
 | **Install link** (Jira Cloud) | [Install Concordia](https://developer.atlassian.com/console/install/e096a4fb-1eb4-4b6e-9e91-6c3cf02d00c6?signature=AYABeLhdiaHFe1SopEKAgv3i8%2FgAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBV6a97bNiXSaFeiWJoJmutwAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDMTGSTKtiPNaBWcNbAIBEIA7AJMdfZ2YOg%2B1rFssZ8vL8hUPvsfdhehys%2FAdororoRdWCS1fJxhCGEhaYjyMk4%2BMqAWfKW4j0M6HE%2F4AB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgGEcsTp2FFRahq4KcjfHw44AAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMkf5FMJ7BTaxmoTJUAgEQgDvFWIakrJxev2HVpLy2ZYDn%2BkbD4DShhY0saphfKXwWYhrIYoHEK4MJe5qPev0n4MxAqm%2FoHFdwA%2BY9SQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAUTMTPVAMVSfDyAyhM7CoPsAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAxwnw3v0I%2FkFO56BJ8CARCAOxM7c4BKjjTiz%2Fp1OL2z0Xy70Mvl5pNPiS78yzH69WnqK7639%2B7covsC56HyyK7MxcHBD%2B%2F27i677r7%2FAgAAAAAMAAAQAAAAAAAAAAAAAAAAAO3bicp8hvVzNtvc8GnVfTv%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJX8Ekap62P%2FQxqXgPbmTYO3GslHtCJ2LWqEWCNI6RFATh5QOKU4hS1DEWqb8vw%2BJ7o%2FC7GT4vN6Sol6aTjbWv9%2BvA%3D&product=jira); an organization administrator installs |
 | **Category** | Apps for Business Teams · Best app with Atlassian MCP · Best Agents |
 
-`128 test scripts` · `31 MCP tools` · `4 Rovo agents` · `Forge SQL` · `SHA-256 record`: in the release recorded for the video, all 67 entries match their checksums.
+`129 test scripts` · `31 MCP tools` · `4 Rovo agents` · `Forge SQL` · `SHA-256 record`: in the release recorded for the video, all 67 entries match their checksums.
 
 ## Judge it in about 8 minutes
 
@@ -33,7 +35,7 @@ One person, no Rovo and no MCP needed. You are a Jira site administrator who hol
 |---|---|
 | Technological implementation | [How it fits together](#how-it-fits-together) · [Rovo, MCP and Teamwork Graph](#rovo-mcp-and-teamwork-graph) · [app README](forge-app/README.md) · [threat model](docs/THREAT_MODEL.md) |
 | Design | [What you see](#what-you-see): one panel, whose turn it is, one solid button |
-| Potential impact | [The problem](#the-problem): any fixed-order release where one person can be away |
+| Potential impact | [The problem](#the-problem): releases that pass several roles and converge on one person; underneath, a general multi-department rules engine |
 | Innovation | [What you see](#what-you-see): assistant seats that verify privately and never approve · [MCP tool rules](skills/concordia-mcp/SKILL.md) |
 | Presentation | the demo video above and [Judge it in about 8 minutes](#judge-it-in-about-8-minutes); [what was checked live](#status-2026-12-08) |
 

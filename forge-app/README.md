@@ -128,7 +128,7 @@ A JavaScript runtime matching the manifest's `nodejs22.x` (version 22.13 or late
 ```bash
 cd forge-app
 npm install
-npm test                  # 128 test scripts in sequence; no Jira site or login needed
+npm test                  # 129 test scripts in sequence; no Jira site or login needed
 npm run build:ui          # bundle the panel into static/ui/build/
 npm run verify:ui-build
 npm run preview           # local panel: made-up course team and sub-task statuses (COURSE_TEAM=0 for the general setup)

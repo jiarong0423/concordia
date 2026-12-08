@@ -5,6 +5,7 @@
  * release_at is epoch minutes (the arbiter's unit). Owners are the people who approved for that
  * department in the handshake (plan.approvals), never someone guessed from a prompt.
  */
+import { BUILT_IN_TASK_ROLES } from './policy.js';
 import { checkName } from './checkLabels.js';
 import { defaultDeptName } from './departments.js';
 import { humanUtc } from './humanTime.js';
@@ -19,7 +20,7 @@ const iso = (minutes) => new Date(minutes * MIN).toISOString();
  * @param {{ proposalId:string }} ctx
  * @returns {{ id:string, dept:string, kind:string, title:string, ownerAccountId:string|null, dueAt:string, status:'OPEN' }[]}
  */
-export function buildTasks(plan, requiredDepts, constraintsByDept, { proposalId, signed = [] }) {
+export function buildTasks(plan, requiredDepts, constraintsByDept, { proposalId, signed = [], roles = BUILT_IN_TASK_ROLES }) {
   // In a sign-off chain an approval says that role's check is done, so nothing is asked of a role that has signed except
   // what comes after the decision (publish and record).
   const done = new Set(signed);
@@ -42,14 +43,14 @@ export function buildTasks(plan, requiredDepts, constraintsByDept, { proposalId,
     if (legal && !done.has(legal)) add(legal, 'review', '', `Finish the ${plan.review_hours}h review before the release`, release);
   }
   // The course team: after the last sign-off the PM publishes, outside Concordia, and records how it went.
-  if ((requiredDepts ?? []).includes('pm_review')) add('pm_review', 'release', '', 'Publish the video, then record the result', release);
+  if ((requiredDepts ?? []).includes(roles.publisher)) add(roles.publisher, 'release', '', 'Publish the video, then record the result', release);
   const doing = new Set(tasks.map((t) => t.dept));
   for (const d of requiredDepts ?? []) {
     if (!doing.has(d) && !done.has(d)) add(d, 'prepare', '', `Be ready for the release at ${humanUtc(release * MIN)}`, release);
   }
-  const eng = (requiredDepts ?? []).find((d) => d === 'engineering');
+  const eng = (requiredDepts ?? []).find((d) => d === roles.shipper);
   if (eng) add(eng, 'release', '', `Ship the release`, release);
-  const mktRow = (constraintsByDept ?? []).find((r) => r.dept === 'marketing');
+  const mktRow = (constraintsByDept ?? []).find((r) => r.dept === roles.prep);
   const mktPrepConstraint = (mktRow?.constraints ?? []).find((c) => c.type === 'prep_after_release');
   let mktPrep = mktPrepConstraint?.prep_hours ?? mktPrepConstraint?.prepHours ?? 0;
   if (!mktPrep) {
@@ -66,10 +67,10 @@ export function buildTasks(plan, requiredDepts, constraintsByDept, { proposalId,
   }
   if (mktPrep > 0) {
     const mktDept = (constraintsByDept ?? []).find((r) => (r.constraints ?? []).some((c) => c.type === 'prep_after_release'))?.dept
-      ?? (requiredDepts ?? []).find((d) => d === 'marketing')
+      ?? (requiredDepts ?? []).find((d) => d === roles.prep)
       ?? (requiredDepts ?? [])[0]
-      ?? 'marketing';
-    const taskTitle = mktDept === 'marketing' ? `Marketing launch & post-release preparation (${mktPrep} h)` : `Preparation after release (${mktPrep} h)`;
+      ?? roles.prep;
+    const taskTitle = mktDept === roles.prep ? `${roles.prepTitle} (${mktPrep} h)` : `Preparation after release (${mktPrep} h)`;
     tasks.push({
       id: `${proposalId}:${mktDept}:prep`,
       dept: mktDept,

@@ -115,7 +115,7 @@ for (const kind of ['memory', 'sql']) {
     const up = await ui('listUpcoming', {}, 'pm_lead');
     const a = up.items.find((x) => x.proposalId === plain), b = up.items.find((x) => x.proposalId === chained);
     assert.ok(a && b);
-    assert.equal(a.currentStep, undefined, 'a request without a chain shows no "Step n of 5"');
+    assert.equal(a.currentStep?.total, 2, 'the course team is always a chain, whatever was asked');
     assert.equal(b.currentStep?.total, 5, 'a chain still does');
     ok(`[${kind}] A7 only a sign-off chain has a current step`);
   }

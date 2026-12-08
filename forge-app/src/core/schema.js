@@ -73,12 +73,16 @@ function deptList(obj, key, depts = DEPTS, { preserveOrder = false } = {}) {
   return preserveOrder ? list : list.sort((a, b) => depts.indexOf(a) - depts.indexOf(b));
 }
 
+/** Latest time accepted. A value far outside the calendar is stored and then breaks every screen that prints it. */
+const MAX_MINUTE = Date.UTC(2100, 0, 1) / 60000;
+
 /** Accept unix minutes or an ISO-8601 string (LLMs prefer ISO). */
 function time(v, path) {
-  if (typeof v === 'number' && Number.isInteger(v)) return v;
+  const inRange = (m) => (m >= 0 && m <= MAX_MINUTE ? m : fail(`${path} is outside the supported dates`));
+  if (typeof v === 'number' && Number.isInteger(v)) return inRange(v);
   if (typeof v === 'string') {
     const ms = Date.parse(v);
-    if (!Number.isNaN(ms)) return Math.floor(ms / 60000);
+    if (!Number.isNaN(ms)) return inRange(Math.floor(ms / 60000));
   }
   return fail(`${path} must be an ISO-8601 time or unix minutes`);
 }

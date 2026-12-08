@@ -16,6 +16,6 @@ export function teamProfile(name) {
   // five sent a request to "needs a person" while it was still moving). It stays open until the release work has to start.
   // autoCover: while the PM is on announced leave, the PM's deputy takes both PM steps without anyone switching it.
   // `checks` keeps every known key so stored requirements still resolve; `offeredChecks` is what a person or assistant can pick.
-  const config = { checks: [...COURSE_TEAM_CHECKS, ...DEFAULT_CONFIG.checks], offeredChecks: COURSE_TEAM_CHECKS.map((c) => c.key), collectMinutes: DAY_MINUTES, signoffMinutes: DAY_MINUTES, chainWindows: 3, autoCover: true };
+  const config = { checks: [...COURSE_TEAM_CHECKS, ...DEFAULT_CONFIG.checks], offeredChecks: COURSE_TEAM_CHECKS.map((c) => c.key), collectMinutes: DAY_MINUTES, signoffMinutes: DAY_MINUTES, chainWindows: 3, autoCover: true, fixedChain: true };
   return { name: 'course', departments: COURSE_TEAM_DEPARTMENTS, registry: createRegistry(COURSE_TEAM_DEPARTMENTS), config };
 }
