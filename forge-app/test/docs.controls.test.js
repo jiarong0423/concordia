@@ -179,7 +179,7 @@ claim('readme-table-exists', () => {
   assert.match(readme, /\| Live /, 'forge-app/README.md has no Live rows');
 });
 claim('free-fields-declared', () => {
-  const said7 = said(/\(a field read with `free: true` in `(src\/core\/\w+\.js)`, `(src\/core\/\w+\.js)` or `(src\/core\/\w+\.js)`: ([^;)]*); labels, the evidence link and the quoted sentence of a suggestion call the gate by themselves\)/, 'the files and the list of free-text fields of T7');
+  const said7 = said(/\(a field read with `free: true` in `(src\/core\/\w+\.js)`, `(src\/core\/\w+\.js)` or `(src\/core\/\w+\.js)`: ([^;)]*); labels, the evidence link, the deliverable link, the rationale of a saved draft and the quoted sentence of a suggestion call the gate by themselves\)/, 'the files and the list of free-text fields of T7');
   const files = [said7[1], said7[2], said7[3]].map((p) => p.replace(/^src\//, '')).sort();
   const listed = said7[4].split(',').map((s) => s.trim()).sort();
   // every `free: true` of the source, by file and field, and the words T7 uses for that field (a new one, or a removed one, is a change of the list)
@@ -204,7 +204,7 @@ claim('free-fields-declared', () => {
   grab(serviceText, /const shown = admitFreeText\(normText\(quote\), 'quote'\)\.text;/, 'the quoted sentence of a suggestion going through the admission gate');
   const calls = srcFiles.filter((f) => f !== 'core/admission.js').map((f) => [...code(f).matchAll(/\badmitFreeText\(/g)].length).reduce((a, b) => a + b, 0);
   const audits = srcFiles.filter((f) => f !== 'core/admission.js').map((f) => [...code(f).matchAll(/admitFreeText\([^;]*, 'audit'\)/g)].length).reduce((a, b) => a + b, 0);
-  assert.equal(calls, 1 + 3 + audits, 'the admission gate is called from a place T7 does not name: update T7 of docs/THREAT_MODEL.md');
+  assert.equal(calls, 1 + 5 + audits, 'the admission gate is called from a place T7 does not name: update T7 of docs/THREAT_MODEL.md');
 });
 claim('jira-writes', () => {
   said(/also written to the Jira issue as a comment, an issue property \(`concordia\.decision\.\*`\) and sub-tasks/, 'what a committed decision is written to Jira as');
@@ -343,7 +343,8 @@ claim('resolve-escalation-rules', () => {
   grab(body, /if \(caller\.channel !== 'ui'\) throw/, 'resolve is panel-only');
   grab(body, /this\._requireState\(p, States\.ESCALATED\)/, 'resolve needs state ESCALATED');
   grab(body, /const may = decider \|\| p\.createdBy === accountId \|\| holdsAll \|\| pmCloses;/, 'who may decide');
-  grab(body, /const pmCloses = input\.decision !== 'approve' && p\.requiredDepts\.includes\('pm_review'\)/, 'the PM may re-open or reject, never approve');
+  grab(body, /const pmCloses = input\.decision !== 'approve' && p\.requiredDepts\.includes\(this\._policy\.lead\)/, 'the PM may re-open or reject, never approve');
+  assert.deepEqual(departments.COURSE_TEAM_DEPARTMENTS.filter((d) => d.lead).map((d) => d.key), ['pm_review'], 'the PM is no longer the lead: update the sentence about who may re-open or reject');
   grab(body, /if \(!decider && !holdsAll\) throw/, 'approving needs a decider or someone holding every department');
   grab(body, /const personal = p\.requiredDepts\.filter\(\(d\) => this\._reg\.humanConfirm\(d\) && !mine\.has\(d\)\);\n\s+if \(personal\.length\) throw new ConcordiaError\(Codes\.FORBIDDEN/, 'a department that must approve in person is not overridden by an outsider');
 });
@@ -422,10 +423,10 @@ claim('decider-source', () => {
   assert.match(code('adapters/accessDirectory.js'), /return \(await groups\.isDecider\(accountId\)\) \|\| \(await dir\.isAdmin\(accountId\)\);/, 'a decider is a group member or an administrator');
 });
 claim('deliverable-link-rules', () => {
-  said(/the deliverable link is not scanned \(it must be an https link without a user name or password\)/, 'what the deliverable link must be');
+  said(/the deliverable link must be an https link without a user name or password and is scanned too/, 'what the deliverable link must be');
   const body = methodText('setDeliverableVersion');
   grab(body, /parsed\.protocol !== 'https:' \|\| parsed\.username \|\| parsed\.password/, 'the https and no-credentials rule for the deliverable link');
-  assert.ok(!/admitFreeText\([^)]*url/i.test(body) && !/_admitLabel\(raw\?\.url/.test(body), 'the deliverable link now goes through the admission gate: change docs/THREAT_MODEL.md T7 and T8');
+  assert.match(body, /admitFreeText\(form, 'url'\)/, 'the deliverable link no longer goes through the admission gate: change docs/THREAT_MODEL.md T7 and T8');
 });
 claim('solution-id-required', () => {
   said(/sign-off must name the current `solutionId`/, 'that a sign-off names the current solution');
@@ -812,7 +813,8 @@ claim('separation-points', () => {
   const roles = NUMBER_WORDS[said(/all (\w+) roles in the default course setup, any department with a named approver\), by the cross-review rule/, 'how many course roles need a person')[1]];
   assert.equal(departments.COURSE_TEAM_DEPARTMENTS.filter((d) => d.humanConfirm).length, roles, 'the number of course roles that need a person');
   assert.deepEqual(departments.DEFAULT_DEPARTMENTS.filter((d) => d.humanConfirm).map((d) => d.key), ['legal'], 'the general setup: only legal needs a person');
-  grab(methodText('signOff'), /if \(chainCfg\?\.sequential && input\.decision === 'ack' && input\.dept === 'peer_fa' && p\.createdBy === accountId\n\s+&& !\(isSample\(p\) && \(await this\._directory\.isAdmin\?\.\(accountId\)\)\) && \(await this\._people\(\['peer_fa'\]\)\)\.some\(\(a\) => a !== accountId\)\) \{\n\s+throw new ConcordiaError\(Codes\.FORBIDDEN/, 'the cross-review rule');
+  grab(methodText('signOff'), /if \(chainCfg\?\.sequential && input\.decision === 'ack' && this\._policy\.isCrossReview\(input\.dept\) && p\.createdBy === accountId\n\s+&& !\(isSample\(p\) && \(await this\._directory\.isAdmin\?\.\(accountId\)\)\) && \(await this\._people\(\[input\.dept\]\)\)\.some\(\(a\) => a !== accountId\)\) \{\n\s+throw new ConcordiaError\(Codes\.FORBIDDEN/, 'the cross-review rule');
+  assert.deepEqual(departments.COURSE_TEAM_DEPARTMENTS.filter((d) => d.crossReview).map((d) => d.key), ['peer_fa'], 'the cross-reviewing role changed: update the sentence about it');
   grab(serviceText, /const isSample = \(p\) => String\(p\.title \?\? ''\)\.startsWith\('Sample:'\);/, 'a request titled Sample: is the exception');
   said(/\| T6 \| Agent escalates or resolves an escalation \|/, 'the escalation row T6');
 });
@@ -869,12 +871,12 @@ claim('jira-failures', () => {
 });
 
 claim('comment-sources', () => {
-  saidText('Typed comment text (titles, reasons, notes, questions, reminder messages and evidence links) comes from fields that passed the admission gate, whereas the deliverable link is only checked as an https link (T7) and the names read from Jira or the Teamwork Graph are inserted as they come (goal names pass only the gate of item 10), and an @mention is made only for accounts Concordia itself chose for that comment, so a `{{mention:...}}` typed into any text stays plain text unless it names one of those accounts, who are mentioned anyway.', 'where comment text comes from');
+  saidText('Typed comment text (titles, reasons, notes, questions, reminder messages and evidence links) comes from fields that passed the admission gate, as does the deliverable link (T7) and the names read from Jira or the Teamwork Graph are inserted as they come (goal names pass only the gate of item 10), and an @mention is made only for accounts Concordia itself chose for that comment, so a `{{mention:...}}` typed into any text stays plain text unless it names one of those accounts, who are mentioned anyway.', 'where comment text comes from');
   const declared = [...code('core/schema.js').matchAll(/str\([^,]+, '(\w+)', \{[^}]*free: true/g)].map((m) => m[1]);
   for (const field of ['title', 'reason', 'note', 'question']) assert.ok(declared.includes(field), `${field} is no longer a field that passes the admission gate`);
   grab(methodText('sendReminder'), /const message = S\.str\(raw, 'message', \{ max: 600, free: true \}\)/, 'the reminder message passes the admission gate');
   grab(code('core/schema.js'), /const admitted = admitFreeText\(url, 'url'\)\.text;/, 'the evidence link passes the admission gate');
-  said(/the deliverable link is not scanned/, 'the deliverable link rule of T7');
+  said(/the deliverable link must be an https link without a user name or password and is scanned too/, 'the deliverable link rule of T7');
   grab(methodText('sendReminder'), /`Reminder\$\{sender \? ` from \$\{sender\}` : ''\} about "\$\{p\.title\}": \$\{message\}`/, 'a display name read from Jira goes into the reminder as it comes');
   assert.match(tasksText, /plan\.goals\.slice\(0, 3\)\.map\(\(g\) => `\$\{g\.name\}/, 'goal names are no longer part of the comment on the committed decision');
   // the mention allow-list, tried: a placeholder for any other account stays text, the account Concordia chose becomes a mention
@@ -1396,7 +1398,7 @@ claim('scopes-used', () => {
 });
 
 claim('drafts-private', async () => {
-  saidText('A draft is checked by the same builders and the same admission gate as a real submission (a secret or a hidden instruction in `rationale` or `checks` is refused when it is saved, while `earliestIso`, `latestIso` and, with the urgency `planned`, `horizonHours` are not scanned), but it is stored as typed: personal data in it, such as an email address, is masked only when the draft is submitted;', 'item 16: what a draft is checked for and how it is stored');
+  saidText('A draft is checked by the same builders and the same admission gate as a real submission (a secret or a hidden instruction in `rationale` or `checks` is refused when it is saved, while `earliestIso`, `latestIso` and, with the urgency `planned`, `horizonHours` are not scanned), and personal data in `rationale`, such as an email address, is masked when the draft is saved;', 'item 16: what a draft is checked for and how it is stored');
   saidText('a draft is readable and removable only by people who hold the same department, which includes a stand-in for it and the PM\'s deputy while covering;', 'item 16: who reads a draft');
   saidText('saving a draft is not audited (it is not a decision) but submitting one is, and so is using an assistant\'s suggestion as a draft;', 'item 16: what is audited');
   saidText('drafts are accepted only while the proposal is collecting (`drafts.test.js`).', 'item 16: when a draft is accepted');
@@ -1423,11 +1425,11 @@ claim('drafts-private', async () => {
     assert.equal((await mine('raj')).length, 0, 'a refused draft was kept');
     // ... and a draft the builders refuse is not kept either
     assert.equal((await act('save-draft-action', draft({ checks: 'no_such_check' }), 'raj')).error?.code, 'E_SCHEMA', 'a draft the builders refuse is kept');
-    // personal data is stored as typed and read back as typed
+    // personal data is masked when the draft is saved
     const typed = 'call jo on +44 20 7946 0958 or write sam.lee@example.com';
     assert.ok(admission.detect(typed).some((s) => s.cls === 'pii'), 'the sample is no longer personal data to the admission gate');
     assert.equal((await act('save-draft-action', draft({ rationale: typed }), 'raj')).saved, true, 'a draft with personal data is refused now: update item 16 of docs/THREAT_MODEL.md');
-    assert.equal((await mine('raj'))[0]?.fields.rationale, typed, 'personal data in a draft is masked when it is saved: update item 16 of docs/THREAT_MODEL.md');
+    assert.doesNotMatch((await mine('raj'))[0]?.fields.rationale ?? typed, /sam\.lee|7946/, 'personal data in a draft is no longer masked when it is saved: update item 16 of docs/THREAT_MODEL.md');
     assert.equal((await tools()).length, before, 'saving a draft is audited now');
     // nobody who does not hold the department reads or removes it
     assert.equal((await mine('eli')).length, 0, 'another department reads the draft');
@@ -2307,7 +2309,7 @@ claim('arbiter-closed-schema', () => d9Quiet(async () => {
   try { computing = arbiter.arbitrate(f61Input); } finally { Date.now = realNow; Math.random = realRandom; }
   assert.equal(JSON.stringify(await computing), JSON.stringify(first), 'the arbiter answers differently without a clock and without random numbers');
   for (const f of ['adapters/jsArbiter.js', 'core/checkLabels.js', 'core/humanDuration.js', 'core/departments.js']) assert.doesNotMatch(code(f), /Date\.now|Math\.random|performance\.now|new Date\(\s*\)|randomUUID|getRandomValues/, `${f} reads the clock or draws a random number`);
-  assert.deepEqual([...code('adapters/jsArbiter.js').matchAll(/^import .*$/gm)].map((m) => m[0].replace(/ from .*/, '')), ["import { checkName }", "import { humanDuration }", "import { defaultDeptName }"], 'the arbiter imports something else: check it for a clock or random numbers');
+  assert.deepEqual([...code('adapters/jsArbiter.js').matchAll(/^import .*$/gm)].map((m) => m[0].replace(/ from .*/, '')), ["import { checkName }", "import { humanDuration }", "import { defaultDeptName, PREP_AFTER_RELEASE_KEY }"], 'the arbiter imports something else: check it for a clock or random numbers');
 }));
 
 // ---- T15 (line 56): the panel draws text, never markup ----------------------------------------------------------------------------------------
@@ -2702,7 +2704,7 @@ const f62Where = (client, marker) => {
 
 // ---- asset table (line 13): where free text is kept ---------------------------------------------------------------------------------------------------
 claim('f62-free-text-stored', () => d9Quiet(async () => {
-  saidText('Screened by `src/core/admission.js` before it is stored (a saved draft keeps personal data as typed until it is submitted or discarded); kept in the text columns of the Forge SQL tables, and titles, questions and reasons are also posted as comments on the Jira issue', 'asset: where free text is kept');
+  saidText('Screened by `src/core/admission.js` before it is stored, a saved draft included; kept in the text columns of the Forge SQL tables, and titles, questions and reasons are also posted as comments on the Jira issue', 'asset: where free text is kept');
   const t = await f62SqlBuild({ eli: 'engineering', raj: 'security' });
   const refused = (r, what) => assert.equal(r.error?.code, errors.Codes.ADMISSION, `${what} with a secret in it is not refused with E_ADMISSION: ${f62Short(r.error ?? r)}`);
   const ok = (r, what) => { assert.equal(r.error, undefined, `${what} was refused: ${f62Short(r.error)}`); return r; };
@@ -2717,12 +2719,12 @@ claim('f62-free-text-stored', () => d9Quiet(async () => {
   const asked = ok(await t.act('ask-department-action', { proposalId: pid, fromDept: 'engineering', toDept: 'security', question: `QuestionZq ${f62Mail}` }, 'eli'), 'the question');
   refused(await t.act('answer-request-action', { requestId: asked.requestId, answer: f62Bad }, 'raj'), 'an answer');
   ok(await t.act('answer-request-action', { requestId: asked.requestId, answer: `AnswerZq ${f62Mail}` }, 'raj'), 'the answer');
-  // a saved draft keeps personal data as typed, in the drafts table, until it is submitted (then it is masked in the requirement and the draft is gone) or discarded
+  // a saved draft is kept in the drafts table, already masked, until it is submitted (then it is gone) or discarded
   const draft = { proposalId: pid, kind: 'required_checks', checks: 'key_rotation', dept: 'security' };
   ok(await t.act('save-draft-action', { ...draft, rationale: `DraftZq ${f62Mail}` }, 'raj'), 'saving the draft');
   const held = f62Where(t.client, 'DraftZq');
   assert.deepEqual(held.map((x) => x.at), ['drafts.fields_json'], 'a saved draft is kept somewhere else than the drafts table');
-  assert.ok(held[0].value.includes(f62Mail), 'personal data in a saved draft is masked when the draft is saved');
+  assert.ok(held[0].value.includes('[REDACTED:pii]') && !held[0].value.includes(f62Mail), 'personal data in a saved draft is no longer masked when the draft is saved');
   ok(await t.act('discard-draft-action', draft, 'raj'), 'discarding the draft');
   assert.deepEqual(f62Where(t.client, 'DraftZq'), [], 'a discarded draft is still kept');
   ok(await t.act('save-draft-action', { ...draft, rationale: `SentZq ${f62Mail}` }, 'raj'), 'saving the draft again');
@@ -2763,8 +2765,8 @@ claim('f62-free-text-stored', () => d9Quiet(async () => {
 
 // ---- section 3, boundary 6 (line 36): what the gate does not scan -------------------------------------------------------------------------------------
 claim('f62-deliverable-link', () => d9Quiet(async () => {
-  saidText('The admission gate checks it when it is written (a deliverable link is not scanned: it only has to be an https link of at most 400 characters, without spaces, a user name or a password);', 'section 3, 6: the gate checks stored text, except the deliverable link');
-  const limit = Number(said(/it only has to be an https link of at most (\d+) characters/, 'the length limit of the deliverable link')[1]);
+  saidText('The admission gate checks it when it is written (a deliverable link has to be an https link of at most 400 characters, without spaces, a user name or a password, and is refused when the gate finds a secret, an instruction, an email address, a Taiwan id or a phone number in it);', 'section 3, 6: the gate checks stored text, the deliverable link included');
+  const limit = Number(said(/a deliverable link has to be an https link of at most (\d+) characters/, 'the length limit of the deliverable link')[1]);
   const body = methodText('setDeliverableVersion');
   assert.equal(Number(grab(body, /u\.length > (\d+) \|\| \/\\s\/\.test\(u\)/, 'the length limit and the no-spaces rule of the deliverable link')[1]), limit, 'the length limit of the sentence is not the one of setDeliverableVersion');
   grab(body, /parsed\.protocol !== 'https:' \|\| parsed\.username \|\| parsed\.password/, 'the https and no-credentials rule of the deliverable link');
@@ -2773,7 +2775,7 @@ claim('f62-deliverable-link', () => d9Quiet(async () => {
   assert.equal(made.error, undefined, 'opening the release was refused');
   const set = (url, label = 'v1') => t.ui('setDeliverableVersion', { proposalId: made.proposalId, label, url }, 'eli');
   const host = 'https://ci.example.com/';
-  // what the gate refuses in a field it scans is kept in the link: a secret in the query, a hidden instruction in the path, personal data
+  // what the gate refuses in a field it scans is refused in the link too: a secret in the query, a hidden instruction in the path, personal data
   const kept = {
     'a secret in the query': `${host}x?k=${d9Secret}`,
     'a hidden instruction in the path': `${host}${d9Injection.replaceAll(' ', '-')}`,
@@ -2783,14 +2785,13 @@ claim('f62-deliverable-link', () => d9Quiet(async () => {
     const scanned = what.startsWith('an e-mail') ? admission.admitFreeText(url, 'url').text !== url : admits(url) === errors.Codes.ADMISSION;
     assert.ok(scanned, `${what} is no longer something the gate would refuse or mask: the sample is wrong`);
     const r = await set(url);
-    assert.equal(r.error, undefined, `${what}: the deliverable link is scanned now: update section 3 and T7, T8: ${f62Short(r.error)}`);
-    assert.equal(r.url, new URL(url).toString(), `${what}: the deliverable link is not kept word for word`);
+    assert.equal(r.error?.code, errors.Codes.ADMISSION, `${what}: the deliverable link is no longer scanned: update section 3 and T7, T8: ${f62Short(r.error ?? r)}`);
   }
   // what it does check
   const refused = { 'http': 'http://ci.example.com/x', 'a user name': 'https://u@ci.example.com/x', 'a user name and a password': 'https://u:p@ci.example.com/x', 'a password only': 'https://:p@ci.example.com/x', 'a space': `${host}a b`, 'one character too many': `${host}${'a'.repeat(limit + 1 - host.length)}` };
   for (const [what, url] of Object.entries(refused)) assert.equal((await set(url)).error?.code, errors.Codes.SCHEMA, `a deliverable link with ${what} is accepted`);
   assert.equal((await set(`${host}${'a'.repeat(limit - host.length)}`)).error, undefined, 'a deliverable link of exactly the limit is refused');
-  // the label of the same version is scanned: the link is the exception
+  // the label of the same version is scanned too
   assert.equal((await set(`${host}x`, f62Bad)).error?.code, errors.Codes.ADMISSION, 'the label of a deliverable version is not scanned');
 }));
 
@@ -2869,7 +2870,7 @@ claim('f62-decoder-limits', () => {
 
 // ---- item 16 (line 80): the fields of a draft that the gate does not scan -----------------------------------------------------------------------------
 claim('f62-draft-unscanned', () => d9Quiet(async () => {
-  saidText('A draft is checked by the same builders and the same admission gate as a real submission (a secret or a hidden instruction in `rationale` or `checks` is refused when it is saved, while `earliestIso`, `latestIso` and, with the urgency `planned`, `horizonHours` are not scanned), but it is stored as typed: personal data in it, such as an email address, is masked only when the draft is submitted;', 'item 16: what a draft is checked for and how it is stored');
+  saidText('A draft is checked by the same builders and the same admission gate as a real submission (a secret or a hidden instruction in `rationale` or `checks` is refused when it is saved, while `earliestIso`, `latestIso` and, with the urgency `planned`, `horizonHours` are not scanned), and personal data in `rationale`, such as an email address, is masked when the draft is saved;', 'item 16: what a draft is checked for and how it is stored');
   const named = said(/\(a secret or a hidden instruction in `(\w+)` or `(\w+)` is refused when it is saved, while `(\w+)`, `(\w+)` and, with the urgency `(\w+)`, `(\w+)` are not scanned\)/, 'the fields of a draft that are and are not scanned');
   const scannedNames = [named[1], named[2]].sort();
   const unscannedNames = [named[3], named[4], `${named[6]}@${named[5]}`].sort();
@@ -3647,9 +3648,9 @@ claim('access-in-settings', () => d9Quiet(async () => {
   // only the course setup covers a leave by itself; the roles that are covered are both PM roles, and _deptsOf adds them for the deputy
   assert.equal(profiles.teamProfile('course').config.autoCover, true, 'the course setup no longer covers the PM by itself');
   assert.ok(!serviceModule.DEFAULT_CONFIG.autoCover, 'the general setup covers a leave by itself too: update the sentence about the course setup');
-  const roles = [...grab(serviceText, /const SCHEDULER_ROLES = Object\.freeze\(\[([^\]]*)\]\)/, 'the PM roles')[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
+  const roles = departments.COURSE_TEAM_DEPARTMENTS.filter((d) => d.coordinator).map((d) => d.key).sort();
   assert.deepEqual(roles, ['pm_final', 'pm_review'], 'the PM roles changed: update the sentence about the deputy');
-  grab(serviceText, /const COVERED_ROLES = SCHEDULER_ROLES;/, 'the covered roles being both PM roles');
+  grab(serviceText, /for \(const role of this\._policy\.coordinators\) \{/, 'the covered roles being the coordinating roles');
   grab(methodText('_deptsOf'), /for \(const \[role, c\] of await this\._covering\(\)\) if \(c\.accountId === accountId\) depts\.add\(role\);/, '_deptsOf adding the roles that a deputy covers');
   const deputyKey = `${grab(serviceText, /const DEPUTY_PREFIX = '([a-z]+:)';/, 'the deputy key')[1]}pm`;
   const dutyKey = (role) => `${grab(serviceText, /const DUTY_PREFIX = '([a-z]+:)';/, 'the leave key')[1]}${role}`;
@@ -3955,7 +3956,7 @@ claim('f65-forge-services', async () => {
 
 // ---- section 5 item 11 (line 74): who an @mention can name ---------------------------------------------------------------------------------------
 claim('f65-mention-list', async () => {
-  saidText('Typed comment text (titles, reasons, notes, questions, reminder messages and evidence links) comes from fields that passed the admission gate, whereas the deliverable link is only checked as an https link (T7) and the names read from Jira or the Teamwork Graph are inserted as they come (goal names pass only the gate of item 10), and an @mention is made only for accounts Concordia itself chose for that comment, so a `{{mention:...}}` typed into any text stays plain text unless it names one of those accounts, who are mentioned anyway.', 'where comment text comes from');
+  saidText('Typed comment text (titles, reasons, notes, questions, reminder messages and evidence links) comes from fields that passed the admission gate, as does the deliverable link (T7) and the names read from Jira or the Teamwork Graph are inserted as they come (goal names pass only the gate of item 10), and an @mention is made only for accounts Concordia itself chose for that comment, so a `{{mention:...}}` typed into any text stays plain text unless it names one of those accounts, who are mentioned anyway.', 'where comment text comes from');
   const token = tasksMod.mentionToken;
   // what a comment is made of: one entry for each paragraph, text as it is, a mention as @account
   const shape = (doc) => doc.content.map((p) => p.content.map((n) => (n.type === 'mention' ? `@${n.attrs.id}` : n.text)));

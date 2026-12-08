@@ -6,7 +6,7 @@
 
 import { checkName } from '../core/checkLabels.js';
 import { humanDuration } from '../core/humanDuration.js';
-import { defaultDeptName } from '../core/departments.js';
+import { defaultDeptName, PREP_AFTER_RELEASE_KEY } from '../core/departments.js';
 
 const MINUTES_PER_DAY = 24 * 60;
 
@@ -152,7 +152,7 @@ export class JsArbiter {
           review_hours: review,
           checks: checkKeys,
           lead_hours: lead,
-          ...(deptPrep.get('marketing') ? { prep_hours: deptPrep.get('marketing') } : {}),
+          ...(deptPrep.get(PREP_AFTER_RELEASE_KEY) ? { prep_hours: deptPrep.get(PREP_AFTER_RELEASE_KEY) } : {}),
         });
       }
     }

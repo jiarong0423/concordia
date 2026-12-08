@@ -3719,8 +3719,9 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     const title = required(h('input', { placeholder: isCourse ? 'Which video is being released?' : 'What is being released?', style: 'width:100%', maxlength: '200' })), summary = h('textarea', { placeholder: 'Description (optional)', maxlength: '2000' });
     const boxes = c.departments.map((d) => h('label', {}, h('input', { type: 'checkbox', value: d.key, checked: isCourse ? true : ['engineering', 'security', 'legal'].includes(d.key) }), d.name));
     const seqKey = `seq-${S.board.issueKey}`;
-    const seqBox = keptTick(seqKey, h('input', { type: 'checkbox', checked: isCourse }));
-    const seqRow = h('label', { class: 'small tickline' }, seqBox, isCourse ? ' Approve one role at a time, in order' : ' Sign off in order (sequential chain)');
+    // The course team is always a chain (the server decides), so there is nothing to tick.
+    const seqBox = isCourse ? h('input', { type: 'checkbox', checked: true }) : keptTick(seqKey, h('input', { type: 'checkbox', checked: false }));
+    const seqRow = isCourse ? h('div', { class: 'small tickline' }, 'Roles approve one at a time, in order.') : h('label', { class: 'small tickline' }, seqBox, ' Sign off in order (sequential chain)');
     const why = h('div', { class: 'small muted', style: 'margin-top:6px' });
     const reasons = (list, heading) => drawer('why-suggested', {}, h('summary', { class: 'small' }, heading), ...list.map((d) => h('div', { class: 'small muted' }, `${deptName(d.dept)} — ${d.because.join('; ')}`)));
     const suggest = async () => {

@@ -10,28 +10,17 @@
  * or an instruction to an agent is replaced before it can reach an agent or a panel.
  */
 import { detect } from '../core/admission.js';
+import { ISSUE_RULES, noteFieldHints } from '../core/deptWords.js';
 
 const MAX_TEXT = 120;
 const MAX_ITEMS = 20;
 
-const RULES = [
-  { dept: 'security', re: /\b(security|vuln\w*|cve-?\d*|auth\w*|encrypt\w*|crypto|key|keys|token|secret|pentest|pen-test|tls|ssl|cert\w*)\b/i },
-  { dept: 'legal', re: /\b(gdpr|privacy|pii|dpia|legal|contract|licen[cs]e|terms|compliance|dpa|consent)\b/i },
-  { dept: 'marketing', re: /\b(launch|campaign|pricing|announce\w*|press|release[- ]notes|webinar|brand)\b/i },
-  { dept: 'support', re: /\b(customer\w*|outage|incident|support|sla|escalat\w*)\b/i },
-  { dept: 'qa', re: /\b(regression|qa|test\w*|flaky|coverage)\b/i },
-  { dept: 'peer_fa', re: /\b(cross[- ]?review|peer|instructor|script|content[- ]?review)\b|交叉審|老師|腳本|稿件/i },
-  { dept: 'pm_review', re: /\b(pm|draft[- ]?review|schedule|publish|release[- ]?window|buffer)\b|審稿|排程|上架|存檔/i },
-  { dept: 'pm_final', re: /\b(final[- ]?cut|subtitle\w*|srt|caption\w*|editor|editing)\b|剪輯|成片|字幕/i },
-  { dept: 'director', re: /\b(director|release[- ]?sign[- ]?off)\b|總監|主管一/i },
-  { dept: 'manager_two', re: /\b(second[- ]?manager|double[- ]?review|manager[- ]?two)\b|主管二|複審/i },
-];
 
 /** Departments a piece of text points to, with the word that matched (shared by issue fields and recent comments). */
 export function deptHintsFromText(text) {
   if (typeof text !== 'string' || !text) return [];
   const out = [];
-  for (const r of RULES) {
+  for (const r of ISSUE_RULES) {
     const m = text.match(r.re);
     if (m) out.push({ dept: r.dept, word: m[0].toLowerCase() });
   }
@@ -80,16 +69,12 @@ export function contextFromIssue(issueKey, issue, knownDepts) {
   for (const [where, text] of fields) {
     const t = clean(text);
     if (!t || t === '[withheld]') continue;
-    for (const r of RULES) {
+    for (const r of ISSUE_RULES) {
       const m = t.match(r.re);
       if (m) note(r.dept, `${where} "${t}" mentions "${m[0].toLowerCase()}"`);
     }
   }
-  if (/^(bug|defect)$/i.test(f.issuetype?.name ?? '')) { note('qa', 'issue type is Bug'); note('engineering', 'issue type is Bug'); }
-  if (/^(story|task|epic|improvement|new feature)$/i.test(f.issuetype?.name ?? '')) note('engineering', `issue type is ${clean(f.issuetype.name)}`);
-  if (/^(highest|high|blocker|critical)$/i.test(f.priority?.name ?? '')) note('support', `priority is ${clean(f.priority.name)}`);
-  if ((f.fixVersions ?? []).length) note('product', `has fix version "${clean(f.fixVersions[0].name)}"`);
-  if (f.parent?.key) note('product', `belongs to parent ${f.parent.key}`);
+  noteFieldHints(f, note, clean);
   const suggestedDepts = knownDepts.filter((d) => reasons.has(d)).map((dept) => ({ dept, because: reasons.get(dept) }));
   // A date Jira already holds for this work: the issue's own due date, else the soonest fix-version release date.
   const dates = [f.duedate, ...(f.fixVersions ?? []).map((v) => v.releaseDate)].filter((d) => /^\d{4}-\d\d-\d\d$/.test(d ?? '')).sort();

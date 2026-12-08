@@ -242,11 +242,9 @@ for (const kind of ['memory', 'sql']) {
       ['submit-review-requirement-action', { dept: 'manager_two', minReviewHours: 2, preferredReviewHours: 4 }, 'mgr2'],
     ]) { last4 = await act(key, { proposalId: c4.proposalId, expectedVersion: v4, ...extra }, who); v4 = last4.version; }
     const pre4 = await ui('previewRescheduleEarlier', { proposalId: c4.proposalId, earlierHours: 24 }, 'pm_lead');
-    assert.equal(pre4.sequential, false);
+    assert.equal(pre4.sequential, true, 'the course team is always a chain, whatever was asked');
     const mv4 = await ui('rescheduleEarlier', { proposalId: c4.proposalId, expectedVersion: v4, earlierHours: 24 }, 'pm_lead');
     assert.equal(mv4.error, undefined, JSON.stringify(mv4));
-    assert.doesNotMatch(mv4.message, /chain restarts/);
-    assert.match(mv4.message, /asked for again/);
     await ui('withdrawProposal', { proposalId: c4.proposalId, reason: 'Done' }, 'pm_lead');
   }
   // 9. Without a sign-off chain the panel's board and the overview give the same verdict.

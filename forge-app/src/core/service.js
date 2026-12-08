@@ -28,6 +28,8 @@ import { admitFreeText, detect } from './admission.js';
 import * as T from './typedActions.js';
 import { verifyChain, verifyWithAnchors } from './auditChain.js';
 import { createRegistry, DEFAULT_DEPARTMENTS, defaultDeptName } from './departments.js';
+import { createPolicy, speaksOfRoles } from './policy.js';
+import { SAMPLE_OPEN_POINTS, SAMPLE_SUGGESTIONS, SAMPLE_TRUST } from './sampleData.js';
 import { planScope, applyToConstraints, describeScope } from './scope.js';
 import { buildTasks, detectSod } from './tasks.js';
 import { findOpenPoints } from './openPoints.js';
@@ -43,7 +45,7 @@ import { COURSE_CHAIN_LABELS, COURSE_TEAM_DEPARTMENTS } from './departments.js';
 const QUOTED = /(“[^”]*”|"[^"]*")/;
 const asRoles = (text) => text.replace(/\bdepartment(s?)\b/g, 'role$1').replace(/\bDepartment(s?)\b/g, 'Role$1');
 /** What this team calls its parties: a course team has roles, a software team departments. Quoted text stays as written. */
-const partyWords = (reg, text) => (reg.has('peer_fa') ? String(text).split(QUOTED).map((part, i) => (i % 2 ? part : asRoles(part))).join('') : String(text));
+const partyWords = (reg, text) => (speaksOfRoles(reg) ? String(text).split(QUOTED).map((part, i) => (i % 2 ? part : asRoles(part))).join('') : String(text));
 /** A record left by the other team setup can still be removed (it could not be: the key is not one of this team's). */
 const removableRoles = (reg) => [...new Set([...reg.keys, ...DEFAULT_DEPARTMENTS.map((d) => d.key), ...COURSE_TEAM_DEPARTMENTS.map((d) => d.key)])];
 
@@ -138,19 +140,11 @@ const SYSTEM = Object.freeze({ accountId: 'system', via: 'system', channel: 'sys
 const DUTY_PREFIX = 'duty:';
 const LEAVE_DATE = /^\d{4}-\d\d-\d\d$/;
 const MAX_LEAVE_DAYS = 120;
-/** The roles that arrange cover for the team: they may note leave on any row. */
-const SCHEDULER_ROLES = Object.freeze(['pm_review', 'pm_final']);
-/** Only the PM has a deputy (the team's rule). One person holds both PM steps, so leave and cover apply to both. */
-const COVERED_ROLES = SCHEDULER_ROLES;
 const DEPUTY_PREFIX = 'dep:';
 const DEPUTY_KEY = `${DEPUTY_PREFIX}pm`;
 const COVER_CACHE_MS = 30_000;
 const MAX_REROUTES = 25;
 const MAX_SEAT_PRUNE = 50;
-/** Office rows that are on the team status but sign nothing. */
-const OFFICE_ROW_LABELS = Object.freeze({ author_fa: 'Content instructor', video_editor: 'Video editor' });
-/** Office rows of the course team that sign nothing in Concordia, and the roles whose people may note them. */
-const DUTY_EXTRA_ROLES = Object.freeze({ author_fa: Object.freeze(['peer_fa']), video_editor: Object.freeze(['pm_review', 'pm_final']) });
 /** Progress a person entered for one role on one request: `prg:<issue key>:<proposal hash>:<role>` (under 64 characters). */
 const PROGRESS_PREFIX = 'prg:';
 const progressPrefix = (issueKey) => `${PROGRESS_PREFIX}${issueKey}:`;
@@ -277,10 +271,6 @@ export const HISTORY_NOTE = 'Titles, reasons, goal names and result notes are te
 /** Marks on open points from comments; a point is identified by its sentence, so an edited comment raises it again. */
 const openPointKey = (proposalId, pointId) => `openpt:${shortId(proposalId)}:${pointId}`;
 const OPEN_POINT_MARKS = Object.freeze(['settled', 'not-open', 'asked']);
-const SAMPLE_OPEN_POINTS = Object.freeze([
-  { dept: 'legal', quote: 'Legal has not decided whether the new data export needs a DPIA.' },
-  { dept: 'director', quote: 'The Director has not decided where this video sits in the unit order.' },
-]);
 /** Kept per issue, so the board reads them in the same statement as the audit anchors (its read budget). */
 const suggestPrefix = (p) => `${SUGGEST_PREFIX}${p.issueKey}:${shortId(p.id)}:`;
 export const suggestionKey = (p, suggestionId) => `${suggestPrefix(p)}${suggestionId}`;
@@ -430,15 +420,6 @@ export function groundCondition(kind, fields, quote) {
  */
 const CONSTRAINT_ID_FIELDS = Object.freeze(['kind', 'type', 'key', 'min_hours', 'preferred_hours', 'horizon_hours', 'buffer_hours', 'prep_hours', 'earliest', 'latest']);
 const canonConstraint = (c) => JSON.stringify(CONSTRAINT_ID_FIELDS.map((k) => c?.[k] ?? null));
-/** The sample proposal's example suggestions: their "comments" are written here, not read from the issue. */
-const SAMPLE_SUGGESTIONS = Object.freeze([
-  { dept: 'legal', kind: 'review_requirement', fields: { minReviewHours: 24, gdprImpact: false, dpia: true }, quote: 'Legal needs at least 24 hours to review the DPIA before anything goes live.' },
-  { dept: 'security', kind: 'required_checks', fields: { checks: 'key_rotation,pen_test' }, quote: 'Security will sign once the keys are rotated and the pen test is done.' },
-  { dept: 'engineering', kind: 'release_window', fields: { urgency: 'normal' }, quote: 'Engineering can ship in the normal release train.' },
-  { dept: 'peer_fa', kind: 'required_checks', fields: { checks: 'content_review' }, quote: 'Peer instructor must finish content review before the draft goes to the editor.' },
-  { dept: 'pm_final', kind: 'required_checks', fields: { checks: 'final_cut_review,subtitle_proofread' }, quote: 'The final cut and its subtitles are checked by a person before this video goes out.' },
-  { dept: 'director', kind: 'review_requirement', fields: { minReviewHours: 4, preferredReviewHours: 6 }, quote: 'Director needs at least 4 hours to review the final cut before release.' },
-]);
 /** §1B no. 7 score table (2026-11-22) and level thresholds; recorded in the internal project state notes. */
 const TRUST = Object.freeze({ verified: 1, adopted: 2, modified: 1, dismissed: -1, fabricated: -3, wrong: -2 });
 const TRUST_PREFIX = 'aitrust:';
@@ -511,13 +492,6 @@ const levelFor = (t) => {
   if (t.score >= 5 && t.samples >= 10 && rate >= 0.9) return 1;
   return 0;
 };
-/** The sample's starting records, chosen so a judge sees levels move in a few clicks (never counted as measurements). */
-const SAMPLE_TRUST = Object.freeze({
-  'legal:review_requirement': { score: 4, samples: 10, passed: 9, failed: 1, level: 0 },
-  'security:required_checks': { score: 14, samples: 29, passed: 28, failed: 1, level: 1 },
-  'engineering:release_window': { score: 3, samples: 6, passed: 5, failed: 1, level: 0 },
-  'pm_final:required_checks': { score: 14, samples: 29, passed: 28, failed: 1, level: 1 },
-});
 /** A draft still holds exactly a suggestion's condition (checks compared as sets; other fields as values; reason ignored). */
 function sameFields(suggested, draft) {
   const keys = new Set([...Object.keys(suggested ?? {}), ...Object.keys(draft ?? {})].filter((k) => k !== 'rationale'));
@@ -557,6 +531,7 @@ export class ConcordiaService {
   _context;
   _issueAccess;
   _clock;
+  _policy;
   _newId;
   _cfg;
   _reg;
@@ -583,6 +558,7 @@ export class ConcordiaService {
     this._newId = newId ?? ((prefix) => `${prefix}_${randomUUID()}`);
     this._cfg = { ...DEFAULT_CONFIG, ...config };
     this._reg = createRegistry(this._cfg.departments);
+    this._policy = createPolicy(this._reg);
     // The scheduler writes its plan sentences in this team's words. advance() is not given them: it carries what a person
     // typed (a send-back reason), which is recorded exactly as written.
     this._arbiter = {
@@ -614,6 +590,11 @@ export class ConcordiaService {
     return this._run('create_proposal', caller, raw, async () => {
       const accountId = this._requireCaller(caller);
       const input = S.parseCreateProposal(raw, this._reg.keys);
+      // The course team signs one role at a time in a fixed order, whatever the caller asked for.
+      if (this._cfg.fixedChain) {
+        input.sequential = true;
+        input.requiredDepts = this._reg.sortKeys(input.requiredDepts);
+      }
       await this._requireIssue(accountId, input.issueKey, { comment: true });
       let mine = await this._deptsOf(accountId);
       if (!input.requiredDepts.some((d) => mine.has(d))) mine = await this._freshDeptsOf(accountId);
@@ -653,10 +634,11 @@ export class ConcordiaService {
         outcome: null,
         scopeRev: 0,
       };
-      await this._repo.createProposal(p);
+      // The chain first: if the second write fails there is an unused setting, never a request without its order.
       if (input.sequential) {
         await this._repo.setSetting(signoffChainKey(p.id), { sequential: true, order: input.requiredDepts, voided: [] }, accountId, now);
       }
+      await this._repo.createProposal(p);
       // Parallel calls each passed the counts above before any was stored: count again now that this one is stored, and
       // keep only the earliest within the limits (red team 2026-11-09: 40 parallel creates were all accepted).
       const order = (x, y) => (x.createdAt - y.createdAt) || String(x.id).localeCompare(String(y.id));
@@ -881,8 +863,8 @@ export class ConcordiaService {
       try {
         made = (await this._jira.onCommitted(p.issueKey, plan, explanation, await this._writeBackRights(caller, p.issueKey)))?.subtasks ?? [];
         if (await this._isChain(p.id)) {
-          const publisher = (plan.tasks ?? []).find((t) => t.kind === 'release' && t.dept === 'pm_review')?.ownerAccountId ?? null;
-          const told = [...new Set([...(publisher ? [publisher] : await this._people(['pm_review'])), ...(await this._issuePeople(p.issueKey))])].filter((a) => a && a !== caller?.accountId);
+          const publisher = (plan.tasks ?? []).find((t) => t.kind === 'release' && t.dept === this._policy.taskRoles.publisher)?.ownerAccountId ?? null;
+          const told = [...new Set([...(publisher ? [publisher] : await this._people([this._policy.taskRoles.publisher])), ...(await this._issuePeople(p.issueKey))])].filter((a) => a && a !== caller?.accountId);
           await this._notify(p, told.slice(0, MAX_NOTIFY), `"${p.title}" is approved for release ${humanUtc(plan.release_at * MINUTE)}. Next: publish the video, then record the result in the Concordia panel on ${p.issueKey}.`);
         }
       } catch (e) {
@@ -1103,16 +1085,17 @@ export class ConcordiaService {
         throw new ConcordiaError(Codes.STATE_INVALID, 'solutionId is stale', { currentSolutionId: currentId });
       }
 
-      const chainCfg = await this._repo.getSetting(signoffChainKey(p.id)).catch(() => null);
+      // Read without a fallback: if the chain cannot be read, no sign-off is taken.
+      const chainCfg = await this._repo.getSetting(signoffChainKey(p.id));
       const onFileForChain = chainCfg?.sequential ? await this._repo.listSignoffs(arb.id) : null;
       if (chainCfg?.sequential && chainCfg.rework) {
         throw new ConcordiaError(Codes.STATE_INVALID, `sent back by ${this._deptNames([chainCfg.rework.by])}: approvals wait for a new video version, or for someone to press Ready for review`);
       }
       // J21: the first step is the cross-review by the OTHER instructor, as long as there is another one. K03: holding
       // every role does not lift it; only an administrator's own sample request (one person walking the steps) does.
-      if (chainCfg?.sequential && input.decision === 'ack' && input.dept === 'peer_fa' && p.createdBy === accountId
-        && !(isSample(p) && (await this._directory.isAdmin?.(accountId))) && (await this._people(['peer_fa'])).some((a) => a !== accountId)) {
-        throw new ConcordiaError(Codes.FORBIDDEN, `you opened this request: the cross-review is done by another ${this._deptNames(['peer_fa'])}`);
+      if (chainCfg?.sequential && input.decision === 'ack' && this._policy.isCrossReview(input.dept) && p.createdBy === accountId
+        && !(isSample(p) && (await this._directory.isAdmin?.(accountId))) && (await this._people([input.dept])).some((a) => a !== accountId)) {
+        throw new ConcordiaError(Codes.FORBIDDEN, `you opened this request: the cross-review is done by another ${this._deptNames([input.dept])}`);
       }
       if (chainCfg?.sequential) {
         const expected = activeChainDept(chainCfg.order, onFileForChain);
@@ -1160,6 +1143,11 @@ export class ConcordiaService {
       }
       const locked = await this._repo.updateProposal(p.id, input.expectedVersion, {});
       await this._repo.addSignoff(this._signoffRecord(arb, input, accountId, 'final'));
+      // The chain is held as soon as the send-back is stored: a failure in what follows cannot reopen step 1.
+      if (input.decision === 'reject' && chainCfg?.sequential) {
+        const at = this._clock();
+        await this._repo.setSetting(signoffChainKey(p.id), { ...chainCfg, rework: { by: input.dept, reason: input.reason ?? '', at: iso(at) } }, accountId, at);
+      }
       // A send-back is written first: the status changes, new plan and notices that follow are its effects.
       if (input.decision === 'reject') await this._auditFirst(p.id, caller, 'sign_off', raw, locked.version);
       if (input.decision === 'ack') await this._syncSeatState(p, input.dept, 'done');
@@ -1266,7 +1254,7 @@ export class ConcordiaService {
             const back = { by: input.dept, reason: input.reason ?? '', at: iso(nowMs) };
             // J04: the chain waits for rework; a failed write here must not let step 1 sign the same video again.
             await this._repo.setSetting(signoffChainKey(p.id), { ...chainCfg, versions: {}, voided: nextVoided, lastSendBack: back, rework: back }, accountId, nowMs);
-            const told = [...new Set([p.createdBy, ...priorAcks.map((x) => x.accountId), ...(await this._issuePeople(p.issueKey)), ...(await this._people(['pm_review']))])].filter((a) => a && a !== accountId);
+            const told = [...new Set([p.createdBy, ...priorAcks.map((x) => x.accountId), ...(await this._issuePeople(p.issueKey)), ...(await this._people(this._policy.lead ? [this._policy.lead] : []))])].filter((a) => a && a !== accountId);
             // Always on the issue, even when nobody else is left to tell (one person holding every role): the reason belongs
             // to the issue's record at the moment it is sent back (production walk 2026-12-05, step 7).
             await this._sideEffect(p.id, () => this._jira.notify?.(p.issueKey, told.slice(0, MAX_NOTIFY), `"${p.title}" was sent back by ${this._deptNames([input.dept])}: ${input.reason ?? ''} Approvals wait for the new version: in the Concordia panel on ${p.issueKey}, add it as the deliverable under "Who signs off", or press Ready for review. The chain then starts again at step 1; earlier signatures are kept as voided.`));
@@ -1397,6 +1385,7 @@ export class ConcordiaService {
       if (!p.requiredDepts.includes(dept)) throw new ConcordiaError(Codes.STATE_INVALID, `${dept} is not a participant of this proposal`);
       const fields = T.draftFields(input.kind, raw);
       const built = T.buildByKind(input.kind, { ...fields, proposalId: p.id, expectedVersion: 1 }, this._cfg.checks.map((c) => c.key)); // validate only
+      if (typeof fields.rationale === 'string') fields.rationale = admitFreeText(fields.rationale.trim(), 'rationale').text;
       // Only a suggestion that passed the quote check may say it came from a comment (red team R3 L30): a reason in that
       // form, or one naming a comment ref, is accepted only when it is the one the used draft (or one pre-filled under development 7.12.0) already has.
       const prior = await this._repo.getDraft(p.id, dept, input.kind);
@@ -1989,7 +1978,7 @@ export class ConcordiaService {
       const asked = String(raw?.decision ?? 'ack').trim().toLowerCase();
       if (asked && asked !== 'ack' && asked !== 'approve') throw new ConcordiaError(Codes.SCHEMA, 'a draft can only be an approval; to reject, the person must do it in the Concordia panel on this issue');
       const dept = await this._actingDept(accountId, raw?.dept, (d) => this._reg.humanConfirm(d), partyWords(this._reg, 'draft a sign-off (other departments sign directly)'));
-      const p = raw?.proposalId ? await this._repo.getProposal(raw.proposalId).catch(() => null) : null;
+      const p = raw?.proposalId ? await this._repo.getProposal(String(raw.proposalId).trim()).catch(() => null) : null;
       const verification = p ? await this._preflightVerify(p, dept) : null;
       // Strict / verify-only mode: if deterministic checks fail, return missing items privately to the caller without writing a draft or commenting on Jira.
       // verifyOnly never drafts, even when everything passes. Nothing was written, so the record gets no "Drafted an approval"
@@ -2192,7 +2181,7 @@ export class ConcordiaService {
     if (viewerDecides) deciders.add(viewer); else deciders.delete(viewer);
     const inDept = (a, d) => (a === viewer ? viewerDepts.has(d) : members.get(d).includes(a));
     const holdsAll = (a) => p.requiredDepts.every((d) => inDept(a, d));
-    const may = (a) => a === p.createdBy || deciders.has(a) || holdsAll(a) || (p.requiredDepts.includes('pm_review') && inDept(a, 'pm_review'));
+    const may = (a) => a === p.createdBy || deciders.has(a) || holdsAll(a) || (p.requiredDepts.includes(this._policy.lead) && inDept(a, this._policy.lead));
     const closers = [...new Set([p.createdBy, ...deciders, ...[...members.values()].flat(), viewer])].filter(may);
     const unheard = p.requiredDepts.filter((d) => !subs.some((s) => s.dept === d));
     const personal = p.requiredDepts.filter((d) => this._reg.humanConfirm(d));
@@ -2232,7 +2221,7 @@ export class ConcordiaService {
     // (No read while a step is open: a sent-back request has no sign-off request.)
     const rework = p.state === States.PENDING_SIGNOFF && !requests.some((r) => r.kind === 'sign_off') ? (await this._repo.getSetting(signoffChainKey(p.id)).catch(() => null))?.rework : null;
     if (rework) {
-      const dept = p.requiredDepts.includes('pm_review') ? 'pm_review' : rework.by;
+      const dept = p.requiredDepts.includes(this._policy.lead) ? this._policy.lead : rework.by;
       const ids = await this._membersOrNull(dept);
       items.push({ id: `${p.id}:rework`, dept, kind: 'rework', since: rework.at ?? p.createdAt, dueAt: null, askedBy: null, question: null, ids: ids === null ? null : [...new Set([p.createdBy, ...ids])] });
     }
@@ -2446,7 +2435,7 @@ export class ConcordiaService {
       const rec = records.get(resultKey(x.id));
       const tasks = (plan?.tasks ?? []).map((t) => {
         const o = taskOutcome(t, byTask.get(t.id) ?? null, reading?.items?.[byTask.get(t.id)] ?? null, now);
-        if (!rec || !(t.kind === 'release' && t.dept === 'pm_review') || o.state === 'done' || o.state === 'done_late') return o;
+        if (!rec || !(t.kind === 'release' && t.dept === this._policy.taskRoles.publisher) || o.state === 'done' || o.state === 'done_late') return o;
         const at = Number.isFinite(rec.at) ? rec.at : Date.parse(rec.at ?? '');
         return { ...o, state: Number.isFinite(Date.parse(t.dueAt ?? '')) && at > Date.parse(t.dueAt) ? 'done_late' : 'done', doneAt: iso(at), doneAtFrom: 'result' };
       });
@@ -2779,7 +2768,7 @@ export class ConcordiaService {
       if (caller.channel !== 'ui') throw new ConcordiaError(Codes.NOT_DEPT_MEMBER, 'a proposal can only be withdrawn by a person in the panel');
       const input = S.parseWithdraw(raw);
       const p = await this._load(input.proposalId);
-      const asPm = p.requiredDepts.includes('pm_review') && (await this._deptsOf(accountId)).has('pm_review');
+      const asPm = p.requiredDepts.includes(this._policy.lead) && (await this._deptsOf(accountId)).has(this._policy.lead);
       if (p.createdBy !== accountId && !asPm && !(await this._directory.isAdmin?.(accountId))) throw new ConcordiaError(Codes.NOT_DEPT_MEMBER, 'only the person who opened the proposal, the PM or an administrator can withdraw it');
       if (asPm) await this._requireIssue(accountId, p.issueKey);
       if (p.state === States.SCOPE_PENDING) throw new ConcordiaError(Codes.STATE_INVALID, 'a scope change is waiting for an answer: let it be answered or expire, then withdraw');
@@ -2868,7 +2857,7 @@ export class ConcordiaService {
     // A stored team change ("add support; move pen_test from security to qa — why") with names; the reason stays as written.
     const teamWords = (stored) => { const [head, ...why] = String(stored).replace(/^rev \d+: /, '').split(' — '); return `${dd(head.replace(/\bmove (\w+) from\b/g, (_, c) => `move ${checkName(c)} from`))}${why.length ? ` — ${why.join(' — ')}` : ''}`; };
     const TOOL = { create_proposal: 'Opened the request', submit_constraints: 'Sent requirements', submit_release_window: 'Submitted timing', submit_required_checks: 'Submitted required checks', submit_review_requirement: 'Submitted a review requirement', submit_draft: 'Sent a kept draft', sign_off: 'Answered the plan', draft_signoff: 'Drafted an approval', ask_department: 'Asked a question', answer_request: 'Answered a question', request_escalation: 'Asked a person to decide', resolve_escalation: 'A person decided', propose_scope: 'Proposed a team change', scope_propose: 'Team change waiting for answers', ack_scope: 'Answered a team change', attach_evidence: 'Attached evidence', run_arbitration: 'Asked for a plan', suggest_conditions: 'Suggested requirements', sod_warning: 'One person, two steps', ai_score: 'AI record updated', deadline_passed: 'Due date already passed', scope_ack: 'Answered a team change', scope_recovered: 'Team-change question recovered', replanned: 'Plan recalculated', replan_deferred: 'Recalculation postponed', confirm_wait: 'Waiting for a person', adopt_suggestion: 'Used a suggestion as a draft', dismiss_suggestion: 'Dismissed a suggestion', seed_sample_suggestions: 'Added the sample suggestions', send_reminder: 'Sent a reminder', keep_requirements: 'Kept the requirements on file', settle_open_point: 'Marked a point raised in a comment', record_result: 'Recorded the release result', approval_sent: 'Sent for approval', approval_receipt: 'Approval receipt', turn_dispatched: 'Told the role whose turn it is', acknowledge_turn: 'Marked the turn as received', set_role_progress: 'Entered progress', leave_noted: 'Noted leave', leave_removed: 'Removed leave', deputy_named: 'Named the PM deputy', deputy_removed: 'Removed the PM deputy', proxy_signature: 'Signed for someone else', proxy_send_back: 'Sent back for someone else', take_seat: 'Agent took a seat', leave_seat: 'Agent left a seat', agent_seat_vacated: 'Agent seat cleared', set_deliverable_version: 'Updated deliverable version', set_step_milestones: 'Set step target dates', reschedule_earlier: 'Moved release earlier', signed_version: 'Approved deliverable version' };
-    const rows = (keys) => String(keys).split(',').map((k) => OFFICE_ROW_LABELS[k] ?? nm(k)).join(', ');
+    const rows = (keys) => String(keys).split(',').map((k) => this._policy.knownSupply(k)?.label ?? nm(k)).join(', ');
     return recordRows(events).map(({ event: e, sentBy, fromDraft }) => {
       let what;
       const [okPart, ...rest] = String(e.result).split(' · ');
@@ -2982,7 +2971,8 @@ export class ConcordiaService {
       '',
       ...(receipts.length ? ['## Approval receipts', '', ...receipts.flatMap((r) => [this._receiptText(r), ''])] : []),
     ].join('\n');
-    const q = (v) => `"${String(v ?? '').replaceAll('"', '""')}"`;
+    // A cell that starts like a formula is prefixed, so a spreadsheet shows it as text.
+    const q = (v) => `"${String(v ?? '').replace(/^[=+\-@\t\r]/, "'$&").replaceAll('"', '""')}"`;
     const csv = ['when,who,channel,what', ...entries.map((x) => [x.at, x.who, x.via, x.what].map(q).join(','))].join('\n');
     return { proposalId: p.id, issueKey: p.issueKey, title: p.title, state: p.state, chain, entries, evidence: ev, ...(receipts.length ? { receipts } : {}), export: { filename: `concordia-${p.issueKey}-${p.id.slice(0, 12)}.md`, markdown: text, csv, ...(receipts.length ? { receipts: receipts.map((r) => this._receiptText(r)) } : {}) } };
   }
@@ -3002,7 +2992,7 @@ export class ConcordiaService {
       const decider = Boolean(await this._directory.isDecider(accountId));
       const holdsAll = p.requiredDepts.every((d) => mine.has(d));
       // J19: the PM owns the release, so the PM (or the deputy covering their leave) may re-open or reject, never approve over.
-      const pmCloses = input.decision !== 'approve' && p.requiredDepts.includes('pm_review') && mine.has('pm_review');
+      const pmCloses = input.decision !== 'approve' && p.requiredDepts.includes(this._policy.lead) && mine.has(this._policy.lead);
       const may = decider || p.createdBy === accountId || holdsAll || pmCloses;
       if (!may) throw new ConcordiaError(Codes.NOT_DEPT_MEMBER, 'only a decision-maker, the person who opened the proposal, or someone holding all its departments can decide');
       if (input.decision === 'approve') {
@@ -3691,7 +3681,8 @@ export class ConcordiaService {
       const added = [];
       for (const dept of this._reg.keys) if ((await this._grant(admin, caller, admin, dept)).added) added.push(dept);
       await this._audit(null, caller, 'demo_roles', partyWords(this._reg, `${admin} holds ${this._reg.keys.length} departments (demo mode)`), null, [admin]);
-      return { accountId: admin, departments: this._reg.keys, added, notice: this._reg.has('peer_fa') ? 'Demo mode: you now have every role. In real use, give each role to its own person.' : 'Demo mode: one person now holds every department. In real use, assign each department to its own people.' };
+      const isCourse = this._policy.speaksOfRoles;
+      return { accountId: admin, departments: this._reg.keys, added, notice: isCourse ? 'Demo mode: you now have every role. In real use, give each role to its own person.' : 'Demo mode: one person now holds every department. In real use, assign each department to its own people.' };
     });
   }
 
@@ -3790,7 +3781,7 @@ export class ConcordiaService {
             const lv = courseMeta.get(`${DUTY_PREFIX}${d}`);
             if (lv?.from && lv?.to && lv.to >= todayIso && (!releaseMs || lv.from <= iso(releaseMs).slice(0, 10))) {
               // One person holds both PM steps and their leave is noted on both rows: say it once.
-              const line = `${COVERED_ROLES.includes(d) ? 'PM' : this._deptNames([d])} leave ${lv.from}`;
+              const line = `${this._policy.coordinators.includes(d) ? 'PM' : this._deptNames([d])} leave ${lv.from}`;
               if (!impacts.includes(line)) impacts.push(line);
             }
           }
@@ -3889,7 +3880,7 @@ export class ConcordiaService {
       ? p.requiredDepts.filter((d) => mine.has(d) && b.constraints.some((c) => c.dept === d) && !(p.outcome.answered ?? []).includes(d))
         .map((dept) => ({ dept, kind: 'review', since: p.outcome.reopenedAt ?? p.createdAt, dueAt: p.collectDueAt }))
       : [];
-    const mayRedo = () => p.createdBy === accountId || [redo?.by, 'pm_review', 'pm_final'].some((d) => d && mine.has(d));
+    const mayRedo = () => p.createdBy === accountId || [redo?.by, ...this._policy.coordinators].some((d) => d && mine.has(d));
     const yours = [...items.filter((x) => (x.kind === 'rework' ? mayRedo() : x.route ? mayApprove(x.route, accountId) : x.dept ? mine.has(x.dept) : Boolean(decider) || p.createdBy === accountId || holdsAll)), ...review];
     const view = (x) => ({ dept: x.dept, what: x.kind, since: iso(x.since), dueAt: iso(x.dueAt) });
     const nobody = items.some((x) => x.noOne);
@@ -4111,14 +4102,14 @@ export class ConcordiaService {
           routes,
           receipts: receiptsFrom(p.id, events, b?.arbitration?.version ?? null),
           registry: this._reg,
-          includePublishStep: chainCfg.order.includes('pm_review') || chainCfg.order.includes('director'),
+          includePublishStep: [this._policy.publisher, this._policy.releaseOwner].some((d) => d && chainCfg.order.includes(d)),
           turn: anchors.get(turnKey(p.id)) ?? null,
           proxies: recorded?.proxies ?? [],
           arbitrationId: b?.arbitration?.id ?? null,
         }) : null;
         if (signoffChain && chainCfg.rework && p.state === States.PENDING_SIGNOFF) {
           const by = chainCfg.rework.by;
-          signoffChain.rework = { by: this._reg.has(by) ? by : null, reason: chainCfg.rework.reason ?? '', since: chainCfg.rework.at ?? null, may: p.createdBy === accountId || Boolean(isAdmin) || mine.includes(by) || mine.includes('pm_review') || mine.includes('pm_final') };
+          signoffChain.rework = { by: this._reg.has(by) ? by : null, reason: chainCfg.rework.reason ?? '', since: chainCfg.rework.at ?? null, may: p.createdBy === accountId || Boolean(isAdmin) || mine.includes(by) || this._policy.coordinators.some((d) => mine.includes(d)) };
           signoffChain.currentDept = null;
           signoffChain.currentStep = null;
           for (const stp of signoffChain.steps) { if (stp.active || stp.status === 'your_turn' || stp.status === 'draft') { stp.active = false; stp.status = 'rework'; } }
@@ -4310,10 +4301,10 @@ export class ConcordiaService {
    * (for leave, also for the roles that arrange cover). */
   async _requireOfficeRow(accountId, raw, { scheduling = false } = {}) {
     const role = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
-    const keepers = Object.hasOwn(DUTY_EXTRA_ROLES, role) && this._reg.has('peer_fa') ? DUTY_EXTRA_ROLES[role] : null;
+    const keepers = this._policy.supply(role)?.keepers ?? null;
     if (!keepers && !this._reg.has(role)) throw new ConcordiaError(Codes.SCHEMA, '`role` must be a role of this team');
     if (await this._directory.isAdmin?.(accountId)) return role;
-    const allowed = [...new Set([...(keepers ?? [role]), ...(scheduling ? SCHEDULER_ROLES.filter((d) => this._reg.has(d)) : [])])];
+    const allowed = [...new Set([...(keepers ?? [role]), ...(scheduling ? this._policy.coordinators.filter((d) => this._reg.has(d)) : [])])];
     // Leave is noted by the people who really hold the role. A deputy who covers the PM for a while holds the PM's signing
     // turns, not the right to change the PM's leave (that would let cover prolong itself) or anyone else's.
     this._deptCache.delete(accountId);
@@ -4366,11 +4357,11 @@ export class ConcordiaService {
         if ((b - a) / 86400_000 >= MAX_LEAVE_DAYS) throw new ConcordiaError(Codes.SCHEMA, `a leave period is at most ${MAX_LEAVE_DAYS} days`);
       }
       const role = await this._requireOfficeRow(accountId, raw?.role, { scheduling: true });
-      const roles = COVERED_ROLES.includes(role) ? COVERED_ROLES.filter((d) => this._reg.has(d)) : [role];
+      const roles = this._policy.coordinators.includes(role) ? this._policy.coordinators.filter((d) => this._reg.has(d)) : [role];
       for (const r of roles) await this._repo.setSetting(`${DUTY_PREFIX}${r}`, clear ? null : { from, to, updatedBy: accountId, updatedAt: now }, accountId, now);
       this._boardCache?.clear();
       await this._noteOnOpen(caller, roles, clear ? 'leave_removed' : 'leave_noted', clear ? roles.join(',') : `${roles.join(',')} ${from} to ${to}`);
-      const rerouted = roles.some((r) => COVERED_ROLES.includes(r)) ? await this._rerouteTurns() : 0;
+      const rerouted = roles.some((r) => this._policy.coordinators.includes(r)) ? await this._rerouteTurns() : 0;
       return clear ? { role, cleared: true, rerouted } : { role, from, to, rerouted, updatedAt: iso(now) };
     });
   }
@@ -4592,10 +4583,10 @@ export class ConcordiaService {
       const deliverable = bound ? { ...bound, ...(versions ? { approvedFor: p.requiredDepts.filter((d) => versions[d] === bound.label).length, of: p.requiredDepts.length } : {}) } : null;
       // J03: a role that approved in a chain has done its check; only a decision-maker's override leaves checks to do.
       const signed = chainOn ? Object.entries(plan.approvals ?? {}).filter(([d, a]) => d !== 'override' && a && a !== SYSTEM.accountId).map(([d]) => d) : [];
-      const tasks = buildTasks(plan, p.requiredDepts, rows, { proposalId: p.id, signed });
+      const tasks = buildTasks(plan, p.requiredDepts, rows, { proposalId: p.id, signed, roles: this._policy.taskRoles });
       // J19: the PM is on leave when the decision completes: the publish task goes to the deputy who can do it.
-      const cover = chainOn ? (await this._covering()).get('pm_review') : null;
-      for (const t of tasks) if (cover && t.dept === 'pm_review' && t.kind === 'release') t.ownerAccountId = cover.accountId;
+      const cover = chainOn ? (await this._covering()).get(this._policy.taskRoles.publisher) : null;
+      for (const t of tasks) if (cover && t.dept === this._policy.taskRoles.publisher && t.kind === 'release') t.ownerAccountId = cover.accountId;
       return { ...plan, tasks, ...(deliverable ? { deliverable } : {}) };
     } catch (e) {
       console.error(`ERROR task expansion failed for ${p.id}: ${e?.message ?? e}`);
@@ -4725,8 +4716,36 @@ export class ConcordiaService {
     return false;
   }
 
+  /**
+   * A send-back is on file but the chain does not say so (a write failed on the way): hold the chain and list the
+   * approvals it voids. No fallback: if this cannot be written, nothing is rebuilt and the next sweep tries again.
+   */
+  async _completeSendBack(p) {
+    const arb = await this._repo.getLatestArbitration(p.id);
+    const rows = arb ? await this._repo.listSignoffs(arb.id) : [];
+    const sent = rows.find((x) => x.status === 'final' && x.decision === 'reject');
+    if (!sent) return null;
+    const cfg = await this._repo.getSetting(signoffChainKey(p.id));
+    if (!cfg?.sequential || (cfg.lastSendBack?.by === sent.dept && Date.parse(cfg.lastSendBack.at) >= sent.createdAt)) return null;
+    const now = this._clock();
+    const back = { by: sent.dept, reason: sent.reason ?? '', at: iso(now) };
+    const voided = rows.filter((x) => x.status === 'final' && x.decision === 'ack').map((x) => ({
+      dept: x.dept,
+      accountId: x.accountId,
+      round: p.round,
+      signedAt: x.createdAt ? iso(x.createdAt) : null,
+      ...(cfg.versions?.[x.dept] ? { version: cfg.versions[x.dept] } : {}),
+      voidedBy: sent.dept,
+      voidedReason: back.reason,
+      voidedAt: back.at,
+    }));
+    await this._repo.setSetting(signoffChainKey(p.id), { ...cfg, versions: {}, voided: [...(cfg.voided ?? []), ...voided], lastSendBack: back, rework: back }, SYSTEM.accountId, now);
+    return sent.dept;
+  }
+
   /** A proposal in PENDING_SIGNOFF with no (or only a rejected) arbitration on file: rebuild it from the stored constraints, or escalate. */
   async _recoverArbitration(p) {
+    const held = await this._completeSendBack(p);
     const subs = await this._repo.listConstraints(p.id);
     const input = await this._planInput(p, subs, await this._contextConstraints(p), await this._busyWindows(p));
     const result = await this._arbiter.arbitrate(input);
@@ -4735,7 +4754,7 @@ export class ConcordiaService {
       return 'escalated';
     }
     await this._repo.saveArbitration({ id: this._newId('arb'), proposalId: p.id, version: p.version, input, result, createdAt: this._clock() });
-    await this._audit(p.id, SYSTEM, 'arbitration_recovered', 'plan record rebuilt from stored constraints', p.version);
+    await this._audit(p.id, SYSTEM, 'arbitration_recovered', `plan record rebuilt from stored constraints${held ? `; the send-back by ${held} on file was carried through` : ''}`, p.version);
     if (p.outcome?.replanPending) {
       const { replanPending, ...rest } = p.outcome;
       await this._repo.updateProposal(p.id, p.version, { outcome: Object.keys(rest).length ? rest : null });
@@ -4834,7 +4853,7 @@ export class ConcordiaService {
     let winnerPrep = chosen.prep_hours ?? 0;
     if (!winnerPrep) {
       for (const s of winnerSubs || []) {
-        if (s.dept === 'marketing') {
+        if (s.dept === this._policy.taskRoles.prep) {
           for (const c of s.constraints || []) {
             if (c.type === 'prep_after_release') winnerPrep = Math.max(winnerPrep, c.prep_hours ?? c.prepHours ?? 0);
           }
@@ -4846,9 +4865,9 @@ export class ConcordiaService {
       if (!shared.length) return false;
       return shared.some((d) => {
         const wFrom = chosen.release_at - chosen.lead_hours * 60;
-        const wTo = chosen.release_at + (d === 'marketing' ? winnerPrep * 60 : 0);
+        const wTo = chosen.release_at + (d === this._policy.taskRoles.prep ? winnerPrep * 60 : 0);
         const yFrom = y.release - y.lead * 60;
-        const yTo = y.release + (d === 'marketing' ? (y.prep || 0) * 60 : 0);
+        const yTo = y.release + (d === this._policy.taskRoles.prep ? (y.prep || 0) * 60 : 0);
         return wFrom < yTo && wTo > yFrom;
       });
     };
@@ -5085,7 +5104,7 @@ export class ConcordiaService {
       if (!prep) {
         const oSubs = arb?.input?.submissions ?? (await this._repo.listConstraints(o.id));
         for (const s of oSubs || []) {
-          if (s.dept === 'marketing') {
+          if (s.dept === this._policy.taskRoles.prep) {
             for (const c of s.constraints || []) {
               if (c.type === 'prep_after_release') {
                 prep = Math.max(prep, c.prep_hours ?? c.prepHours ?? 0);
@@ -5098,7 +5117,7 @@ export class ConcordiaService {
     }));
     const out = [];
     for (const x of plans.filter(Boolean)) {
-      const hasPrep = x.o.requiredDepts.includes('marketing') && cap['marketing'] && x.prep > 0;
+      const hasPrep = x.o.requiredDepts.includes(this._policy.taskRoles.prep) && cap[this._policy.taskRoles.prep] && x.prep > 0;
       if (x.release < nowMin && (!hasPrep || x.release + x.prep * 60 <= nowMin)) continue; // already shipped
       // Earliest deadline first: an unsigned plan with a later deadline (ties: opened later) does not hold time against this one.
       if (x.o.state !== States.COMMITTED && (x.deadline > mine || (x.deadline === mine && x.o.createdAt > p.createdAt))) {
@@ -5111,7 +5130,7 @@ export class ConcordiaService {
         }
       }
       if (hasPrep && x.release + x.prep * 60 > nowMin) {
-        out.push({ dept: 'marketing', from: x.release, to: x.release + x.prep * 60, issue_key: x.o.issueKey, proposal_id: x.o.id, title: x.o.title });
+        out.push({ dept: this._policy.taskRoles.prep, from: x.release, to: x.release + x.prep * 60, issue_key: x.o.issueKey, proposal_id: x.o.id, title: x.o.title });
       }
     }
     return out.sort((a, b) => a.from - b.from || a.issue_key.localeCompare(b.issue_key) || a.dept.localeCompare(b.dept));
@@ -5477,7 +5496,7 @@ export class ConcordiaService {
       const deputy = rows.get(DEPUTY_KEY)?.accountId;
       if (deputy && deputy !== ERASED) {
         const today = iso(now).slice(0, 10);
-        for (const role of COVERED_ROLES) {
+        for (const role of this._policy.coordinators) {
           const leave = rows.get(`${DUTY_PREFIX}${role}`);
           if (this._reg.has(role) && leave?.from <= today && today <= leave?.to) map.set(role, { accountId: deputy, from: leave.from, to: leave.to, notedBy: leave.updatedBy, namedBy: rows.get(DEPUTY_KEY).setBy });
         }
@@ -5506,7 +5525,7 @@ export class ConcordiaService {
         if (!cfg?.sequential) continue;
         const arb = await this._repo.getLatestArbitration(p.id);
         const dept = arb ? activeChainDept(cfg.order, await this._repo.listSignoffs(arb.id)) : null;
-        if (!dept || !COVERED_ROLES.includes(dept)) continue;
+        if (!dept || !this._policy.coordinators.includes(dept)) continue;
         const turn = turnFor(await this._repo.getSetting(turnKey(p.id)), dept, arb.id);
         if (!turn || (turn.covering ?? null) === (covering.get(dept)?.accountId ?? null)) continue;
         await this._dispatchTurn(p, cfg, dept, arb.id);
@@ -5570,7 +5589,7 @@ export class ConcordiaService {
   async _mayEndRework(p, by, accountId) {
     if (p.createdBy === accountId || (await this._directory.isAdmin?.(accountId))) return true;
     const mine = await this._freshDeptsOf(accountId);
-    return mine.has(by) || mine.has('pm_review') || mine.has('pm_final');
+    return mine.has(by) || this._policy.coordinators.some((d) => mine.has(d));
   }
 
   /** Keeps a chain role's checks and review hours for its next form. Dates and reasons belong to one video, so not those. */
@@ -5609,7 +5628,7 @@ export class ConcordiaService {
       // Only requests that really have one of these roles (an office role such as author_fa or video_editor counts through the
       // roles that look after it), and only ones the person can see in Jira: a note on a request they cannot open would
       // otherwise put their name into a record they have no right to read.
-      const keepers = (r) => (this._reg.has(r) ? [r] : Object.hasOwn(DUTY_EXTRA_ROLES, r) ? DUTY_EXTRA_ROLES[r] : []);
+      const keepers = (r) => (this._reg.has(r) ? [r] : this._policy.knownSupply(r)?.keepers ?? []);
       const admin = caller?.accountId ? Boolean(await this._directory.isAdmin?.(caller.accountId)) : false;
       for (const p of this._capped(await this._repo.listProposalsByState(OPEN_STATES), `writing ${tool} into the record`)) {
         if (!roles.some((r) => keepers(r).some((k) => p.requiredDepts.includes(k)))) continue;
@@ -5643,7 +5662,7 @@ export class ConcordiaService {
       this._boardCache?.clear();
       // Removing someone else's deputy says whose it was (never an account id on screen: the record keeps a reference).
       const shownId = before && before !== ERASED ? before : null;
-      await this._noteOnOpen(caller, COVERED_ROLES, clear ? 'deputy_removed' : 'deputy_named', clear ? (shownId ? `removed ${shownId}` : 'removed') : accountId, accountId ? [accountId] : shownId ? [shownId] : []);
+      await this._noteOnOpen(caller, this._policy.coordinators, clear ? 'deputy_removed' : 'deputy_named', clear ? (shownId ? `removed ${shownId}` : 'removed') : accountId, accountId ? [accountId] : shownId ? [shownId] : []);
       const moved = await this._rerouteTurns();
       return { deputy: accountId, rerouted: moved };
     });
@@ -5654,9 +5673,10 @@ export class ConcordiaService {
   _seatRoleFor(p, raw) {
     const role = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
     if (!role) throw new ConcordiaError(Codes.SCHEMA, '`dept` is required');
-    if (role === 'video_editor') throw new ConcordiaError(Codes.FORBIDDEN, 'external video editors do not have an agent seat');
+    if (this._policy.knownSupply(role)?.agentSeat === false) throw new ConcordiaError(Codes.FORBIDDEN, 'external video editors do not have an agent seat');
     if (p.requiredDepts.includes(role)) return role;
-    if (role === 'author_fa' && this._reg.has('peer_fa') && p.requiredDepts.includes('peer_fa')) return role;
+    const row = this._policy.supply(role);
+    if (row?.agentSeat && row.keepers.some((k) => p.requiredDepts.includes(k))) return role;
     throw new ConcordiaError(Codes.SCHEMA, `${role} does not have a seat on this proposal`);
   }
 
@@ -5730,7 +5750,7 @@ export class ConcordiaService {
       const memberOf = new Map();
       const rolesOf = async (id) => { if (!memberOf.has(id)) memberOf.set(id, await this._directory.deptsOf(id)); return memberOf.get(id); };
       for (const [key, cur] of rows.entries()) {
-        if (!key.startsWith(SEAT_PREFIX) || !cur?.proposalId || !COVERED_ROLES.includes(cur.role)) continue;
+        if (!key.startsWith(SEAT_PREFIX) || !cur?.proposalId || !this._policy.coordinators.includes(cur.role)) continue;
         const p = openById.get(cur.proposalId);
         if (!p || !cur.accountId) continue;
         const cover = covering.get(cur.role);
@@ -5757,9 +5777,10 @@ export class ConcordiaService {
       await this._requireIssue(accountId, p.issueKey);
       if (!OPEN_STATES.includes(p.state)) throw new ConcordiaError(Codes.STATE_INVALID, 'cannot seat an agent on a closed proposal');
       const role = this._seatRoleFor(p, raw?.dept ?? raw?.role);
-      if (role === 'author_fa') {
+      const row = this._policy.knownSupply(role);
+      if (row) {
         const mine = await this._freshDeptsOf(accountId);
-        if (!mine.has('peer_fa') && !(await this._directory.isAdmin?.(accountId))) {
+        if (!row.keepers.some((k) => mine.has(k)) && !(await this._directory.isAdmin?.(accountId))) {
           throw new ConcordiaError(Codes.FORBIDDEN, 'only the instructor role or an administrator can seat an agent here');
         }
       } else {
@@ -5803,7 +5824,8 @@ export class ConcordiaService {
       if (!cur || cur.proposalId !== p.id) return { proposalId: p.id, dept: role, role, vacated: false };
       const isAdmin = Boolean(await this._directory.isAdmin?.(accountId));
       const mine = await this._freshDeptsOf(accountId);
-      const holdsRole = role === 'author_fa' ? mine.has('peer_fa') : mine.has(role);
+      const keptBy = this._policy.knownSupply(role)?.keepers;
+      const holdsRole = keptBy ? keptBy.some((k) => mine.has(k)) : mine.has(role);
       if (cur.accountId !== accountId && !holdsRole && !isAdmin) {
         throw new ConcordiaError(Codes.FORBIDDEN, 'only the seated holder, a member of this role, or an administrator can vacate this seat');
       }
@@ -5880,7 +5902,7 @@ export class ConcordiaService {
         throw new ConcordiaError(Codes.FORBIDDEN, `sent back: only the person who opened the request, ${this._deptNames([hold.rework.by])}, the PM or an administrator can add the new version`);
       }
       // J31: replacing the video takes everyone's approval away: only the opener, the PM or an administrator may then do it.
-      if (!isAdmin && p.createdBy !== accountId && p.requiredDepts.includes('pm_review') && !mine.has('pm_review') && !mine.has('pm_final') && p.state === States.PENDING_SIGNOFF) {
+      if (!isAdmin && p.createdBy !== accountId && p.requiredDepts.includes(this._policy.lead) && !this._policy.coordinators.some((d) => mine.has(d)) && p.state === States.PENDING_SIGNOFF) {
         const arb = await this._repo.getLatestArbitration(p.id);
         const acks = arb ? (await this._repo.listSignoffs(arb.id)).filter((x) => x.status === 'final' && x.decision === 'ack') : [];
         const had = await this._repo.getSetting(deliverableVersionKey(p)).catch(() => null);
@@ -5898,19 +5920,41 @@ export class ConcordiaService {
           throw new ConcordiaError(Codes.SCHEMA, '`url` must be a public https link without credentials');
         }
         url = parsed.toString();
+        // Screened as written and as decoded. A long number in a link is an id far more often than a card number, and
+        // "name@2x.png" is a file, not an address.
+        let decoded = url;
+        try { decoded = decodeURIComponent(url); } catch { decoded = url; }
+        for (const form of new Set([url, decoded.normalize('NFKC')])) {
+          admitFreeText(form, 'url'); // throws on a secret or an instruction
+          if (detect(form).some((x) => x.cls === 'pii' && x.kind !== 'payment_card' && !/\.(?:png|jpe?g|gif|webp|svg)$/i.test(form.slice(x.start, x.end)))) {
+            throw new ConcordiaError(Codes.ADMISSION, '`url` was refused: it contains personal data');
+          }
+        }
       }
       const now = this._clock();
       const key = deliverableVersionKey(p);
-      const prev = await this._repo.getSetting(key).catch(() => null);
+      const prev = await this._repo.getSetting(key);
       const labelChanged = Boolean(prev?.label && prev.label !== label);
       const linkChanged = Boolean(prev?.label && (prev.url ?? null) !== url);
       const changed = labelChanged || linkChanged;
       // What changed, in words for the record and the notices: the link itself is never copied into them.
       const what = labelChanged ? `from ${prev.label} to ${label}${linkChanged ? ' (link also changed)' : ''}` : linkChanged ? `link changed (still ${label})` : label;
+      let replacing = false;
+      if (p.state === States.PENDING_SIGNOFF && changed) {
+        const current = await this._repo.getLatestArbitration(p.id);
+        const rows = current ? await this._repo.listSignoffs(current.id) : [];
+        replacing = rows.some((x) => x.status === 'draft' || (x.status === 'final' && x.decision === 'ack'));
+      }
       // Acquire optimistic lock BEFORE mutating settings so a concurrent commit fails cleanly without polluting ver:
-      const locked = await this._repo.updateProposal(p.id, p.version, {});
+      // sign-off is closed from this write until the new plan is stored; if a later write fails, the sweeper plans again.
+      const locked = await this._repo.updateProposal(p.id, p.version, replacing ? { outcome: { ...(p.outcome ?? {}), replanPending: true } } : {});
       const entry = { proposalId: p.id, label, url, updatedBy: accountId, updatedAt: now, previous: prev?.label ?? null };
-      await this._repo.setSetting(key, entry, accountId, now);
+      try {
+        await this._repo.setSetting(key, entry, accountId, now);
+      } catch (e) {
+        if (replacing) await this._reopenAfterFailure(p, locked);
+        throw e;
+      }
 
       let voidedCount = 0;
       let voidedDrafts = 0;
@@ -5924,7 +5968,7 @@ export class ConcordiaService {
         if (priorAcks.length > 0 || priorDrafts.length > 0) {
           voidedCount = priorAcks.length;
           voidedDrafts = priorDrafts.length;
-          const chainCfg = await this._repo.getSetting(signoffChainKey(p.id)).catch(() => null);
+          const chainCfg = await this._repo.getSetting(signoffChainKey(p.id));
           if (chainCfg?.sequential) {
             const voidedEntries = priorAcks.map((x) => ({
               dept: x.dept,
@@ -5964,7 +6008,7 @@ export class ConcordiaService {
   async _requireScheduler(accountId, p) {
     if (await this._directory.isAdmin?.(accountId)) return;
     const mine = await this._freshDeptsOf(accountId);
-    const schedulers = SCHEDULER_ROLES.filter((d) => p.requiredDepts.includes(d));
+    const schedulers = this._policy.coordinators.filter((d) => p.requiredDepts.includes(d));
     const timingRoles = p.requiredDepts.filter((d) => this._reg.get(d)?.can?.includes('release_window'));
     const allowed = schedulers.length ? schedulers : timingRoles;
     if (!allowed.some((d) => mine.has(d))) {
@@ -6023,7 +6067,7 @@ export class ConcordiaService {
     if (!Number.isInteger(earlierHours) || earlierHours < 1 || earlierHours > 168) {
       throw new ConcordiaError(Codes.SCHEMA, '`earlierHours` must be a whole number between 1 and 168');
     }
-    const timingDept = SCHEDULER_ROLES.find((d) => p.requiredDepts.includes(d) && this._reg.get(d)?.can?.includes('release_window'))
+    const timingDept = this._policy.coordinators.find((d) => p.requiredDepts.includes(d) && this._reg.get(d)?.can?.includes('release_window'))
       ?? p.requiredDepts.find((d) => this._reg.get(d)?.can?.includes('release_window'));
     if (!timingDept) throw new ConcordiaError(Codes.STATE_INVALID, 'no timing role on this proposal');
 
@@ -6138,37 +6182,44 @@ export class ConcordiaService {
       }
       const now = this._clock();
       // Lock proposal, keep the voided sign-offs on sequential chains, reset seats, replan, and re-dispatch step 1
-      const locked = await this._repo.updateProposal(p.id, p.version, {});
+      // Everything is read before the first write; sign-off closes with the lock and stays closed until the new plan
+      // is stored. If neither write below succeeds, nothing moved and it is opened again.
       const onFileSignoffs = await this._repo.listSignoffs(arb.id);
       const priorAcks = onFileSignoffs.filter((x) => x.status === 'final' && x.decision === 'ack');
-      const chainCfg = await this._repo.getSetting(signoffChainKey(p.id)).catch(() => null);
-      if (chainCfg?.sequential) {
-        const voidedEntries = priorAcks.map((x) => ({
-          dept: x.dept,
-          accountId: x.accountId,
-          round: p.round,
-          signedAt: x.createdAt ? iso(x.createdAt) : null,
-          ...(chainCfg.versions?.[x.dept] ? { version: chainCfg.versions[x.dept] } : {}),
-          voidedBy: 'reschedule_earlier',
-          voidedReason: 'Release moved earlier by PM',
-          voidedAt: iso(now),
-        }));
-        const nextChain = {
-          ...chainCfg,
-          versions: {},
-          voided: [...(chainCfg.voided ?? []), ...voidedEntries],
-          lastSendBack: { by: 'reschedule_earlier', reason: 'Release moved earlier by PM', at: iso(now) },
-        };
-        await this._repo.setSetting(signoffChainKey(p.id), nextChain, accountId, now);
+      const chainCfg = await this._repo.getSetting(signoffChainKey(p.id));
+      const locked = await this._repo.updateProposal(p.id, p.version, { outcome: { ...(p.outcome ?? {}), replanPending: true } });
+      try {
+        if (chainCfg?.sequential) {
+          const voidedEntries = priorAcks.map((x) => ({
+            dept: x.dept,
+            accountId: x.accountId,
+            round: p.round,
+            signedAt: x.createdAt ? iso(x.createdAt) : null,
+            ...(chainCfg.versions?.[x.dept] ? { version: chainCfg.versions[x.dept] } : {}),
+            voidedBy: 'reschedule_earlier',
+            voidedReason: 'Release moved earlier by PM',
+            voidedAt: iso(now),
+          }));
+          const nextChain = {
+            ...chainCfg,
+            versions: {},
+            voided: [...(chainCfg.voided ?? []), ...voidedEntries],
+            lastSendBack: { by: 'reschedule_earlier', reason: 'Release moved earlier by PM', at: iso(now) },
+          };
+          await this._repo.setSetting(signoffChainKey(p.id), nextChain, accountId, now);
+        }
+        await this._repo.upsertConstraints({
+          proposalId: p.id,
+          dept: timingDept,
+          constraints: plan.revised,
+          rationale: `PM moved delivery up to ${earlierHours}h earlier`,
+          submittedBy: accountId,
+          version: locked.version,
+        });
+      } catch (e) {
+        await this._reopenAfterFailure(p, locked, chainCfg ? () => this._repo.setSetting(signoffChainKey(p.id), chainCfg, accountId, now) : null);
+        throw e;
       }
-      await this._repo.upsertConstraints({
-        proposalId: p.id,
-        dept: timingDept,
-        constraints: plan.revised,
-        rationale: `PM moved delivery up to ${earlierHours}h earlier`,
-        submittedBy: accountId,
-        version: locked.version,
-      });
       const replanned = await this._replanInPlace(locked, `PM moved release earlier by up to ${earlierHours}h`);
       const freshArb = await this._repo.getLatestArbitration(p.id);
       if (chainCfg?.sequential && replanned?.state === States.PENDING_SIGNOFF && freshArb) {
@@ -6436,7 +6487,7 @@ export class ConcordiaService {
     try {
       if (deciders) for (const a of (await this._directory.decidersOf?.()) ?? []) out.add(a);
       for (const d of depts) for (const a of (await this._directory.membersOf?.(d)) ?? []) out.add(a);
-      if (depts.some((d) => COVERED_ROLES.includes(d))) for (const [d, c] of await this._covering()) if (depts.includes(d)) out.add(c.accountId);
+      if (depts.some((d) => this._policy.coordinators.includes(d))) for (const [d, c] of await this._covering()) if (depts.includes(d)) out.add(c.accountId);
     } catch (e) {
       console.error(`ERROR people lookup failed: ${e?.message ?? e}`);
     }
@@ -6465,12 +6516,29 @@ export class ConcordiaService {
   }
 
   /**
+   * A write failed after sign-off was closed but before anything of substance was stored: open it again, so the person
+   * can retry at once instead of waiting for the sweeper. Best effort; if this fails too, the sweeper plans it again.
+   */
+  async _reopenAfterFailure(p, locked, undo = null) {
+    try {
+      if (undo) await undo();
+      await this._repo.updateProposal(p.id, locked.version, { outcome: p.outcome ?? null });
+    } catch (e) {
+      console.error(`ERROR could not reopen ${p.id} after a failed write: ${e?.message ?? e}`);
+    }
+  }
+
+  /**
    * Any call that names a proposal is first checked against the caller's own Jira permission on that proposal's issue
    * (reads and writes alike; the system sweeper is exempt). The issue key of a proposal never changes, so it is remembered.
    */
   async _gateIssueOf(caller, raw, tool = null) {
-    let proposalId = typeof raw?.proposalId === 'string' ? raw.proposalId : null;
-    if (!proposalId && typeof raw?.requestId === 'string' && this._issueAccess !== allowAllIssueAccess) proposalId = (await this._repo.getRequest?.(raw.requestId))?.proposalId ?? null; // answers name a request, not a proposal
+    for (const key of ['proposalId', 'requestId']) {
+      if (raw?.[key] !== undefined && raw[key] !== null && typeof raw[key] !== 'string') throw new ConcordiaError(Codes.SCHEMA, `\`${key}\` must be a string`);
+    }
+    // An answer is about the question it names: that question's request is checked, whatever else was sent.
+    let proposalId = typeof raw?.proposalId === 'string' && tool !== 'answer_request' ? raw.proposalId.trim() : null;
+    if (!proposalId && typeof raw?.requestId === 'string' && this._issueAccess !== allowAllIssueAccess) proposalId = (await this._repo.getRequest?.(raw.requestId.trim()))?.proposalId ?? null; // answers name a request, not a proposal
     if (!proposalId || !caller?.accountId || caller.accountId === SYSTEM.accountId || this._issueAccess === allowAllIssueAccess) return;
     this._issueOf ??= new Map();
     let issueKey = this._issueOf.get(proposalId);
