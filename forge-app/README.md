@@ -17,7 +17,7 @@ Setting the Forge environment variable `CONCORDIA_PROFILE=general` sets up seven
 
 The panel calls a proposal a **request**, conditions **requirements** and sign-off **approval**; action and MCP tool names keep the older words.
 
-1. Open a request on the video's Jira issue with all five roles; **Approve one role at a time, in order** is ticked.
+1. Open a request on the video's Jira issue with all five roles. The course team always signs one role at a time, in order: the form says so and has nothing to tick.
 2. Each role states its requirements: release timing (PM), checks (cross-review, final cut) and minimum review time (director, second manager). An assistant can suggest them from comments; a suggestion counts only after someone in that role uses it and sends it.
 3. When every role has answered, fixed rules (no model) pick the release time that meets every must-have requirement, and say why.
 4. The chain starts. The role whose turn it is gets an @mention on the issue; its person presses **Got it**, then **Approve plan** or **Send back** with a reason. A sign-off out of turn is refused, and nothing is approved in advance.
