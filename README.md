@@ -10,9 +10,9 @@
 
 `128 test scripts` · `31 MCP tools` · `4 Rovo agents` · `Forge SQL` · `SHA-256 record`: in the release recorded for the video, all 67 entries match their checksums.
 
-## Judge it in about 3 minutes
+## Judge it in about 8 minutes
 
-One person, no Rovo and no MCP needed. You are a Jira site administrator who holds no Concordia role yet. On a live site one press can take 10 to 25 seconds (timed on production 2.0.0), so wait for each result.
+One person, no Rovo and no MCP needed. You are a Jira site administrator who holds no Concordia role yet. Steps 1 to 3 show the core in about 4 minutes. On a live site **Try sample** takes about 40 seconds and a later press about 5 to 17 seconds before the screen updates (timed on production 2.4.0), so wait for each result.
 
 | Step | Do | You see |
 |---|---|---|
@@ -35,7 +35,7 @@ One person, no Rovo and no MCP needed. You are a Jira site administrator who hol
 | Design | [What you see](#what-you-see): one panel, whose turn it is, one solid button |
 | Potential impact | [The problem](#the-problem): any fixed-order release where one person can be away |
 | Innovation | [What you see](#what-you-see): assistant seats that verify privately and never approve · [MCP tool rules](skills/concordia-mcp/SKILL.md) |
-| Presentation | the demo video above and [Judge it in about 3 minutes](#judge-it-in-about-3-minutes); [what was checked live](#status-2026-12-07) |
+| Presentation | the demo video above and [Judge it in about 8 minutes](#judge-it-in-about-8-minutes); [what was checked live](#status-2026-12-08) |
 
 ## The problem
 
@@ -142,12 +142,15 @@ No student tickets, claim board, subtitle comparison, video generation or publis
 
 Known limits (not fixed): an assistant's seat label and a deliverable version label are text a person or agent types; they are shown as written and are not checked (a label can say anything, so read it with the name next to it). A seat is taken without a version check, so two agents taking the same seat at the same moment can overwrite each other; one agent can seat itself on any number of roles it holds. The seat of a role other than the PM stays if its person later loses the role (only PM seats are cleared when cover starts or ends). The seat button is named "Vacate", so it is not mistaken for the leave a person notes in advance. Step target dates accept any valid date, including old ones. The list of voided sign-offs on the chain card is kept in settings, not in the hash-chained record. The whole chain must be approved before the release work has to start (a request with no date asked for is planned about three days out). One course team per site: the roles, the PM deputy and leave apply to every video.
 
-## Status (2026-12-07)
+## Status (2026-12-08)
 
-Production version 2.3.0 (role assistant verification, with Verified by shown at the top of the panel) is installed on a fresh test site.
+Production version 2.5.0 (since 2.3.0: fewer repeated reads on each press, the what-if preview honours release dates, and **Try sample** shows which step it is on) is installed on a fresh test site.
 
 Checked live:
 
+- 2026-12-08, production 2.4.0, the judge walkthrough by hand with one account holding every role (sample request, five sign-offs, a send-back, publish record): no step failed. From pressing approve to the next step on screen took 10 to 15 seconds (seven approvals, median 11, read from a screen recording); on 2.0.0 a hand walk saw about 18 to 26 seconds, measured a different way.
+- 2026-12-08, production 2.4.0, a second MCP client, a desktop app: it took a seat, was refused with the missing items returned only to it, attached a test evidence link and got **Verified · ready** once the person had set the deliverable version. The person confirmed the draft in the panel, which moved the chain to step 2.
+- 2026-12-08, development site, Rovo, with a request open: the Instructor agent suggested a requirement with the quoted comment and a person adopted it; the Release PM agent listed what was waiting on whom and tried a release one day later without saving anything; the Sign-off agent was refused while no deliverable version was set, then drafted an approval that stayed a draft.
 - 2026-12-07, production 2.3.0, first-time MCP connection: a command-line client added the endpoint as a new server, signed in with the person's Atlassian account (no key to type), read who the caller is and the request, and took a seat.
 - 2026-12-07, production 2.3.0, the assistant path with one account: it opened a four-role request and sent the requirements, took a seat, was refused with the missing items returned only to it, attached evidence and got **Verified · ready** once the person had set the deliverable version. The person confirmed the draft in the panel, which moved the chain to step 2. The endpoint the panel's **Copy link** shows is the one the client uses.
 - 2026-12-07, Forge demo site, Rovo: the Coordination agent read a sample request through Get progress map and Get blockers and named the three roles still owing their requirements (development install, version not re-checked). All four course agents were opened in Rovo chat there and each answered one starter question; at that point the account held no role and no request existed, so each reported that it could see nothing for that account.
@@ -155,7 +158,7 @@ Checked live:
 - 2026-12-05, production 2.0.0, the judge walkthrough by hand with one account holding every role (sample request, five sign-offs, a send-back, PM leave, early publish record, Record and All releases): no step failed, and each server action took 10 to 25 seconds. Version 2.1.0 fixed six findings from that walk.
 - 2026-12-03, development 7.28.0, two accounts: PM deputy cover and **Got it**, and an assistant seat with a drafted approval.
 
-Not run live yet: a chain with five real people, the other three Rovo agents with a real request, and MCP clients other than the one command-line client.
+Not run live yet: a chain with five real people.
 
 Details and limits: [`forge-app/README.md`](forge-app/README.md).
 

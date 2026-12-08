@@ -92,6 +92,9 @@ assert.doesNotMatch(page.toast() ?? '', /Working…/, 'the result replaces the w
   await new Promise((r) => setTimeout(r, 100));
   assert.deepEqual(labels().filter((t) => FORMS.test(t)), [], 'no form while the sample is half made');
   assert.match(page.root.textContent, /Preparing the sample/);
+  // Held on the third of six calls: the card names the call that is running and says how long the whole takes.
+  assert.match(page.root.textContent, /about 40 seconds on a live site/);
+  assert.match(page.root.textContent, /Step 3 of 6: adding the sample drafts/);
   free();
   await pressed;
   await new Promise((r) => setTimeout(r, 100));

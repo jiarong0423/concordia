@@ -2718,7 +2718,8 @@ export class ConcordiaService {
       if (!p.requiredDepts.includes(dept)) throw new ConcordiaError(Codes.SCHEMA, `${dept} is not part of this proposal`);
       if (!this._reg.can(dept, built.capability)) throw new ConcordiaError(Codes.SCHEMA, `${dept} cannot set a ${kind.replace('_', ' ')}`);
       const subs = await this._repo.listConstraints(p.id);
-      const merged = [...subs.filter((x) => x.dept !== dept), { dept, constraints: built.constraints }];
+      // Parsed as a real submission is: the planner compares times as minutes, and an ISO string binds nothing.
+      const merged = [...subs.filter((x) => x.dept !== dept), { dept, constraints: S.parseConstraints(built.constraints) }];
       const input = await this._planInput(p, merged, await this._contextConstraints(p), await this._busyWindows(p, { subs: merged }));
       const result = await this._arbiter.arbitrate(input);
       const current = (await this._repo.getLatestArbitration(p.id))?.result?.chosen ?? null;

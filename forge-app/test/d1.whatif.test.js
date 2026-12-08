@@ -39,6 +39,16 @@ assert.equal(w2.status, 'resolved');
 assert.equal(typeof w2.shiftHours, 'number');
 ok('"what if Marketing can wait longer?" answers with the would-be plan and how many hours it moves');
 
+// 2026-12-08, live on development: a not-before time was ignored (ISO strings reached the arbiter unparsed).
+const w3 = await act('what-if-action', { proposalId: c.proposalId, dept: 'marketing', kind: 'release_window', urgency: 'normal', earliestIso: iso(48), latestIso: iso(200) }, 'legal');
+assert.equal(w3.status, 'resolved', JSON.stringify(w3));
+assert.ok(Date.parse(w3.plan.releaseAt) >= Date.parse(iso(48)), `not before ${iso(48)}, got ${w3.plan.releaseAt}`);
+assert.ok(w3.shiftHours > 0, `the plan moves later, got ${w3.shiftHours}`);
+assert.equal(w3.shiftHours, (Date.parse(w3.plan.releaseAt) - Date.parse(w3.currentPlan.releaseAt)) / 3600_000);
+const w4 = await act('what-if-action', { proposalId: c.proposalId, dept: 'marketing', kind: 'release_window', urgency: 'normal', earliestIso: iso(1), latestIso: iso(2) }, 'legal');
+assert.equal(w4.status, 'conflict', `a window that closes before the review can finish is a conflict: ${JSON.stringify(w4)}`);
+ok('a not-before and a not-after time in a what-if both bind the would-be plan');
+
 const after = await act('get-status-action', { proposalId: c.proposalId }, 'eng');
 assert.equal(after.version, before.version, 'nothing stored');
 assert.equal(after.state, before.state);
