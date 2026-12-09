@@ -68,7 +68,11 @@ The panel calls a proposal a **request**, conditions **requirements** and sign-o
 
 ## How it fits together
 
-The same three pictures as images: [architecture](docs/images/architecture.png) · [five sign-offs](docs/images/five_step_flow.png) · [who signs off](docs/images/seat_map.png).
+![Architecture: every way in reaches one service layer](docs/images/architecture.png)
+
+![The five sign-offs, in order](docs/images/five_step_flow.png)
+
+![Who signs off: every step, its signer, and an assistant seat under each person](docs/images/seat_map.png)
 
 ### Architecture
 
