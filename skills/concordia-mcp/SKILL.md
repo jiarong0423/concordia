@@ -1,7 +1,7 @@
 ---
 name: concordia-mcp
 license: MIT
-description: How to use the Concordia Arbiter MCP tools (Atlassian Forge app) to take part in a cross-department release agreement on a Jira issue, correctly and safely.
+description: How to use the Concordia MCP tools (Atlassian Forge app) to take part in a cross-department release agreement on a Jira issue, correctly and safely.
 ---
 
 # Concordia MCP skill
