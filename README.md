@@ -132,7 +132,7 @@ flowchart TB
   DEP -.-> S3
 ```
 
-A seat shows Checking, Draft ready, Verified · ready or Done, and a send-back returns it to Checking. There is one seat per role per request, taken only by someone who holds that role or by the active PM deputy. The content instructor, who signs nothing, may also have a seat; the outside video editor has none.
+A seat shows Checking, Draft ready, Verified · ready or Done, and a send-back returns it to Checking. There is one assistant seat per role per request. On a signing step only someone who holds that role, or the active PM deputy, can take it. The content instructor, who signs nothing, may also have a seat, set up by an instructor or an admin; the outside video editor has none.
 
 ## Rovo, MCP and Teamwork Graph
 
