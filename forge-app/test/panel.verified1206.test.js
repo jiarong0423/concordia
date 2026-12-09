@@ -1,6 +1,5 @@
 /**
- * P4 of the MCP role-assistant review (an internal hand-off note, with the outside reviewer's verdict in
- * the reply note, owner "做" 2026-12-06):
+ * What the person sees once a seated assistant has verified a step (2026-12-06):
  *   V1 once the seated assistant's fixed checks pass and its approval draft waits, the relay head's dot turns green and
  *      says "Verified by <assistant>" (not only inside Who signs off);
  *   V2 the seat map and the approval card use the same words;

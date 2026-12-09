@@ -444,7 +444,7 @@ async function pv_state(p) { const [prop] = await p.repo.listProposalsByIssue('D
   assert.match(adm.root.textContent, /Found in comments/);
   const marked = all(adm.root, 'div').filter((e) => e.className === 'deptpanel').map((e) => (e.textContent.match(/Sample sentence, not from Jira/g) || []).length);
   assert.deepEqual(marked, [1, 1, 1], 'three example suggestions, each department\'s marked as a sample once');
-  // higher earned level first (owner decision 2026-11-22): Security's sample record is L1, so Security is the department shown
+  // higher earned level first (design decision 2026-11-22): Security's sample record is L1, so Security is the department shown
   const securityPanel = all(adm.root, 'div').find((e) => e.className === 'deptpanel' && e.attrs['data-dept'] === 'security');
   assert.deepEqual(all(adm.root, 'div').filter((e) => e.className === 'deptpanel' && !e.hidden).map((e) => e.attrs['data-dept']), ['security']);
   only(await press4(adm, 'Use draft', { where: securityPanel }), 'adoptSuggestion');

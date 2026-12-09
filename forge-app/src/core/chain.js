@@ -1,5 +1,5 @@
 /**
- * Sequential sign-off chain helpers (MIN_SPEC_CHAIN_20261201.md).
+ * Sequential sign-off chain helpers.
  * Stored in the existing `settings` table under `chn:<16-char hash>` (VARCHAR(64) safe, no schema migration).
  * Pure helpers so both backend service and UI panel share exact rules.
  */

@@ -81,7 +81,7 @@ export const DEFAULT_REGISTRY = createRegistry(DEFAULT_DEPARTMENTS);
 export const PREP_AFTER_RELEASE_KEY = DEFAULT_REGISTRY.where('prepAfterRelease')[0];
 
 /**
- * Course video release team roles (MIN_SPEC_CHAIN_20261201.md): five sign-off roles in
+ * Course video release team roles: five sign-off roles in
  * sequential handoff order, followed by the publish record as step 6. Every role signs in person: an assistant may
  * prepare a step, only that person's press counts.
  */

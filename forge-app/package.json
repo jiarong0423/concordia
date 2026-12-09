@@ -1,7 +1,7 @@
 {
   "name": "concordia-forge-app",
   "version": "1.0.0",
-  "description": "Concordia Multi-Department Agent Arbitration Network for Codegeist 2026",
+  "description": "Concordia: a Jira panel on Forge for releases that pass several roles in a fixed order",
   "main": "src/index.js",
   "type": "module",
   "scripts": {

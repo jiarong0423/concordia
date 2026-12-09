@@ -405,7 +405,7 @@
     100% { background-position: -200% 0; }
   }
 
-/* Sequential sign-off chain & Waiting-on by role (MIN_SPEC_CHAIN_20261201.md) */
+/* Sequential sign-off chain & Waiting-on by role */
 /* The chain reads as a list: one line per step, and only the current step stands out as a box. */
 .chain-list { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 0; }
 .chain-step { padding: 5px 8px; border: 1px solid transparent; border-bottom-color: var(--rule); border-radius: 6px; }

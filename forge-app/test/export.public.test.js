@@ -24,7 +24,7 @@ const WIN = ['C:', 'Users', 'bob', 'x'].join('\\');
   assert.ok(scanText(`mail me at ${MAIL}`).some((f) => f.kind === 'personal e-mail address'));
   assert.equal(scanText('contact: support@example.com').length, 0, 'an example.com address is fine');
   assert.ok(scanText(WIN).length >= 1);
-  // internal review codenames and the owner's handles never reach the public copy (found in review, 2026-11-08)
+  // internal review codenames and personal handles never reach the public copy (found in review, 2026-11-08)
   assert.ok(scanText('// fixed after the ' + 'RT' + '13 review').some((f) => f.kind === 'internal review codename'));
   assert.ok(scanText('// from the ' + 'SIM' + '4 role-play').some((f) => f.kind === 'internal review codename'));
   // private terms come from an untracked local file, so the repository never spells them out
