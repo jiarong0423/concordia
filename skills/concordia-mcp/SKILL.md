@@ -128,7 +128,7 @@ Each needs `proposalId`, `expectedVersion` (integer), optional `dept`, optional 
 
 ### Agent seats
 
-The panel's seat map shows one assistant seat under each signing role. A seat is a label for what you are doing; it grants no right to sign.
+The panel's **Who signs off** card shows one assistant seat under each signing role. A seat is a label for what you are doing; it grants no right to sign.
 
 - `take-seat-action` — `proposalId`, `dept` (a role the person holds; the content-instructor seat is `author_fa`, for holders of the cross-review role; the external video editor has no seat), `agentLabel` (1 to 60 characters, your own name for this assistant; screened like other free text, so no secrets, personal data or instruction-like text). WRITES. Only on an open proposal. If another member already has an assistant seated on that role you get `E_STATE_INVALID`; ask the person to vacate it. A seat moves by itself from `seated` to `draft_ready` (a draft approval exists) and `done` (the approval counts), and back to `seated` when signatures are voided.
 - `leave-seat-action` — `proposalId`, `dept`. WRITES. The seated person, a member of the role or an administrator may vacate it.

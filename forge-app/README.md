@@ -173,6 +173,7 @@ scripts/         UI build and verify, local preview, public export
 - **Separation of duties.** One person holding several roles can approve for each (in the panel only, for roles that confirm in person); the decision comment records it. The opener cannot give the cross-review of their own video while another Peer Instructor exists (the built-in sample is exempt).
 - **Screening and audit.** The filter that refuses secrets and instruction-like text and masks e-mail addresses and phone numbers is pattern-based. Audit-chain changes are checked against anchors in the database and on the Jira issue; someone able to change all three together would not be detected.
 - **Preview platform features** (`rovo:mcp`, `rovo:skill`, workflow validators, Teamwork Graph) may change. Validators apply to company-managed projects and block the transition if they cannot check.
+- **Concurrency, caps and recalculation locks.** With no approvals yet on file, if step 1 approves at the same instant the deliverable version changes, that approval can land on the new version without being voided. The cap of 5 questions applies to unanswered questions per asking role and the cap of 3 team changes applies to applied changes (answered questions and refused or expired changes have no total cap); evidence links cap at 100 per proposal (concurrent additions can pass it). If storage fails mid-way through changing the deliverable version or moving a release earlier, the request stays locked in recalculation until the hourly job recovers it.
 
 ## License
 
