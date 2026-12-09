@@ -11,7 +11,7 @@ import { createHotStore, createRealtimePublisher } from './adapters/hotStore.js'
 import { createForgeTeamworkGraph } from './adapters/teamworkGraph.js';
 import { createSubtaskReader, forgeUserRequest } from './adapters/subtaskStatus.js';
 
-// Jira write-back (comment, due date, issue property, sub-tasks) runs as the app; failures are audited, never block a decision.
+// Jira write-back (comment, issue property, sub-tasks with their due dates) runs as the app; failures are audited, never block a decision.
 const jiraAdapter = createJiraAdapter({ request: forgeRequest() });
 
 const repo = new ForgeSqlRepo(createForgeSqlClient());

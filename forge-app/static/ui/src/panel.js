@@ -49,7 +49,7 @@ export function pollPlan({ now, lastInput, quiet, hidden, pushed = false }) {
 }
 
 /**
- * Pure Chain view model for sequential sign-off proposals (MIN_SPEC_CHAIN_20261201.md).
+ * Pure Chain view model for sequential sign-off proposals.
  * Returns null for non-sequential proposals so existing parallel proposals stay unchanged.
  */
 /** In a sign-off chain, a role whose turn has not come owes nothing yet. */
@@ -3005,7 +3005,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     const others = list.filter((x) => !mine.has(x.dept));
     const counts = st && st.suggested ? h('div', { class: 'small muted', role: 'status' }, `From comments so far: ${st.suggested} suggested · ${st.verified} quotes verified · ${st.rejected} refused · ${st.adopted} used`) : null;
     // AI level per department (B5): earned by its record, shown with the score and how often its quotes checked out.
-    // Owner decision 2026-11-22: no level fills a draft by itself; L1 puts the department's suggestions first, L2 adds "Use all".
+    // Design decision 2026-11-22: no level fills a draft by itself; L1 puts the department's suggestions first, L2 adds "Use all".
     const LV = { L0: ['L0 · suggests', 'gray'], L1: ['L1 · shown first', 'blue'], L2: ['L2 · can use all', 'green'] };
     const levels = trust.map((t) => {
       const can = mine.has(t.dept);
@@ -3555,7 +3555,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     const rationale = h('input', { class: 'form-rationale', 'aria-label': 'Reason (optional)', placeholder: 'Reason (optional)', style: 'width:100%', value: f.rationale || '', maxlength: '1000' });
     // Approve in advance: when the plan meets this department's conditions it counts as this person's approval, so they
     // need not come back (not offered where a person must confirm, i.e. Legal). 2026-11-09 flow optimisation. Never ticked
-    // for anyone: the person ticks it (owner decision 2026-12-01).
+    // for anyone: the person ticks it (design decision 2026-12-01).
     const autoKey = `auto-${p.proposalId}-${d}`;
     const auto = info.humanConfirm || info.approver || p.signoffChain?.sequential ? null : keptTick(autoKey, h('input', { type: 'checkbox', checked: f.autoApprove === true || f.autoApprove === 'true' }));
     const autoBox = auto ? h('label', { class: 'small tickline' }, auto, ' Approve automatically if met') : null;

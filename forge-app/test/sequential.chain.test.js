@@ -1,5 +1,5 @@
 /**
- * Sequential sign-off chain & Course Team 5-role tests (MIN_SPEC_CHAIN_20261201.md) on BOTH stores (memory + sql).
+ * Sequential sign-off chain & Course Team 5-role tests on BOTH stores (memory + sql).
  * Covers: course-team registry, ordered sequential sign-off, out-of-turn rejection,
  * auto-advance to next step, send-back voiding prior signatures, stand-in proxy approval,
  * waitingByRole aggregation in All releases, and chainViewModel UI helper.

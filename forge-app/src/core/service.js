@@ -288,7 +288,7 @@ const MAX_REJECTED = 40;
 const MIN_QUOTE_LETTERS = 6;
 const MAX_QUOTE = 300;
 const COMMENT_REF = /^c-(?:\d{8}|undated)-[0-9a-f]{10}$/;
-// Typographic variants count as the same text (owner decision 2026-11-22, red team R6 L49: a curly apostrophe copied as a
+// Typographic variants count as the same text (design decision 2026-11-22, red team R6 L49: a curly apostrophe copied as a
 // straight one was judged made up); invisible characters are dropped (L44).
 const TYPOGRAPHIC = Object.freeze({ '‘': "'", '’': "'", '‚': "'", '‛': "'", '′': "'", 'ʼ': "'", '＇': "'", '“': '"', '”': '"', '„': '"', '‟': '"', '″': '"', '‐': '-', '‑': '-', '‒': '-', '–': '-', '—': '-', '―': '-', '−': '-' });
 const normText = (t) => String(t ?? '').normalize('NFKC').replace(/[­͏؜ᅟᅠ឴឵᠋-᠏​-‏‪-‮⁠-⁯ㅤ︀-️﻿ﾠ]/g, '').replace(/[‘’‚‛′ʼ＇“”„‟″‐-―−]/g, (c) => TYPOGRAPHIC[c]).replace(/\s+/g, ' ').trim();
@@ -452,7 +452,7 @@ function looksChecked(text) {
  * at least one of its sentences has not counted before (red team R4 L37: one 10-sentence comment gave 40 multi-sentence
  * quotes). Sample suggestions have no ref, so they fall back to the quote hash.
  */
-// Owner decision 2026-11-22 (red team R6 diagnosis L44): a proposal counts at most once per scope, whatever the text, so a
+// Design decision 2026-11-22 (red team R6 diagnosis L44): a proposal counts at most once per scope, whatever the text, so a
 // level needs that many different decisions (L1 10, L2 30) and no text variant can farm it. Sentences are kept as well.
 // The sentences count too (red team R7 L51: one person repeating the same sentence over proposals they opened themselves).
 const evidenceOf = (x) => {
@@ -476,7 +476,7 @@ const SUGGEST_KINDS = Object.freeze(['release_window', 'required_checks', 'revie
 export const trustKey = (scope) => `${TRUST_PREFIX}${scope.sample ? `s:${shortId(scope.sample)}:` : ''}${scope.dept}:${scope.kind}`;
 /** Only seedSampleSuggestions writes this mark; a title starting with "Sample:" alone does not make a sample. */
 export const sampleMark = (proposalId) => `${TRUST_PREFIX}m:${shortId(proposalId)}`;
-// Version of the scoring rules a record was counted under. 2 = owner decision "Direction 1" (2026-11-23): −3 only for a
+// Version of the scoring rules a record was counted under. 2 = design decision "Direction 1" (2026-11-23): −3 only for a
 // never-issued ref. A record counted under older rules (development 7.12.0) restarts its score, samples and level; a
 // person's off switch, a pause and the history stand (red team R11 L67).
 const TRUST_RULES = 2;
@@ -1509,7 +1509,7 @@ export class ConcordiaService {
           await this._repo.setSetting(`${suggestPrefix(p)}${id}`, { id, ...base, status: 'rejected', reason }, accountId, this._clock());
         }
         console.warn(`WARN suggestion refused on ${p.id} for ${dept}: ${reason}`);
-        // Owner decision 2026-11-22 (red team R9 diagnosis, direction 1): −3 only for what can be proved made up, a comment
+        // Design decision 2026-11-22 (red team R9 diagnosis, direction 1): −3 only for what can be proved made up, a comment
         // ref Concordia never handed out. A quote that does not match its comment is refused without a score, whatever the
         // script or the kind of difference: deciding "only the formatting differs" has no closed boundary and anyone who can
         // comment can steer it (R3 L28, R7 L50/L54, R8 L56, R9 L59). A refused quote never reaches the department.
@@ -1533,7 +1533,7 @@ export class ConcordiaService {
       // L1 and up: the suggestion goes straight into that department's draft; a person there still checks it and sends it.
       // Only the department's own assistant may fill its draft (red team R2 L17); others' suggestions wait for a person there.
       // A suggestion with a warning (negation, question, words not found) always waits for a person.
-      // Owner decision 2026-11-22 (red team R6 diagnosis): nothing is put into a draft automatically at any level; L1 shows the
+      // Design decision 2026-11-22 (red team R6 diagnosis): nothing is put into a draft automatically at any level; L1 shows the
       // suggestion first with one-click use, L2 adds "Use all". Every draft is made by a person pressing a button.
       return { proposalId: p.id, suggestionId: id, dept, kind: input.kind, status: 'open', verified: true, level: `L${trust.level}`, ...(grounding.warnings.length ? { warnings: grounding.warnings } : {}), note: `Shown to ${this._reg.get(dept)?.name ?? dept} ${partyWords(this._reg, 'in the Concordia panel. It counts only if someone in that department uses it and sends it.')}` };
     });

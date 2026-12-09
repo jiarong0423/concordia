@@ -1,5 +1,5 @@
 /**
- * The shortened flow (2026-11-09 flow optimisation). Since 2026-12-01 (owner decision) both boxes start unticked and the
+ * The shortened flow (2026-11-09 flow optimisation). Since 2026-12-01 (design decision) both boxes start unticked and the
  * person ticks them:
  *  - opening a request fills in the issue title and suggested departments, and, when ticked, sends the opener's own timing;
  *  - a department that submits with "Approve automatically" ticked approves the plan when it is calculated;

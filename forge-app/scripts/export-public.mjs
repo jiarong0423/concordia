@@ -85,7 +85,7 @@ export function loadPrivateTerms(file = PRIVATE_TERMS_FILE) {
  * A link to a private cloud document: any address on the document or drive host of Google's domain whose path holds a document id (20 or
  * more letters, digits, - or _): a Doc, Sheet, Slide, Form, Drive file or folder, in any of their link forms. The owner
  * keeps those documents private on purpose: anyone who opens the link lands on a request-access page, and the
- * document's revision history carries the owner's real name. A neutral link (example.com) is used in demos and tests.
+ * document's revision history carries a person's real name. A neutral link (example.com) is used in demos and tests.
  */
 export const PRIVATE_DOC_LINK = /(?:docs|drive)\.google\.com\/[^\s"'<>)\]]*?[A-Za-z0-9_-]{20,}/i;
 const PRIVATE_TERMS = loadPrivateTerms();

@@ -1,6 +1,5 @@
 /**
- * Panel candidates L1-L4 from the competitor panel study of 2026-12-05 (an internal note, sections
- * four and five), approved by the owner the same day:
+ * Panel items L1-L4 (2026-12-05):
  *   L1 the relay head is one conclusion sentence plus one status dot, the step stays the grey line under it;
  *   L2 every relay step has a short grey word (Signed hh:mm, Waiting) and a Next line says only what is still missing;
  *   L3 "Release moved" has one fixed line under Time left, kept empty until the release moves;

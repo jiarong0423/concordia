@@ -3,7 +3,7 @@
  * and 8). A verified suggestion is credited only when a person of that department reviews it: sent as suggested +1 +2,
  * sent changed +1 +1, replaced or thrown away +1 −1, dismissed +1 −1; a made-up quote −3; replaced in the same round −2.
  * Levels: L0 suggest only; L1 (score >= 5, >= 10 checked, >= 90 %) shows the department's suggestions first; L2 (>= 15, >= 30, >= 95 %) "Use all".
- * Owner decisions 2026-11-22: nothing is pre-filled at any level; one proposal counts at most once per scope.
+ * Design decisions 2026-11-22: nothing is pre-filled at any level; one proposal counts at most once per scope.
  * Every test below that names a ledger row (L01...) reproduces an attack from the red team and must stay refused.
  */
 import assert from 'node:assert/strict';
@@ -74,7 +74,7 @@ async function reviewAndSend(pid, s, who, kind) {
 }
 
 /** One credited decision: a new proposal, the department's own assistant suggests, a person uses and sends it (one proposal
- * counts once per scope, owner decision 2026-11-22). The proposal is withdrawn afterwards so the creator stays under the
+ * counts once per scope, design decision 2026-11-22). The proposal is withdrawn afterwards so the creator stays under the
  * open-proposal limits. */
 async function earnOne(i, dept = 'security') {
   const pid = await open(`Earn ${dept} ${i}`, 'marketing,legal,security');
@@ -105,12 +105,12 @@ async function earnOne(i, dept = 'security') {
     assert.ok(!(await act('discard-draft-action', { proposalId: pid, kind: 'required_checks' }, 'sam')).error);
   }
   const t = await trustOf(pid, 'security');
-  assert.deepEqual([t.level, t.score, t.samples], ['L0', 0, 1], 'one proposal counts once per scope (owner decision, R6 L44); outside ones are not scored (R4 L35)');
+  assert.deepEqual([t.level, t.score, t.samples], ['L0', 0, 1], 'one proposal counts once per scope (design decision, R6 L44); outside ones are not scored (R4 L35)');
   ok('L01/L35: use-then-discard scores 0 and stays at L0; outsiders\' suggestions never move the department\'s record');
 }
 
 // 3. the real path (the department's own assistant suggests, a person uses and sends; one proposal counts once): L1 after 10
-// decisions, one step at a time to L2 after 30; Legal capped at L1; nothing is ever pre-filled (owner decision 2026-11-22)
+// decisions, one step at a time to L2 after 30; Legal capped at L1; nothing is ever pre-filled (design decision 2026-11-22)
 ({ repo, act, ui } = world());
 {
   for (let i = 0; i < 9; i++) await earnOne(i);
@@ -124,7 +124,7 @@ async function earnOne(i, dept = 'security') {
   assert.equal(outsider.status, 'open', 'a suggestion from outside the department waits for Security (red team R2 L17)');
   await ui('dismissSuggestion', { proposalId: p9, suggestionId: outsider.suggestionId }, 'sam');
   const own = await suggestSec(p9, 11, 'sam');
-  assert.deepEqual([own.status, own.level], ['open', 'L1'], 'at L1 the department\'s own suggestion is NOT pre-filled: a person uses it (owner decision)');
+  assert.deepEqual([own.status, own.level], ['open', 'L1'], 'at L1 the department\'s own suggestion is NOT pre-filled: a person uses it (design decision)');
   assert.equal((await act('get-drafts-action', { proposalId: p9 }, 'sam')).drafts.length, 0);
   await ui('withdrawProposal', { proposalId: p9, reason: 'test' }, 'mia');
   for (let i = 10; i < 29; i++) await earnOne(i);
@@ -159,7 +159,7 @@ async function earnOne(i, dept = 'security') {
   assert.ok(!sent.error, JSON.stringify(sent));
   assert.equal((await trustOf(pid, 'security')).score, before, 'both suggestions replaced before sending: +1 −1 each');
   const s3 = await suggestSec(pid, 32, 'sam');
-  assert.equal(s3.status, 'open', 'never pre-filled (owner decision)');
+  assert.equal(s3.status, 'open', 'never pre-filled (design decision)');
   await ui('adoptSuggestion', { proposalId: pid, suggestionId: s3.suggestionId }, 'sam');
   await act('submit-draft-action', { proposalId: pid, kind: 'required_checks', expectedVersion: await version(pid) }, 'sam');
   const b2 = (await trustOf(pid, 'security')).score;
@@ -241,7 +241,7 @@ for (const [label, mk] of [['memory', () => new MemoryRepo()], ['sql', () => new
     ...ids.map((id) => w.ui('dismissSuggestion', { proposalId: pid, suggestionId: id }, 'sam')),
   ]);
   const t = (await w.act('get-progress-action', { proposalId: pid }, 'adam')).proposals[0].aiTrust.find((x) => x.dept === 'security');
-  assert.deepEqual([t.samples, t.score, t.paused], [2, -3, true], `${label}: ${JSON.stringify(t)}`); // the made-up quote, and this proposal once (owner decision)
+  assert.deepEqual([t.samples, t.score, t.paused], [2, -3, true], `${label}: ${JSON.stringify(t)}`); // the made-up quote, and this proposal once (design decision)
   const states = (await w.repo.listSettingsPrefix(`aisg:MC-1:`)).values();
   assert.equal([...states].filter((x) => x.status === 'dismissed').length, 5, `${label}: all five dismissals applied once each`);
 }
@@ -387,7 +387,7 @@ ok('L03: one made-up quote and five dismissals at once: each state change applie
   const before = await trustOf(race, 'security');
   const res = await Promise.all(ids.map((id) => ui('dismissSuggestion', { proposalId: race, suggestionId: id }, 'sam')));
   assert.equal(res.filter((r) => r.error).length, 0, JSON.stringify(res.find((r) => r.error)));
-  assert.equal((await trustOf(race, 'security')).samples, before.samples + 1, 'ten dismissals in one proposal: one sample (owner decision)');
+  assert.equal((await trustOf(race, 'security')).samples, before.samples + 1, 'ten dismissals in one proposal: one sample (design decision)');
   const race2 = await open('Race 3', 'marketing,security');
   const one = (await suggestSec(race2, 30, 'sam')).suggestionId;
   const triple = await Promise.all([1, 2, 3].map(() => ui('dismissSuggestion', { proposalId: race2, suggestionId: one }, 'sam')));
@@ -506,7 +506,7 @@ ok('L03: one made-up quote and five dismissals at once: each state change applie
   pr = (await ui('getBoard', {}, 'sam', ISSUE.get(d))).proposals.find((x) => x.proposalId === d);
   assert.equal(pr.drafts.security.required_checks.fromComment, undefined, 'a look-alike reason never earns the checked-comment mark');
 
-  // (e) nothing is pre-filled at L1 (owner decision 2026-11-22), whatever the sentence says
+  // (e) nothing is pre-filled at L1 (design decision 2026-11-22), whatever the sentence says
   const e = await open('Prefill', 'marketing,security');
   for (let i = 10; i < 20; i++) await earnOne(i);
   assert.equal((await trustOf(e, 'security')).level, 'L1');
@@ -520,7 +520,7 @@ ok('L03: one made-up quote and five dismissals at once: each state change applie
   ok('R5: reposts count once; handed-out refs are one row each and an unreadable record blames no one; trust records stay under 64 KB; the checked-comment mark comes from the server; nothing is pre-filled');
 }
 
-// 13. R6 regressions under the owner's decisions (2026-11-22)
+// 13. R6 regressions under the design decisions (2026-11-22)
 {
   ({ repo, act, ui } = world());
   // (a) one visible sentence in 30 invisible-character or look-alike variants, all in one proposal: one sample (L44)
@@ -663,7 +663,7 @@ ok('L03: one made-up quote and five dismissals at once: each state change applie
   ok('R8: look-alike letters from any script never make an honest copy "made up", changed numbers are refused too; self-opened proposals earn nothing');
 }
 
-// 17. R9 regressions (2026-11-22, owner decision "Direction 1"): only a never-issued ref is made up; every script counts
+// 17. R9 regressions (2026-11-22, design decision "Direction 1"): only a never-issued ref is made up; every script counts
 {
   ({ repo, act, ui } = world());
   const a = await open('Scripts', 'marketing,security');
