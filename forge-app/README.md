@@ -73,7 +73,7 @@ Twelve parts were also checked live on earlier releases (4.6.0 to 7.11.0); they 
 
 ## Install and first run
 
-Install with the installation link in the submission, on a Jira Cloud site where you are the organization administrator. The link installs production 3.5.0 (five Rovo agents, 34 MCP tools, meetings), built from commit 1e7c2ed; the development site runs the older 8.0.0. You approve the permissions on the consent screen, and the database tables are created on install. To run your own copy instead, see "Build and deploy".
+Install with the installation link in the submission, on a Jira Cloud site where you are the organization administrator. The link installs production 3.5.0 (five Rovo agents, 34 MCP tools, meetings), built from commit 1e7c2ed; the development site runs 8.1.0, deployed from the same commit (its panel was opened once after that deploy and has a "More" button; its Rovo agent list showed five Concordia agents; Coordination and Instructor were asked a question and answered, Sign-off, Release PM and Chair were not asked). You approve the permissions on the consent screen, and the database tables are created on install. To run your own copy instead, see "Build and deploy".
 
 1. An organization administrator opens the installation link, chooses the Jira site and approves the permissions. The database tables are created on install.
 2. Open a Jira issue and the **Concordia** panel. If it is not shown, press the Apps icon on the issue toolbar and choose Concordia.
