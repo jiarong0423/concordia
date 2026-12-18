@@ -259,7 +259,8 @@ for (const [repoName, makeRepo] of Object.entries(repoFactories)) {
 
     assert.equal(recovered.arbitration?.status, 'resolved', 'Arbitration resolved');
     assert.equal((await repo.getProposal(c.proposalId)).state, 'PENDING_SIGNOFF', 'State advances to PENDING_SIGNOFF');
-    assert.equal(recovered.version, 4, 'Version strictly advances to 4 through submission and arbitration');
+    // 5 since 12-15: arbitration also clears its "re-plan pending" mark once the plan record is saved (Fable attack A1).
+    assert.equal(recovered.version, 5, 'Version strictly advances to 5 through submission, arbitration and the saved plan record');
 
     const audit = await repo.listAudit(c.proposalId);
     const chainCheck = verifyChain(audit);

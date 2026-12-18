@@ -43,6 +43,7 @@ export function createRegistry(list = DEFAULT_DEPARTMENTS) {
   const byKey = new Map();
   for (const d of list) {
     if (!KEY.test(d?.key ?? '')) bad(`department key ${JSON.stringify(d?.key)} must match ${KEY}`);
+    if (d?.key === 'chair') bad('department key "chair" is the AI chair\'s own meeting seat: choose another key'); // meetingModel.js AI_CHAIR (red-team round 2, P2)
     if (keys.has(d.key)) bad(`duplicate key ${d.key}`);
     if (!GROUP.test(d.group ?? '')) bad(`department ${d.key} needs a Jira group name`);
     if (groups.has(d.group)) bad(`group ${d.group} is mapped twice`);

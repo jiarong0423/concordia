@@ -15,7 +15,7 @@ export const SAMPLE_SUGGESTIONS = Object.freeze([
   { dept: 'director', kind: 'review_requirement', fields: { minReviewHours: 4, preferredReviewHours: 6 }, quote: 'Director needs at least 4 hours to review the final cut before release.' },
 ]);
 
-/** The sample's starting records, chosen so a judge sees levels move in a few clicks (never counted as measurements). */
+/** The sample's starting records, chosen so a site admin walking the sample sees levels move in a few clicks (never counted as measurements). */
 export const SAMPLE_TRUST = Object.freeze({
   'legal:review_requirement': { score: 4, samples: 10, passed: 9, failed: 1, level: 0 },
   'security:required_checks': { score: 14, samples: 29, passed: 28, failed: 1, level: 1 },

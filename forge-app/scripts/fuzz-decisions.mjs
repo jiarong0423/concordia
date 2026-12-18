@@ -212,5 +212,7 @@ for (let s = first; s < first + seeds; s++) {
 }
 say(`\n${seeds} seeds, ${Object.values(tally).reduce((x, y) => x + y, 0)} releases: ${JSON.stringify(tally)}`);
 say(`escalation decisions: ${JSON.stringify(decTally)}`);
-say(bad ? `ERROR ${bad} seed(s) broke a rule` : 'all rules held');
-process.exitCode = bad ? 1 : 0;
+// Rules that nothing was held against prove nothing (2026-12-16: a nine-digit seed made issue keys the app refuses, and the run passed with no release).
+const empty = Object.keys(tally).length === 0;
+say(empty ? 'ERROR no release was opened: nothing was tested' : bad ? `ERROR ${bad} seed(s) broke a rule` : 'all rules held');
+process.exitCode = bad || empty ? 1 : 0;

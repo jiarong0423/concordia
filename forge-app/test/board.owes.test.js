@@ -79,16 +79,20 @@ for (const kind of ['memory', 'sql']) {
   if (kind === 'sql') {
     // Someone only invited to the team sees the request, but who owes what stays closed until they accept
     // (getBlockers refuses them; the board must not hand over the same answer).
-    const small = await act('create-proposal-action', { issueKey: 'VID-7', title: 'Two roles', requiredDepts: 'pm_review,pm_final' }, 'pm_lead');
-    const invite = await act('propose-scope-action', { proposalId: small.proposalId, expectedVersion: small.version, addDepts: 'manager_two', reason: 'second look', dept: 'pm_review' }, 'pm_lead');
+    const gen = teamProfile('general');
+    const genGroups = { eli: ['concordia-eng'], raj: ['concordia-sec'], lena: ['concordia-legal'] };
+    const genDir = createGroupDirectory({ registry: gen.registry, lookupGroups: async (id) => genGroups[id] ?? [], lookupMembers: async (g) => Object.keys(genGroups).filter((id) => genGroups[id].includes(g)) });
+    const genApp = createApp({ repo, jira, directory: genDir, arbiter: new JsArbiter(), departments: gen.departments, config: gen.config, clock: () => now });
+    const small = await genApp.handleAction({ issueKey: 'VID-7', title: 'Two depts', requiredDepts: 'engineering,security' }, { moduleKey: 'create-proposal-action', accountId: 'eli' });
+    const invite = await genApp.handleAction({ proposalId: small.proposalId, expectedVersion: small.version, addDepts: 'legal', reason: 'legal look', dept: 'engineering' }, { moduleKey: 'propose-scope-action', accountId: 'eli' });
     assert.ok(!invite.error, JSON.stringify(invite));
-    const seen = await ui('getBoard', { owes: small.proposalId }, 'mgr2');
+    const seen = await genApp.handleUiResolver({ call: 'getBoard', payload: { issueKey: 'VID-7', owes: small.proposalId }, context: { accountId: 'lena' } });
     assert.ok(seen.proposals.some((x) => x.id === small.proposalId || x.proposalId === small.proposalId), 'the invited person sees the request');
-    assert.equal((await ui('getBlockers', { proposalId: small.proposalId }, 'mgr2')).error?.code, 'E_NOT_PARTICIPANT');
+    assert.equal((await genApp.handleUiResolver({ call: 'getBlockers', payload: { issueKey: 'VID-7', proposalId: small.proposalId }, context: { accountId: 'lena' } })).error?.code, 'E_NOT_PARTICIPANT');
     const logged = [];
     const real = console.error;
     console.error = (...a) => logged.push(a.join(' '));
-    try { assert.equal((await ui('getBoard', { owes: small.proposalId }, 'mgr2')).owes, undefined, 'who owes is not given to someone only invited'); } finally { console.error = real; }
+    try { assert.equal((await genApp.handleUiResolver({ call: 'getBoard', payload: { issueKey: 'VID-7', owes: small.proposalId }, context: { accountId: 'lena' } })).owes, undefined, 'who owes is not given to someone only invited'); } finally { console.error = real; }
     assert.deepEqual(logged.filter((l) => /who-owes/.test(l)), [], 'a permission answer is not logged as a fault');
     ok('someone only invited to the team gets no who-owes answer, and no fault is logged');
   }
@@ -115,7 +119,7 @@ for (const kind of ['memory', 'sql']) {
   dir.groupMembersOf = (d) => dir.membersOf(d);
   let now = Date.parse('2026-12-03T08:00:00Z');
   const app = createApp({ repo: new ForgeSqlRepo(counted), directory: dir, arbiter: new JsArbiter(), departments: profile.departments, config: profile.config, hot: createMemoryHotStore(), clock: () => now });
-  const made = await app.handleAction({ issueKey: 'VID-8', title: 'Weekly Market Video #8', requiredDepts: 'peer_fa,pm_review', sequential: true }, { moduleKey: 'create-proposal-action', accountId: 'pm_lead' });
+  const made = await app.handleAction({ issueKey: 'VID-8', title: 'Weekly Market Video #8', requiredDepts: 'peer_fa,pm_review,pm_final,director,manager_two', sequential: true }, { moduleKey: 'create-proposal-action', accountId: 'pm_lead' });
   const board = () => app.handleUiResolver({ call: 'getBoard', payload: { issueKey: 'VID-8', owes: made.proposalId }, context: { accountId: 'fa_peer' } });
   const first = await board();
   assert.ok(first.owes?.data, 'a board read from the database carries who owes');

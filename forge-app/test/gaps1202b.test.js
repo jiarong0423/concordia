@@ -108,14 +108,14 @@ for (const kind of ['memory', 'sql']) {
     assert.equal(await code('setRoleDuty', { role: 'pm_review', clear: true }, 'pm_lead'), 'ok');
   }
 
-  // ---- A7: no step number without a chain
+  // ---- A7: course team is always a five-role chain, even if sequential: false
   {
-    const plain = await make('GAP-11', { depts: 'peer_fa,pm_review', sequential: false });
+    const plain = await make('GAP-11', { depts: ALL, sequential: false });
     const chained = await make('GAP-12');
     const up = await ui('listUpcoming', {}, 'pm_lead');
     const a = up.items.find((x) => x.proposalId === plain), b = up.items.find((x) => x.proposalId === chained);
     assert.ok(a && b);
-    assert.equal(a.currentStep?.total, 2, 'the course team is always a chain, whatever was asked');
+    assert.equal(a.currentStep?.total, 5, 'the course team is always a chain, whatever was asked');
     assert.equal(b.currentStep?.total, 5, 'a chain still does');
     ok(`[${kind}] A7 only a sign-off chain has a current step`);
   }
@@ -136,8 +136,15 @@ for (const kind of ['memory', 'sql']) {
 
   // ---- A11: a leave note is written only where the role is and the person can see
   {
+    const flexApp = createApp({ repo, jira, directory: dir, issueAccess, arbiter: new JsArbiter(), departments: profile.departments, config: { ...profile.config, fixedChain: false }, clock: () => now });
+    const flexAct = (key, payload, accountId) => flexApp.handleAction(payload, { moduleKey: key, accountId });
+    const makeFlex = async (issueKey, depts) => {
+      const c = await flexAct('create-proposal-action', { issueKey, title: `Video ${issueKey}`, requiredDepts: depts, sequential: true }, 'pm_lead');
+      assert.ok(!c.error, JSON.stringify(c));
+      return c.proposalId;
+    };
     const withFa = await make('GAP-14');
-    const withoutFa = await make('GAP-15', { depts: 'pm_review,pm_final,director,manager_two' });
+    const withoutFa = await makeFlex('GAP-15', 'pm_review,pm_final,director,manager_two');
     const secret = await make('GAP-16');
     hidden.add('GAP-16'); // fa_peer cannot open it
     const before = await Promise.all([withFa, withoutFa, secret].map(async (p) => (await record(p, 'admin')).length));
@@ -186,15 +193,28 @@ for (const kind of ['memory', 'sql']) {
     assert.ok(iDecided > -1 && /Status changed: needs a person → rejected/.test(lines[iDecided + 1] ?? ''), lines.slice(-4).join('\n'));
     assert.equal(lines.filter((l) => /^A person decided/.test(l)).length, 1, 'the decision is written once');
 
-    const pidB = await make('GAP-19');
-    assert.equal((await ui('requestEscalation', { proposalId: pidB, reason: 'stuck' }, 'pm_lead')).error, undefined);
-    cur = await card('GAP-19', 'admin');
-    const ov = await ui('resolveEscalation', { proposalId: pidB, decision: 'approve', reason: 'ship it', expectedVersion: cur.version }, 'solo');
+    const flexApp = createApp({ repo, jira, directory: dir, issueAccess, arbiter: new JsArbiter(), departments: profile.departments, config: { ...profile.config, fixedChain: false }, clock: () => now });
+    const flexAct = (k, p0, u) => flexApp.handleAction(p0, { moduleKey: k, accountId: u });
+    const flexUi = (c, p0, u) => flexApp.handleUiResolver({ call: c, payload: p0, context: { accountId: u } });
+    const pidB = (await flexAct('create-proposal-action', { issueKey: 'GAP-19', title: 'Video GAP-19', requiredDepts: ALL, sequential: true }, 'pm_lead')).proposalId;
+    for (const [k, d, ex, w0] of [
+      ['submit-required-checks-action', 'peer_fa', { checks: 'content_review' }, 'fa_peer'],
+      ['submit-release-window-action', 'pm_review', { urgency: 'normal' }, 'pm_lead'],
+      ['submit-required-checks-action', 'pm_final', { checks: 'final_cut_review' }, 'pm_lead'],
+      ['submit-review-requirement-action', 'director', { minReviewHours: 2, preferredReviewHours: 4 }, 'dir_lead'],
+      ['submit-review-requirement-action', 'manager_two', { minReviewHours: 2, preferredReviewHours: 4 }, 'mgr2'],
+    ]) {
+      const fv = (await repo.getProposal(pidB)).version;
+      assert.equal((await flexAct(k, { proposalId: pidB, expectedVersion: fv, dept: d, ...ex }, w0)).error, undefined);
+    }
+    assert.equal((await flexUi('requestEscalation', { proposalId: pidB, reason: 'stuck' }, 'pm_lead')).error, undefined);
+    cur = (await flexUi('getBoard', { issueKey: 'GAP-19' }, 'admin')).proposals.find((x) => x.proposalId === pidB);
+    const ov = await flexUi('resolveEscalation', { proposalId: pidB, decision: 'approve', reason: 'ship it', expectedVersion: cur.version }, 'solo');
     assert.equal(ov.error, undefined, JSON.stringify(ov));
-    lines = await record(pidB);
+    lines = (await flexUi('getAuditReport', { proposalId: pidB }, 'admin')).entries.map((e) => e.what);
     const iOv = lines.findIndex((l) => /^A person decided — approved over the plan/.test(l));
     assert.ok(iOv > -1 && lines.slice(iOv + 1).some((l) => /Status changed: needs a person → decided/.test(l)), lines.slice(-5).join('\n'));
-    assert.equal((await ui('getAuditReport', { proposalId: pidB }, 'pm_lead')).chain.valid, true);
+    assert.equal((await flexUi('getAuditReport', { proposalId: pidB }, 'pm_lead')).chain.valid, true);
     ok(`[${kind}] A12 a decision-maker's reject and override each get a status line after the decision`);
   }
 

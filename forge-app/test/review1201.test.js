@@ -3,6 +3,7 @@
  * against the tree before the fix and failed there. No permission, approval, Legal-in-person, audit-chain or quote rule
  * is relaxed by any of them; the cases at the end of P0-1 and P0-3 hold that line.
  */
+import { serviceSource } from './helpers/serviceSource.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildPreview } from '../scripts/preview-server.mjs';
@@ -241,7 +242,7 @@ await t('P1-A2', 'reminder drafts use the reader\'s clock with its zone; notific
   const drafts = all(alice.root, 'textarea').filter((x) => /^Reminder to /.test(x.attrs['aria-label'] ?? ''));
   assert.ok(drafts.length);
   for (const d of drafts) { assert.doesNotMatch(d.value, /\d{4}-\d\d-\d\d(T| \d\d:\d\d)/); assert.match(d.value, /Answering by [A-Z][a-z]{2} \d+, .*(GMT|UTC|[A-Z]{2,4}T)/); }
-  const src = readFileSync(new URL('../src/core/service.js', import.meta.url), 'utf8');
+  const src = serviceSource();
   const notes = src.split('\n').filter((l) => /_notify\(/.test(l) && /\$\{iso\(/.test(l));
   assert.deepEqual(notes, []);
 });

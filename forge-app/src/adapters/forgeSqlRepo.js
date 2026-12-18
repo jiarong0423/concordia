@@ -158,6 +158,13 @@ export class ForgeSqlRepo {
     return rows.map(proposalOf);
   }
 
+  /** Everything stored under an issue's old key goes to its new one; `prefixes` name the settings keyed `<prefix><issue key>:...`. Safe to run again. */
+  async moveIssue(from, to, prefixes) {
+    const like = prefixes.map((x) => `${`${x}${from}:`.replace(/[%_!]/g, '!$&')}%`);
+    await this._db.exec(`UPDATE settings SET k = REPLACE(k, ?, ?) WHERE ${prefixes.map(() => "k LIKE ? ESCAPE '!'").join(' OR ')}`, [`:${from}:`, `:${to}:`, ...like]);
+    await this._db.exec(`UPDATE proposals SET issue_key = ? WHERE issue_key = ?`, [to, from]);
+  }
+
   async listProposalsByState(states) {
     if (!states || states.length === 0) return [];
     const marks = states.map(() => '?').join(', ');
@@ -210,6 +217,11 @@ export class ForgeSqlRepo {
   async listSignoffs(arbitrationId) {
     const rows = await this._db.query(`SELECT * FROM signoffs WHERE arbitration_id = ? ORDER BY seq ASC`, [arbitrationId]);
     return rows.map(signoffOf);
+  }
+
+  async deleteSignoff(signoffId) {
+    const r = await this._db.exec(`DELETE FROM signoffs WHERE id = ?`, [signoffId]);
+    return (r?.affectedRows ?? r?.changes ?? 0) > 0; // the Forge SQL port reports affectedRows (red team R4 F03)
   }
 
   /**

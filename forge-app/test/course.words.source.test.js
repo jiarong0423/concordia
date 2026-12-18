@@ -10,6 +10,7 @@
  *     and by course.words.test.js);
  *   - it is one branch of a courseTeam() / isCourse / has('peer_fa') choice on the same line.
  */
+import { serviceSource } from './helpers/serviceSource.js';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { literals } from './helpers/jsLiterals.js';
@@ -26,7 +27,7 @@ const NEVER_COURSE = [
   ['src/core/departments.js', 'department key ', 'the same startup error'],
   ['src/core/departments.js', 'department ', 'the same startup error'],
   ['src/core/errors.js', 'lack permission for this department', 'a hint, turned by toErrorResponse (checked below)'],
-  ['src/core/service.js', 'Comments are what people wrote', 'turned where it is attached (checked below)'],
+  ['src/core/service/board.js', 'Comments are what people wrote', 'turned where it is attached (checked below)'],
   ['static/ui/src/panel.js', 'Cross-department launch', "the general team's sample: the course team has left for courseSample() two lines up"],
   ['static/ui/src/panel.js', 'you hold every department', "the general team's sample: the same return"],
 ];
@@ -52,10 +53,10 @@ for (const file of files) {
 const outlets = readFileSync(new URL('src/app.js', root), 'utf8').match(/toErrorResponse\(err[^;]*;/g) ?? [];
 assert.ok(outlets.length >= 2, 'the two ways out for refusals are still there');
 assert.deepEqual(outlets.filter((o) => o !== 'toErrorResponse(err, (t) => service.words(t));'), [], 'every refusal leaves through the word turner');
-assert.match(readFileSync(new URL('src/core/service.js', root), 'utf8'), /arbitrate: \(input\) => arbiter\.arbitrate\(input, \(text\) => this\.words\(text\)\)/, 'the scheduler is given the word turner');
+assert.match(serviceSource(), /arbitrate: \(input\) => arbiter\.arbitrate\(input, \(text\) => this\.words\(text\)\)/, 'the scheduler is given the word turner');
 for (const file of FAILS) assert.match(readFileSync(new URL(file, root), 'utf8'), /const fail = \(message, details\) => \{\s*throw new ConcordiaError\(/, `${file}: fail() is a refusal`);
 assert.match(readFileSync(new URL('src/core/errors.js', root), 'utf8'), /words\(HINTS\[err\.code\]\)/, 'hints are turned');
-assert.match(readFileSync(new URL('src/core/service.js', root), 'utf8'), /commentsNote: partyWords\(COMMENTS_NOTE\)/, 'the note on comments is turned');
+assert.match(serviceSource(), /commentsNote: partyWords\(COMMENTS_NOTE\)/, 'the note on comments is turned');
 assert.ok(seen > 40, `only ${seen} sentences found: the scan no longer reads the code`);
 assert.deepEqual(bare, [], `sentences a course team may read with "department" in them:\n${bare.join('\n')}`);
 assert.deepEqual(NEVER_COURSE.filter((_, i) => !used.has(i)), [], 'listed exceptions that no longer exist');

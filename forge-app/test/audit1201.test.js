@@ -186,6 +186,12 @@ const person = (id) => ({ accountId: id, via: 't', channel: 'ui' });
   assert.ok(lines.indexOf(sends[2]) < lines.findIndex((x) => x.startsWith('Status changed: collecting requirements')), 'the send comes before the status change it caused');
   ok('G7: the record shows one row per send, in words, without internal ids, before the status change; the chain is untouched');
 
+  // A random id whose digits look like a phone number is masked when the entry is written; no half id reaches a reader.
+  for (const [i, half] of ['[REDACTED:pii]f5479e', '2e8a43d[REDACTED:pii]', '2e[REDACTED:pii]4d'].entries()) await pv.repo.appendAudit({ id: `evt_half${i}`, proposalId: pid, at: Date.now(), actor: 'admin', via: 'test', tool: 'adopt_suggestion', result: `ok · Legal used suggestion sug_${half} as its draft`, version: null });
+  const halves = (await must('getAuditReport', { proposalId: pid })).entries.map((e) => e.what).filter((x) => /Legal used a suggestion as its draft$/.test(x));
+  assert.equal(halves.length, 4, 'the real entry and the three with a masked id read the same');
+  ok('G7: an id the personal-data filter cut in half is still left out of the record people read');
+
   await must('createProposal', { title: 'Next one', requiredDepts: 'engineering,security' });
   const next = await mountLive({ user: 'admin', pv });
   assert.match(next.root.textContent, /\d+ open\.\s+The release time has not come/);

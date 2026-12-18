@@ -28,9 +28,10 @@ const WHO = { peer_fa: 'fay', pm_review: 'pat', pm_final: 'pat', director: 'dee'
 const MINUTE = 60_000;
 
 /** A course site on shared storage. `jira.caller` is whoever is making the current call, as asUser sees it. */
-async function site({ start = '2026-12-04T08:00:00Z', siteAdmins = ['boss'], hot: withHot = true } = {}) {
+async function site({ start = '2026-12-04T08:00:00Z', siteAdmins = ['boss'], hot: withHot = true, fixedChain = true } = {}) {
   const w = { now: Date.parse(start), caller: null, siteAdmins: new Set(siteAdmins), groups: {} };
   const profile = teamProfile('course');
+  const cfg = fixedChain ? profile.config : { ...profile.config, fixedChain: false };
   const repo = new MemoryRepo();
   const kv = new Map();
   const hot = withHot ? createHotStore({ get: async (k) => structuredClone(kv.get(k)), set: async (k, v) => { kv.set(k, structuredClone(v)); } }) : null;
@@ -41,7 +42,7 @@ async function site({ start = '2026-12-04T08:00:00Z', siteAdmins = ['boss'], hot
       repo, registry: profile.registry, lookupGroups: async (id) => w.groups[id] ?? [], lookupMembers: async () => [],
       lookupNames: async (ids) => Object.fromEntries(ids.map((id) => [id, id])), siteAdmin: createJiraSiteAdminLookup(ask), clock: () => w.now,
     });
-    const app = createApp({ repo, hot, directory, arbiter: new JsArbiter(), departments: profile.departments, config: profile.config, clock: () => w.now,
+    const app = createApp({ repo, hot, directory, arbiter: new JsArbiter(), departments: profile.departments, config: cfg, clock: () => w.now,
       jira: { comment: async () => {}, notify: async () => {}, onEscalated: async () => {}, onCommitted: async () => ({}) } });
     return { app, directory };
   };
@@ -111,7 +112,7 @@ async function site({ start = '2026-12-04T08:00:00Z', siteAdmins = ['boss'], hot
     [ORDER, { addDepts: '', removeDepts: 'director' }],
     [ORDER.slice(0, 4), { addDepts: 'manager_two', removeDepts: '' }],
   ]) {
-    const w = await site();
+    const w = await site({ fixedChain: false });
     const made = await w.do('pat', 'createProposal', { title: 'Video', requiredDepts: start.join(','), sequential: true });
     const id = made.proposalId;
     const status = () => w.do('pat', 'getStatus', { proposalId: id });
@@ -280,12 +281,12 @@ async function site({ start = '2026-12-04T08:00:00Z', siteAdmins = ['boss'], hot
     const flags = [];
     const page = await mountLive({ user: 'pm_lead', pv: course, ctxExtra: { __flags: flags }, startExtra: ', notify: (t) => __flags.push(t)' });
     const look = async () => { await page.fire('visibilitychange'); await new Promise((r) => setTimeout(r, 200)); };
-    const made = await course.ui('createProposal', { title: 'Second video', requiredDepts: 'peer_fa,pm_review,director' }, 'pm_lead');
+    const made = await course.ui('createProposal', { title: 'Second video', requiredDepts: ORDER.join(',') }, 'pm_lead');
     await look();
     const sent = await course.ui('submitRequiredChecks', { proposalId: made.proposalId, dept: 'peer_fa', checks: 'content_review', expectedVersion: made.version }, 'fa_peer');
     await look();
     const why = 'the new proposal conditions need a sign-off';
-    const scope = await course.ui('proposeScope', { proposalId: made.proposalId, dept: 'pm_review', addDepts: 'manager_two', removeDepts: 'director', reason: why, handover: '', expectedVersion: sent.version }, 'pm_lead');
+    const scope = await course.ui('proposeScope', { proposalId: made.proposalId, dept: 'pm_review', addDepts: '', removeDepts: '', reason: why, handover: 'content_review:peer_fa>pm_review', expectedVersion: sent.version }, 'pm_lead');
     assert.notEqual(scope.ok, false, scope.error?.message);
     await look();
     assert.ok(flags.length >= 2, `update messages seen: ${flags.length}`);
@@ -402,9 +403,9 @@ async function site({ start = '2026-12-04T08:00:00Z', siteAdmins = ['boss'], hot
 
   const pv = buildPreview({ courseTeam: true });
   await pv.ready;
-  const made = await pv.ui('createProposal', { title: 'Video', requiredDepts: 'peer_fa,pm_review,director' }, 'pm_lead');
+  const made = await pv.ui('createProposal', { title: 'Video', requiredDepts: ORDER.join(',') }, 'pm_lead');
   const sent = await pv.ui('submitRequiredChecks', { proposalId: made.proposalId, dept: 'peer_fa', checks: 'content_review', expectedVersion: made.version }, 'fa_peer');
-  const scope = await pv.ui('proposeScope', { proposalId: made.proposalId, dept: 'pm_review', addDepts: 'manager_two', removeDepts: 'director', reason: typed, handover: '', expectedVersion: sent.version }, 'pm_lead');
+  const scope = await pv.ui('proposeScope', { proposalId: made.proposalId, dept: 'pm_review', addDepts: '', removeDepts: '', reason: typed, handover: 'content_review:peer_fa>pm_review', expectedVersion: sent.version }, 'pm_lead');
   assert.notEqual(scope.ok, false, scope.error?.message);
   const page = await mountLive({ user: 'pm_lead', pv });
   assert.ok(page.root.textContent.includes(typed), 'team change reason on screen as typed');
@@ -412,7 +413,7 @@ async function site({ start = '2026-12-04T08:00:00Z', siteAdmins = ['boss'], hot
 
   const held = buildPreview({ courseTeam: true });
   await held.ready;
-  const asked = await held.ui('createProposal', { title: 'Video', requiredDepts: 'peer_fa,pm_review,director' }, 'pm_lead');
+  const asked = await held.ui('createProposal', { title: 'Video', requiredDepts: ORDER.join(',') }, 'pm_lead');
   const row = await held.repo.getProposal(asked.proposalId);
   await held.app.service.requestEscalation({ accountId: 'pm_lead', via: 'panel', channel: 'ui' }, { proposalId: row.id, reason: typed, expectedVersion: row.version });
   const shown = await mountLive({ user: 'pm_lead', pv: held });

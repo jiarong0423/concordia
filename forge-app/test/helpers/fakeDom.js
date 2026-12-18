@@ -22,6 +22,7 @@ export class N {
   set checked(v) { this._checked = Boolean(v); }
   get selected() { return this._selected ?? this.attrs.selected !== undefined; }
   set selected(v) { this._selected = Boolean(v); }
+  get options() { return this.kids.filter((k) => k.tag === 'option'); }
   get selectedOptions() { return this.kids.filter((k) => k.tag === 'option' && k.selected); }
   get value() {
     if (this._value !== undefined && this.tag !== 'option') return this._value;
@@ -31,10 +32,13 @@ export class N {
   }
   set value(v) { this._value = v; }
   focus() { N.active = this; }
+  click() { if (this.tag === 'a' && this.attrs.download) N.downloads.push([this.attrs.download, N.blob]); }
+  remove() {}
   contains(x) { return x === this || this.kids.some((k) => k.contains?.(x)); }
   get tagName() { return this.tag.toUpperCase(); }
 }
 N.active = null;
+N.downloads = [];
 const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 export const ser = (n) => (n.text !== undefined ? esc(n.text) : `<${n.tag}${n.className ? ` class="${n.className}"` : ''}>${n.kids.map(ser).join('')}</${n.tag}>`);
 const findById = (n, id) => { if (n.attrs?.id === id) return n; for (const k of n.kids ?? []) { const f = findById(k, id); if (f) return f; } return null; };
@@ -90,6 +94,9 @@ export async function mountLive({ user, pv, width = 1000, ctxExtra = {}, startEx
     document: doc, window: { scrollY: 0, scrollTo() {} }, location: { search: '' }, URLSearchParams,
     setTimeout: (f, ms) => { const t = setTimeout(f, ms); t.unref?.(); return t; }, clearTimeout, setInterval: () => 0,
     console, confirm: () => true, Date, JSON, Math, Object, Array, Set, Promise,
+    // A download is kept here instead of saved: N.downloads holds [file name, text] (the meeting minutes).
+    Blob: class { constructor(parts) { this.text = parts.join(''); } },
+    URL: { createObjectURL: (b) => { N.blob = b.text; return 'blob:test'; }, revokeObjectURL() {} },
     __invoke: invoke, __users: Object.fromEntries(Object.entries(DEMO_USERS).map(([k, v]) => [k, v.label])),
   });
   vm.runInContext(`${code}\nstart({ invoke: __invoke, preview: { users: __users, get: () => 'x', set() {}, frozen: true }${startExtra} });`, ctx);

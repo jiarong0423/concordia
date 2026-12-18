@@ -99,13 +99,14 @@ function countedSql() {
   return { db: client.db, query: timed(client.query), exec: timed(client.exec) };
 }
 
-export function buildPreview({ seed = true, clock, courseTeam = process.env.COURSE_TEAM === '1', likeSite = false, issuePeople = null, onNotify = null } = {}) {
+export function buildPreview({ seed = true, clock, courseTeam = process.env.COURSE_TEAM === '1', likeSite = false, issuePeople = null, onNotify = null, issueAccess, llm = null } = {}) {
   const users = courseTeam ? COURSE_DEMO_USERS : DEMO_USERS;
   const profile = teamProfile(courseTeam ? 'course' : 'general');
   const repo = likeSite ? new ForgeSqlRepo(countedSql()) : new MemoryRepo();
   const directory = createAccessDirectory({
     repo,
     registry: profile.registry,
+    clock: () => time(), // the same clock as the service: a stand-in ends when the moved clock says so
     lookupGroups: async (id) => users[id]?.groups ?? [],
     siteAdmin: async (id) => users[id]?.siteAdmin === true,
     lookupMembers: async (group) => Object.entries(users).filter(([, u]) => u.groups.includes(group)).map(([id]) => id),
@@ -122,7 +123,7 @@ export function buildPreview({ seed = true, clock, courseTeam = process.env.COUR
   const stand = previewJira(time);
   if (onNotify) stand.jira.notify = async (issueKey, to, text) => onNotify({ issueKey, to, text });
   const context = issuePeople ? { forIssue: async () => null, peopleOn: async () => issuePeople } : undefined;
-  const app = createApp({ repo, directory, arbiter: new JsArbiter(), context, ...stand, hot: likeSite ? createMemoryHotStore() : countingOnly(), clock: time, departments: profile.departments, config: { collectMinutes: 240, signoffMinutes: 120, scopeMinutes: 60, ...profile.config } });
+  const app = createApp({ repo, directory, arbiter: new JsArbiter(), context, ...(issueAccess ? { issueAccess } : {}), ...stand, hot: likeSite ? createMemoryHotStore() : countingOnly(), clock: time, departments: profile.departments, config: { collectMinutes: 240, signoffMinutes: 120, scopeMinutes: 60, ...profile.config }, ...(llm ? { llm } : {}) }); // llm: a stand-in model for the AI chair in tests; the preview page has none
   // The preview stands on one issue (DEMO-1) unless another is named, so the all-releases view can show several.
   const ctx = (accountId, issueKey) => ({ accountId, extension: { issue: { key: issueKey } } });
   const ui = (call, payload, as, issueKey = ISSUE) => app.handleUiResolver({ call: { functionKey: call, payload }, context: ctx(as, issueKey) });

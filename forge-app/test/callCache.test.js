@@ -17,6 +17,7 @@
  * calls in service.js, must make this file fail; C4b and C7 are the checks that do. Taking out the read-ahead call, or moving it
  * behind the gate, must fail too (C10), and so must a measure-script label that calls a 1 ms run reproducible (C11).
  */
+import { serviceSource } from './helpers/serviceSource.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { cachedRepo, withCallCache, READ_TABLES, WRITE_TABLES, ALL } from '../src/core/callCache.js';
@@ -205,6 +206,7 @@ await t('C7', 'a call that waited for another call forgets what it read before w
     const me = { accountId: 'mia', via: 'test', channel: 'ui' };
     const p = await svc.createProposal(me, { issueKey: 'MC-1', title: 'Launch', requiredDepts: 'marketing,legal' });
     const prop = await repo.getProposal(p.proposalId);
+    repo.casCalls = 0; // opening the proposal claims and gives back its places under the open limits (r5): not counted here
     const scope = { dept: 'marketing', kind: 'conditions' };
     const key = trustKey(scope);
     const bump = (t) => ({ ...t, score: t.score + 1 });
@@ -220,7 +222,7 @@ await t('C7', 'a call that waited for another call forgets what it read before w
   } finally { [console.log, console.info, console.warn] = quiet; }
   // (b) the on-demand timeout check: a request that waits for the check another request is running must read the proposal
   // again afterwards. No test could make that read stale on the in-memory repository, so the two call sites are pinned.
-  const src = readFileSync(new URL('../src/core/service.js', import.meta.url), 'utf8');
+  const src = serviceSource();
   assert.match(src, /await prev;\s*\n\s*forgetCallCache\(\);/, '_mutateTrust forgets the call cache after waiting for the queue');
   assert.match(src, /await this\._settling\.get\(p\.id\);\s*\n\s*forgetCallCache\(\);/, '_settleOverdue forgets the call cache after waiting for the check');
 });
@@ -302,6 +304,9 @@ await t('C10', 'a write on a named request starts its reads before the issue gat
     };
     const ahead = await before('sign_off', { proposalId: 'p1' });
     for (const m of ['getProposal', 'listConstraints', 'getSetting', 'getLatestArbitration']) assert.ok(ahead.includes(`read:${m}`), `a write on a named request reads ${m} before the gate (saw: ${ahead.join(', ') || 'nothing'})`);
+    const settingsAhead = (list) => list.filter((x) => x === 'read:getSetting').length;
+    assert.equal(settingsAhead(ahead), 2, 'an approval also reads the sample mark ahead');
+    assert.equal(settingsAhead(await before('submit_constraints', { proposalId: 'p1' })), 1, 'another write reads only the chain setting ahead');
     assert.deepEqual(await before('get_board', { proposalId: 'p1' }), [], 'a read tool reads nothing ahead');
     assert.deepEqual(await before('sign_off', {}), [], 'a call with no request reads nothing ahead');
     assert.deepEqual(await before('sign_off', { proposalId: '' }), [], 'an empty request id reads nothing ahead');
@@ -310,8 +315,8 @@ await t('C10', 'a write on a named request starts its reads before the issue gat
     await assert.rejects(() => withCallCache(() => svc._run('sign_off', me, { proposalId: 'p1' }, async () => 'ran')), /stopped at the gate/, 'the caller of a refused write gets the refusal');
   } finally { [console.log, console.info, console.warn] = quiet; }
   // the order itself, as text: the read-ahead call stands before the gate call in _run
-  const src = readFileSync(new URL('../src/core/service.js', import.meta.url), 'utf8');
-  assert.match(src, /this\._readAhead\(raw\);[\s\S]{0,600}await this\._gateIssueOf\(/, '_run starts the read-ahead before it awaits the gate');
+  const src = serviceSource();
+  assert.match(src, /this\._readAhead\(raw, tool\);[\s\S]{0,600}await this\._gateIssueOf\(/, '_run starts the read-ahead before it awaits the gate');
 });
 
 await t('C11', 'the measure script calls a run reproducible only from the latency that gave the same counts every time', async () => {

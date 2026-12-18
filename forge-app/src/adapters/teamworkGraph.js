@@ -64,7 +64,9 @@ const clean = (s, n = 200) => {
   if (typeof s !== 'string') return null;
   const t = normal(s).slice(0, n);
   if (!t) return null;
-  return detect(t).some((x) => x.cls === 'secret' || x.cls === 'injection') ? '[withheld]' : t;
+  // Scanned as written too: collapsing white space first turned "token\nrest" into two words the patterns miss (red team R4).
+  const bad = (x) => detect(x).some((y) => y.cls === 'secret' || y.cls === 'injection');
+  return bad(t) || bad(s.slice(0, n * 2 + 64).replace(/\p{Cf}/gu, '')) ? '[withheld]' : t; // invisible characters alone are removed, as above
 };
 /**
  * A stable reference to one comment that does not depend on a comment id (the graph's comment fields are not all

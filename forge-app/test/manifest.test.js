@@ -122,7 +122,7 @@ for (const [i, l] of lines.entries()) {
   const skills = entries(section('rovo:skill'));
   assert.ok(skills.length >= 1, 'at least one rovo:skill');
   const agents = entries(section('rovo:agent'));
-  assert.equal(agents.length, 4);
+  assert.equal(agents.length, 5); // four role agents and the chair agent (owner ruling 2026-12-18)
   for (const block of skills) {
     const key = block.split('\n')[0].trim();
     const dir = block.match(/\n\s*dir: (\S+)/)?.[1];
@@ -182,6 +182,29 @@ for (const [i, l] of lines.entries()) {
     assert.doesNotMatch(readFileSync(new URL(`../static/ui/src/${rel}`, import.meta.url), 'utf8'), /https?:\/\//, `static/ui/src/${rel} loads something from another host`);
   }
   checks += 4;
+}
+
+// The agent counts the docs give follow the manifest (review-gate dry run 2026-12-18: the chair agent added with
+// meeting v2 left the READMEs at four agents and every action count two short).
+{
+  const L = text.split('\n'); const start = L.indexOf('  rovo:agent:'); const perAgent = {}; let cur = null; let inActions = false;
+  for (let j = start + 1; j < L.length && !/^  \S/.test(L[j]); j += 1) {
+    const l = L[j]; const k = l.match(/^    - key: (\S+)/); const nm = l.match(/^      name: "([^"]+)"/);
+    if (k) { cur = k[1]; inActions = false; continue; }
+    if (nm) { perAgent[nm[1]] = 0; cur = nm[1]; continue; }
+    if (/^      actions:/.test(l)) { inActions = true; continue; }
+    if (/^      \S/.test(l)) inActions = false;
+    if (inActions && /^        - \S/.test(l)) perAgent[cur] += 1;
+  }
+  const agents = Object.keys(perAgent).length;
+  assert.ok(agents >= 4, `read too few rovo:agent modules (${agents})`);
+  const appReadme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const rootReadme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8');
+  for (const [name, n] of Object.entries(perAgent)) assert.ok(appReadme.includes(`| ${name} | ${n} |`), `forge-app/README.md agent table: "${name}" has ${n} actions in manifest.yml`);
+  assert.ok(appReadme.includes(`manifest.yml     ${agents} rovo:agent,`), `forge-app/README.md project layout: ${agents} rovo:agent`);
+  assert.ok(rootReadme.includes(`\`${agents} Rovo agents\``), `README.md: ${agents} Rovo agents`);
+  assert.doesNotMatch(rootReadme, new RegExp(`\\b(?!${agents}\\b)\\d+ Rovo agents`), 'README.md names another number of Rovo agents');
+  checks += 3 + agents;
 }
 
 console.log(`PASS manifest.test.js (${checks} references checked, ${Object.keys(actions).length} actions)`);

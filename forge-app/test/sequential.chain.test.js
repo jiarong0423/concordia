@@ -329,7 +329,7 @@ for (const kind of ['memory', 'sql']) {
     await on(second, 'getBoard', { issueKey: 'VID-103' }, 'boss'); // the second instance now remembers "no role"
     const mine = await on(first, 'assignMeAll', {}, 'boss');
     assert.ok(!mine.error, JSON.stringify(mine));
-    const made = await on(first, 'createProposal', { issueKey: 'VID-103', title: 'Weekly Market Video #3', requiredDepts: 'director,manager_two', sequential: true }, 'boss');
+    const made = await on(first, 'createProposal', { issueKey: 'VID-103', title: 'Weekly Market Video #3', requiredDepts: 'peer_fa,pm_review,pm_final,director,manager_two', sequential: true }, 'boss');
     assert.ok(!made.error, JSON.stringify(made));
     const sent = await on(second, 'submitReviewRequirement', { proposalId: made.proposalId, expectedVersion: made.version, dept: 'director', minReviewHours: 2, preferredReviewHours: 4 }, 'boss');
     assert.ok(!sent.error, JSON.stringify(sent));
@@ -340,9 +340,15 @@ for (const kind of ['memory', 'sql']) {
 
   // 10. A role whose turn has not come is not shown as owing anything
   {
-    const made = await act('create-proposal-action', { issueKey: 'VID-102', title: 'Weekly Market Video #2', requiredDepts: 'peer_fa,pm_review', sequential: true }, 'pm_lead');
+    const made = await act('create-proposal-action', { issueKey: 'VID-102', title: 'Weekly Market Video #2', requiredDepts: 'peer_fa,pm_review,pm_final,director,manager_two', sequential: true }, 'pm_lead');
     let ver = made.version;
-    for (const [key, extra, who] of [['submit-required-checks-action', { dept: 'peer_fa', checks: 'content_review' }, 'fa_peer'], ['submit-release-window-action', { dept: 'pm_review', urgency: 'normal', autoApprove: true }, 'pm_lead']]) {
+    for (const [key, extra, who] of [
+      ['submit-required-checks-action', { dept: 'peer_fa', checks: 'content_review' }, 'fa_peer'],
+      ['submit-release-window-action', { dept: 'pm_review', urgency: 'normal', autoApprove: true }, 'pm_lead'],
+      ['submit-required-checks-action', { dept: 'pm_final', checks: 'final_cut_review' }, 'pm_lead'],
+      ['submit-review-requirement-action', { dept: 'director', minReviewHours: 2, preferredReviewHours: 4 }, 'director'],
+      ['submit-review-requirement-action', { dept: 'manager_two', minReviewHours: 2, preferredReviewHours: 4 }, 'mgr2'],
+    ]) {
       const r = await act(key, { proposalId: made.proposalId, expectedVersion: ver, ...extra }, who);
       assert.ok(!r.error, JSON.stringify(r));
       ver = r.version;
@@ -357,7 +363,13 @@ for (const kind of ['memory', 'sql']) {
     assert.equal(pipelineModel(pr).waiting, 1);
     const up = await ui('listUpcoming', {}, 'director');
     const row = up.items.find((x) => x.proposalId === made.proposalId);
-    assert.deepEqual(row.deptStates, [{ dept: 'peer_fa', state: 'owed' }, { dept: 'pm_review', state: 'queued' }]);
+    assert.deepEqual(row.deptStates, [
+      { dept: 'peer_fa', state: 'owed' },
+      { dept: 'pm_review', state: 'queued' },
+      { dept: 'pm_final', state: 'queued' },
+      { dept: 'director', state: 'queued' },
+      { dept: 'manager_two', state: 'queued' },
+    ]);
     ok(`[${kind}] a queued role owes nothing yet, and advance approval is not applied in a chain`);
   }
 }

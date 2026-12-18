@@ -3,8 +3,8 @@
  * and fixed. G01 a re-opened release past its window, G02 request sync failures logged, G08 the PM offered once in the
  * leave form, G09 the approval card's way to add the deliverable. (G10 is fixed inside redteam.list.matrix.test.js.)
  */
+import { serviceSource } from './helpers/serviceSource.js';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { buildPreview } from '../scripts/preview-server.mjs';
 import { mountLive, all } from './helpers/fakeDom.js';
 
@@ -55,7 +55,7 @@ await t('G01', 'a re-opened release with every answer back: not stuck inside its
 });
 
 await t('G02', 'a failed "who is waiting" sync is logged as ERROR everywhere it runs, never swallowed', async () => {
-  const src = readFileSync(new URL('../src/core/service.js', import.meta.url), 'utf8');
+  const src = serviceSource();
   assert.deepEqual(src.split('\n').filter((l) => /_syncRequests\([^)]*\)\.catch\(\(\) => \{\}\)/.test(l)), [], 'no silent catch is left');
   const w = await reopened();
   const svc = w.pv.app.service;

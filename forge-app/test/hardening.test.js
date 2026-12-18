@@ -99,18 +99,31 @@ async function toSignoff(svc) {
   ok('12 concurrent appends to the global audit chain stay one valid chain');
 }
 
-// 5. the audit log can fail without breaking the action or the Jira call
+// 5. a sign-off is recorded before it counts: with the audit store down it is refused, nothing commits and Jira is not told
+//    (2026-12-14, red team R4 G03: a sign-off whose record could not be written still counted). Other actions stay best-effort.
 {
   const repo = new MemoryRepo();
-  repo.appendAudit = async () => { throw new Error('audit store down'); };
+  const realAppend = repo.appendAudit.bind(repo);
+  let down = false;
+  repo.appendAudit = async (e) => { if (down) throw new Error('audit store down'); return realAppend(e); };
   let committed = 0;
   const { svc } = make({ repo, jira: { comment: async () => {}, onCommitted: async () => { committed += 1; }, onEscalated: async () => {} } });
   const f = await toSignoff(svc);
   const a = await svc.signOff(c('alice'), { proposalId: f.pid, solutionId: f.sol, dept: 'engineering', decision: 'ack', expectedVersion: f.version });
-  const b = await svc.signOff(c('bob'), { proposalId: f.pid, solutionId: f.sol, dept: 'security', decision: 'ack', expectedVersion: a.version });
+  down = true;
+  const keepErr = console.error; console.error = () => {};
+  let refused = null;
+  try {
+    await svc.signOff(c('bob'), { proposalId: f.pid, solutionId: f.sol, dept: 'security', decision: 'ack', expectedVersion: a.version });
+  } catch (e) { refused = e; } finally { console.error = keepErr; }
+  assert.ok(refused, 'a sign-off whose record could not be written was accepted');
+  assert.notEqual((await repo.getProposal(f.pid)).state, 'COMMITTED');
+  assert.equal(committed, 0, 'Jira was told about a commit that is not on record');
+  down = false;
+  const b = await svc.signOff(c('bob'), { proposalId: f.pid, solutionId: f.sol, dept: 'security', decision: 'ack', expectedVersion: (await repo.getProposal(f.pid)).version });
   assert.equal(b.state, 'COMMITTED');
   assert.equal(committed, 1, 'Jira is told once');
-  ok('an audit failure is logged but does not turn a commit into an error or skip the Jira call');
+  ok('a sign-off is refused while its record cannot be written, and commits once it can');
 }
 
 // 6. sign-offs that overlap still commit

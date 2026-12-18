@@ -58,7 +58,7 @@ export function toErrorResponse(err, words = (t) => t) {
   if (err instanceof ConcordiaError) {
     return {
       ok: false,
-      error: { code: err.code, message: words(err.message), hint: HINTS[err.code] && words(HINTS[err.code]), details: err.details ?? null },
+      error: { code: err.code, message: words(err.message), hint: err.hint ? words(err.hint) : HINTS[err.code] && words(HINTS[err.code]), details: err.details ?? null },
     };
   }
   // The caller only sees "internal error"; the cause must still be findable in the logs (first lines of the stack, no inputs).

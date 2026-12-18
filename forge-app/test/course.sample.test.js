@@ -39,7 +39,7 @@ assert.ok(text().includes('Who signs off') && text().includes('1. Peer Instructo
 // Two team tabs, one job each: Status (who is here) and Progress (how far along); nothing is shown that nobody entered
 // The proposal sections; the parts of Now are inner tabs of their own (subtab), checked in panel.study1205.test.js.
 const tabs = () => all(page.root, 'button').filter((b) => b.attrs.role === 'tab' && !/\bsubtab\b/.test(b.className || '')).map((b) => b.textContent.trim());
-assert.deepEqual(tabs(), ['Now', 'Status', 'Progress', 'Context', 'Record']);
+assert.deepEqual(tabs(), ['Now', 'Status', 'Progress & meetings', 'Context', 'Record']);
 const tabpanel = (id) => all(page.root, 'div').find((d) => d.attrs.id === `panel-${id}`);
 assert.ok(!all(tabpanel('now'), 'table').some((t) => /roster/.test(t.className)), 'the team tables are not on Now');
 const table = (name) => all(page.root, 'table').find((t) => String(t.attrs['aria-label']).startsWith(name));
@@ -55,9 +55,9 @@ assert.equal(all(table('Progress'), 'tr').length, 8);
 assert.ok(person('Video editor (external cut)'), 'the office view includes the external editor');
 const teamText = () => `${tabpanel('status').textContent} ${tabpanel('progress').textContent}`;
 const pills = () => ['status', 'progress'].flatMap((id) => all(tabpanel(id), 'span')).filter((x) => /\bpill\b/.test(x.className)).map((x) => x.textContent.trim());
-assert.ok(!/\d+%|On duty|Day Off|Ahead|Behind|Covering now/.test(teamText()) && !pills().length && !all(page.root, 'progress').length, `nothing entered, nothing claimed: ${teamText().slice(0, 300)}`);
+assert.ok(!/\d+%|On duty|Day Off|Ahead|Behind|Covering now/.test(teamText()) && pills().every((x) => ['Fix now', 'Act soon', 'In time'].includes(x)) && !all(page.root, 'progress').length, `nothing entered, nothing claimed: ${teamText().slice(0, 300)}`);
 assert.ok(person('Director').includes('—') && progressOf('Director').includes('—'));
-await page.click('Progress');
+await page.click('Progress & meetings');
 assert.deepEqual(hidden(), ['progress']);
 control('select', 'Progress for').value = 'video_editor';
 control('input', 'Progress in percent').value = '60';

@@ -37,6 +37,15 @@ export class MemoryRepo {
     return p ? { ...p } : null;
   }
 
+  async moveIssue(from, to, prefixes) {
+    for (const [k, v] of [...this._settings]) {
+      if (!prefixes.some((x) => k.startsWith(`${x}${from}:`))) continue;
+      this._settings.delete(k);
+      this._settings.set(k.replace(`:${from}:`, `:${to}:`), v);
+    }
+    for (const [id, p] of this._proposals) if (p.issueKey === from) this._proposals.set(id, { ...p, issueKey: to });
+  }
+
   async updateProposal(id, expectedVersion, updates) {
     const p = this._proposals.get(id);
     if (!p) throw new ConcordiaError(Codes.NOT_FOUND, `Proposal ${id} not found`);
@@ -141,6 +150,17 @@ export class MemoryRepo {
     const list = this._signoffs.get(arbitrationId);
     if (!list) return [];
     return list.map((s) => ({ ...s }));
+  }
+
+  async deleteSignoff(signoffId) {
+    for (const list of this._signoffs.values()) {
+      const i = list.findIndex((s) => s.id === signoffId);
+      if (i !== -1) {
+        list.splice(i, 1);
+        return true;
+      }
+    }
+    return false;
   }
 
   async appendAudit(event) {
@@ -278,7 +298,7 @@ export class MemoryRepo {
     for (const [k, v] of this._delegations) if (v.fromAccount === id || v.toAccount === id) this._delegations.delete(k);
     const scrub = (v) => {
       // Whole values, or the id as a whole token inside text ("… for 712020:abc"); never part of a longer word or id.
-      if (typeof v === 'string') return v === id ? placeholder : v.includes(id) ? v.replace(new RegExp(`(?<![A-Za-z0-9:_-])${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9:_-])`, 'g'), placeholder) : v;
+      if (typeof v === 'string') return v === id ? placeholder : v.includes(id) ? v.replace(new RegExp(`(?:(?<=[Aa]ccount[Ii]d:)|(?<![A-Za-z0-9:_-]))${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9:_-])`, 'g'), placeholder) : v;
       if (Array.isArray(v)) return v.map(scrub);
       if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scrub(x)]));
       return v;
@@ -327,6 +347,8 @@ export class MemoryRepo {
   }
 
   async addEvidence(e) {
+    // The id is unique, as in Forge SQL (PRIMARY KEY): a second link with the same id is refused.
+    if (this._evidence.some((x) => x.id === e.id)) throw new Error(`duplicate evidence id ${e.id}`);
     this._evidence.push({ ...e });
   }
 

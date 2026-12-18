@@ -32,7 +32,9 @@ const clean = (v) => {
   if (typeof v !== 'string') return null;
   const t = v.normalize('NFKC').replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT);
   if (!t) return null;
-  return detect(t).some((s) => s.cls === 'secret' || s.cls === 'injection') ? '[withheld]' : t;
+  // Scanned as written too: collapsing white space first hid a token or an instruction split over lines (red team R4).
+  const bad = (x) => detect(x).some((s) => s.cls === 'secret' || s.cls === 'injection');
+  return bad(t) || bad(v.slice(0, MAX_TEXT * 2 + 64).replace(/\p{Cf}/gu, '')) ? '[withheld]' : t; // invisible characters alone are removed, as above
 };
 
 /** Pure: Jira issue JSON -> context. Exported for tests. */

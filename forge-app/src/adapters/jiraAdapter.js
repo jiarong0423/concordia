@@ -78,6 +78,20 @@ export function createJiraAdapter({ request }) {
       const body = await res.json();
       return body?.value ?? null;
     },
+    /**
+     * The mark that a proposal's record has a gap, kept on the Jira issue when both Concordia's database and its key-value
+     * store refused it (the third place; owner 2026-12-15). Holds a count, tool names, a time and entry hashes; nothing about a person.
+     */
+    async gapMark(issueKey, proposalId, mark) {
+      await call('PUT', `${issuePath(issueKey)}/properties/concordia.gap.${encodeURIComponent(proposalId)}`, { count: mark.count, tools: mark.tools, at: mark.at, ...(mark.unanchored?.length ? { unanchored: mark.unanchored } : {}) });
+    },
+    async readGapMark(issueKey, proposalId) {
+      const res = await request('GET', `${issuePath(issueKey)}/properties/concordia.gap.${encodeURIComponent(proposalId)}`);
+      if (res.status === 404) return null;
+      if (res.status < 200 || res.status >= 300) throw new Error(`gap mark read -> HTTP ${res.status}`);
+      const body = await res.json();
+      return body?.value ?? null;
+    },
     async onEscalated(issueKey, reason) {
       await comment(issueKey, `Concordia escalated this decision to a person: ${reason}`);
     },

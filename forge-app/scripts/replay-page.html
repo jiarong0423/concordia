@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concordia replay: five sign-offs while the PM is at a customer’s site</title>
+<style>
+:root { --page:#eef0f3; --card:#fff; --ink:#172b4d; --soft:#505f79; --line:#d3d8e0; --act:#0c66e4; --act-ink:#fff; --ok:#1a7a52; --ok-bg:#dcfff1; --no:#b3261e; --no-bg:#ffeceb; --wait:#8a4400; --wait-bg:#fff3d6; --dep:#5e4db2; --dep-bg:#efebff; --tool:#101828; --tool-ink:#e6ebf2; }
+@media (prefers-color-scheme: dark) { :root { --page:#1b2026; --card:#252c33; --ink:#e2e8ee; --soft:#a9b6c3; --line:#414c57; --act:#85b8ff; --act-ink:#0b1220; --ok:#4bce97; --ok-bg:#1d3b2c; --no:#ff8f87; --no-bg:#4a2622; --wait:#f5cd47; --wait-bg:#443720; --dep:#b8acf6; --dep-bg:#383257; --tool:#12161b; --tool-ink:#dbe3ec; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--page); color:var(--ink); font:16px/1.5 -apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif; }
+button { font:inherit; color:inherit; cursor:pointer; }
+:focus-visible { outline:3px solid var(--act); outline-offset:2px; }
+.page { max-width:1240px; margin:0 auto; padding:28px 24px 48px; }
+h1 { font-size:30px; line-height:1.2; letter-spacing:-.01em; margin:0; text-wrap:balance; }
+.lead { margin:8px 0 0; max-width:68ch; color:var(--soft); }
+.lanes { margin:22px 0 18px; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 20px 14px; }
+.lane { display:grid; grid-template-columns:190px 1fr; gap:16px; align-items:center; }
+.lane + .lane { margin-top:14px; padding-top:14px; border-top:1px solid var(--line); }
+.lane b { display:block; font-size:15px; } .lane small { color:var(--soft); font-size:13px; }
+.stops { list-style:none; display:grid; grid-template-columns:repeat(5,1fr); margin:0; padding:0; }
+.stops li { position:relative; text-align:center; font-size:13px; line-height:1.3; color:var(--soft); padding:0 4px; }
+.stops li::before { content:""; position:absolute; top:13px; left:-50%; width:100%; height:2px; background:var(--line); }
+.stops li:first-child::before { display:none; }
+.stops i { position:relative; z-index:1; display:grid; place-items:center; width:28px; height:28px; margin:0 auto 5px; border-radius:50%; border:2px solid var(--line); background:var(--card); font-style:normal; font-weight:600; font-size:13px; transition:background .3s,border-color .3s; }
+.stops .signed i { background:var(--ok-bg); border-color:var(--ok); color:var(--ok); }
+.stops .deputy i { background:var(--dep-bg); border-color:var(--dep); color:var(--dep); }
+.stops .turn i { border-color:var(--act); color:var(--act); box-shadow:0 0 0 4px color-mix(in srgb,var(--act) 22%,transparent); }
+.stops .held i { background:var(--wait-bg); border-color:var(--wait); color:var(--wait); }
+.stops .turn, .stops .held, .stops .signed, .stops .deputy { color:var(--ink); }
+.stops .cancelled { color:var(--ink); } .stops .cancelled i { border-style:dashed; border-color:var(--soft); }
+.stops em { display:block; font-style:normal; font-size:12px; color:var(--soft); min-height:16px; }
+.main { display:grid; grid-template-columns:290px minmax(0,1fr); gap:20px; align-items:start; }
+.side { position:sticky; top:16px; }
+.controls { display:flex; gap:8px; }
+.controls button { min-height:44px; padding:0 14px; border-radius:8px; border:1px solid var(--line); background:var(--card); }
+.controls .play { flex:1; background:var(--act); border-color:var(--act); color:var(--act-ink); font-weight:600; }
+.controls button:disabled { opacity:.45; cursor:default; }
+.scenes { list-style:none; margin:12px 0 0; padding:0; }
+.scenes button { display:grid; grid-template-columns:68px 1fr; gap:8px; width:100%; min-height:44px; padding:8px 10px; border:0; border-radius:8px; background:none; text-align:left; font-size:14px; line-height:1.35; color:var(--soft); }
+.scenes button:hover { background:color-mix(in srgb,var(--act) 8%,transparent); }
+.scenes [aria-current] { background:var(--card); color:var(--ink); font-weight:600; box-shadow:0 1px 3px rgba(9,30,66,.18); }
+.scenes time { font-variant-numeric:tabular-nums; font-weight:400; color:var(--soft); }
+.scenes .day { padding:10px 10px 2px; font-size:13px; font-weight:600; }
+.say { margin:0 0 14px; min-height:84px; } .say h2 { font-size:22px; line-height:1.25; margin:0 0 4px; text-wrap:balance; } .say p { margin:0; max-width:70ch; }
+.issue { background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+.issuebar { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line); font-size:14px; }
+.issuebar .status { padding:2px 10px; border-radius:4px; background:color-mix(in srgb,var(--act) 14%,transparent); font-weight:600; }
+.issuebar .status.done { background:var(--ok-bg); color:var(--ok); }
+.issuebar .viewer { margin-left:auto; color:var(--soft); } .issuebar .viewer b { color:var(--ink); }
+.answer { margin:14px 16px; padding:12px 16px; border-radius:8px; border:1px solid var(--no); background:var(--no-bg); }
+.answer.yes { border-color:var(--ok); background:var(--ok-bg); }
+.answer p { margin:4px 0 0; } .answer small, .tool small { display:block; margin-top:8px; font-size:13px; opacity:.85; }
+.tool { margin:14px 16px; padding:14px 16px; border-radius:8px; background:var(--tool); color:var(--tool-ink); }
+.tool code { font:13px/1.6 ui-monospace,"SF Mono",Menlo,Consolas,monospace; display:block; overflow-wrap:anywhere; }
+.tool ul { margin:6px 0 0; padding-left:20px; }
+iframe { display:block; width:100%; height:640px; border:0; background:var(--card); }
+.about { margin-top:22px; font-size:14px; color:var(--soft); max-width:80ch; } .about p { margin:0 0 6px; }
+@media (max-width:900px) {
+  .page { padding:18px 14px 96px; } h1 { font-size:24px; }
+  .lanes { padding:12px; } .lane { grid-template-columns:1fr; gap:8px; } .stops li { font-size:12px; padding:0 2px; }
+  .main { grid-template-columns:minmax(0,1fr); } .side { position:static; display:contents; } .stage { order:1; } .scenes { order:2; }
+  .controls { position:fixed; z-index:5; left:0; right:0; bottom:0; padding:10px 14px; background:var(--card); border-top:1px solid var(--line); }
+  .issuebar .viewer { margin-left:0; width:100%; } iframe { height:560px; }
+}
+@media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+</style>
+</head>
+<body>
+<main class="page">
+  <h1>Five sign-offs, and the PM is at a customer’s site</h1>
+  <p class="lead">Follow one course video for three days. On the second, the PM is away: a customer is bringing in an AI system, and the PM is the one who explains it. Press Play, or press the marked button in the panel yourself.</p>
+
+  <section class="lanes" aria-label="The same video with and without a named deputy">
+    <div class="lane"><div><b>Nobody named to cover</b><small>Illustration</small></div><ol class="stops" id="lane-without"></ol></div>
+    <div class="lane"><div><b>With Concordia</b><small>Recorded on 2026-12-16 from the app’s code at that time, an earlier batch; its dates are the replay’s own calendar</small></div><ol class="stops" id="lane-with"></ol></div>
+  </section>
+
+  <div class="main">
+    <div class="side">
+      <div class="controls"><button type="button" id="back" aria-label="Previous step">Back</button><button type="button" id="play" class="play">Play</button><button type="button" id="next" aria-label="Next step">Next</button></div>
+      <ol class="scenes" id="scenes"></ol>
+    </div>
+    <div class="stage">
+      <div class="say" aria-live="polite"><h2 id="title"></h2><p id="text"></p></div>
+      <div class="issue">
+        <div class="issuebar"><b id="issue"></b><span class="status" id="status"></span><span class="viewer" id="viewer"></span></div>
+        <div id="extra"></div>
+        <iframe id="panel" title="The Concordia panel at this step"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <div class="about">
+    <p><b>What is real here.</b> The panel is the app’s own panel. Its boards, the refusal message, the assistant’s replies and the record were produced by the app’s own code in a local run, with made-up people, a made-up trip and a fixed clock.</p>
+    <p><b>What is drawn.</b> The upper lane, the issue header and the box around Jira’s answer. This page is not connected to Jira, Rovo or an MCP client, and buttons in the panel change nothing.</p>
+  </div>
+</main>
+<script>
+const DATA = /*REPLAY_DATA*/null;
+const PANEL = /*REPLAY_PANEL*/null;
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, attrs = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) if (v != null) n.setAttribute(k, v); n.append(...kids.filter((x) => x != null)); return n; };
+  const NAMES = { peer_fa: 'Peer Instructor', pm_review: 'PM review', pm_final: 'PM cut & subtitles', director: 'Director', manager_two: 'Second Manager' };
+  const HOLDER = { peer_fa: 'Robin', pm_review: 'Pat', pm_final: 'Pat', director: 'Alex', manager_two: 'Morgan' };
+  const clock = (t) => new Date(t).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
+  const day = (t) => new Intl.DateTimeFormat('en', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(t);
+  const scenes = DATA.scenes;
+  let i = Math.max(0, scenes.findIndex((s) => '#' + s.key === location.hash));
+  let playing = false; let timer = null; let drawn = 0;
+
+  // ---- the two lanes
+  const lane = (box, at) => box.replaceChildren(...DATA.order.map((d, n) => { const x = at(d, n); return el('li', { class: x.cls }, el('i', {}, x.mark ?? String(n + 1)), NAMES[d], el('em', {}, x.who ?? '')); }));
+  function lanes(s) {
+    const signed = new Map(s.signed.map((x) => [x.dept, x]));
+    lane($('lane-with'), (d) => { const x = signed.get(d); return x ? { cls: x.deputy ? 'deputy' : 'signed', mark: '✓', who: x.deputy ? 'Sam for Pat' : HOLDER[d] } : d === s.current ? { cls: 'turn', who: DATA.people[s.who].name === 'Sam' && HOLDER[d] === 'Pat' ? 'Sam’s turn, for Pat' : `${HOLDER[d]}’s turn` } : s.sentBack?.by === d ? { cls: 'held', mark: '↩', who: 'Sent back by Sam' } : s.sentBack?.cancelled.includes(d) ? { cls: 'cancelled', who: 'Approval cancelled' } : { cls: '' }; });
+    const firstSigned = scenes.findIndex((x) => x.signed.length) <= scenes.indexOf(s);
+    const stuck = Boolean(s.stuck); const back = scenes.indexOf(s) > scenes.findLastIndex((x) => x.stuck);
+    lane($('lane-without'), (d) => (d === 'peer_fa' ? (firstSigned ? { cls: 'signed', mark: '✓', who: 'Robin' } : { cls: 'turn', who: 'Robin’s turn' }) : d === 'pm_review' && firstSigned ? (back ? { cls: 'turn', who: 'Pat’s turn, a day later' } : stuck ? { cls: 'held', who: s.key === 'leave' ? 'Pat travels tomorrow' : 'Waiting for Pat' } : { cls: 'turn', who: 'Pat’s turn' }) : { cls: '' }));
+  }
+
+  // ---- what happened outside the panel: Jira's answer, or an assistant's call
+  function extra(s) {
+    if (s.jira) {
+      return el('div', { class: `answer${s.jira.allowed ? ' yes' : ''}`, role: 'note' }, el('b', {}, s.jira.allowed ? `${DATA.issue} moves from ${s.jira.from} to ${s.jira.to}` : `${DATA.issue} cannot move from ${s.jira.from} to ${s.jira.to}`),
+        s.jira.allowed ? el('p', {}, 'The workflow validator “Concordia decision committed” answered: allowed.') : el('p', {}, s.jira.message),
+        el('small', {}, s.jira.allowed ? 'The answer is the validator’s own. The box is drawn.' : 'The message is the validator’s own. The box is drawn. An administrator adds the validator to a transition in a company-managed project.'));
+    }
+    if (s.mcp) {
+      const r = s.mcp.reply; const list = r.drafted ? ['drafted: true', 'verified: true', r.message] : ['drafted: false', ...(r.verification?.missing ?? [])];
+      return el('div', { class: 'tool', role: 'note' }, el('code', {}, `${s.mcp.tool} ${JSON.stringify(s.mcp.input)}`), el('ul', {}, ...list.map((x) => el('li', {}, el('code', {}, x)))), el('small', {}, 'The tool’s own reply, shortened. Called here by a script, not by a live assistant.'));
+    }
+    return null;
+  }
+
+  // ---- the real panel with this scene's boards
+  const squash = (n) => (n.textContent || '').replace(/\s+/g, ' ').trim();
+  function panel(s) {
+    const turn = ++drawn; const frame = $('panel');
+    const responses = { [s.who]: Object.fromEntries(Object.entries(s.reads).map(([k, n]) => [k, DATA.pool[n]])) };
+    const snap = { users: Object.fromEntries(Object.entries(DATA.people).map(([k, v]) => [k, v.name])), responses, defaultUser: s.who, defaultTheme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' };
+    frame.onload = () => mark(frame, s, turn, 0);
+    frame.srcdoc = PANEL.replace('__REPLAY_NOW__', () => String(s.at)).replace('"__REPLAY_SNAPSHOT__"', () => JSON.stringify(snap).replace(/</g, '\\u003c'));
+  }
+  /** The button this step is about gets a ring, and pressing it goes on to the next step. The panel redraws itself, so the ring is put back while the step is open. */
+  function mark(frame, s, turn, tries) {
+    if (turn !== drawn) return;
+    const doc = frame.contentDocument; const buttons = [...(doc?.querySelectorAll('button') ?? [])];
+    if (!doc || doc.querySelector('.skeleton-container') || !buttons.length) { if (tries < 60) setTimeout(() => mark(frame, s, turn, tries + 1), 50); return; }
+    if (s.tab) {
+      const tab = () => [...doc.querySelectorAll('[role=tab]')].find((b) => squash(b).toLowerCase().startsWith(s.tab));
+      tab()?.click();
+      setTimeout(() => { const sum = turn === drawn && [...doc.querySelectorAll('details:not([open]) > summary')].find((x) => squash(x).toLowerCase().startsWith(s.tab)); if (sum) sum.click(); }, 200);
+      setTimeout(() => { const b = turn === drawn && tab(); if (b) frame.contentWindow.scrollTo({ top: b.getBoundingClientRect().top + frame.contentWindow.scrollY - 8 }); }, 400);
+    }
+    if (!s.press) return;
+    doc.head.append(Object.assign(doc.createElement('style'), { textContent: '[data-replay]{outline:3px solid #e56910 !important;outline-offset:4px}' }));
+    const find = () => [...doc.querySelectorAll('button')].find((x) => squash(x) === s.press);
+    const ring = () => { if (turn !== drawn) { clearInterval(again); return; } find()?.setAttribute('data-replay', 'next'); };
+    const again = setInterval(ring, 250); ring();
+    const b = find();
+    if (b) frame.contentWindow.scrollTo({ top: Math.max(0, b.getBoundingClientRect().top + frame.contentWindow.scrollY - frame.clientHeight * 0.6) });
+    doc.addEventListener('click', (e) => { const hit = e.target.closest?.('button'); if (hit && squash(hit) === s.press) { e.preventDefault(); e.stopImmediatePropagation(); go(i + 1); } }, true);
+  }
+
+  // ---- moving through the steps
+  function draw() {
+    const s = scenes[i]; const p = DATA.people[s.who];
+    $('title').textContent = s.title; $('text').textContent = s.say; $('issue').textContent = `${DATA.issue} Weekly Market Video #12`;
+    const done = scenes.slice(0, i + 1).some((x) => x.jira?.allowed); $('status').textContent = done ? 'Done' : 'In Review'; $('status').classList.toggle('done', done);
+    $('viewer').replaceChildren('Screen of ', el('b', {}, p.name), `, ${p.role} · ${clock(s.at)} UTC`);
+    const x = extra(s); $('extra').replaceChildren(...(x ? [x] : []));
+    lanes(s); panel(s);
+    document.querySelectorAll('#scenes button').forEach((b, n) => { if (n === i) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
+    $('back').disabled = i === 0; $('next').disabled = i === scenes.length - 1;
+    $('play').textContent = playing ? 'Pause' : i === scenes.length - 1 ? 'Replay' : 'Play';
+    history.replaceState(null, '', `#${s.key}`);
+  }
+  const dwell = (s) => Math.max(6500, 2500 + (s.title.length + s.say.length) * 45 + (s.jira || s.mcp ? 3000 : 0));
+  function plan() { clearTimeout(timer); if (playing) timer = setTimeout(() => { if (i + 1 >= scenes.length - 1) playing = false; i = Math.min(i + 1, scenes.length - 1); draw(); plan(); }, dwell(scenes[i])); }
+  function go(n) { i = Math.max(0, Math.min(scenes.length - 1, n)); if (i === scenes.length - 1) playing = false; draw(); plan(); }
+  $('back').onclick = () => go(i - 1); $('next').onclick = () => go(i + 1);
+  $('play').onclick = () => { if (playing) { playing = false; draw(); clearTimeout(timer); return; } playing = true; if (i === scenes.length - 1) i = 0; draw(); plan(); };
+  addEventListener('keydown', (e) => { if (e.target.closest?.('button')) return; if (e.key === 'ArrowRight') go(i + 1); if (e.key === 'ArrowLeft') go(i - 1); });
+  addEventListener('hashchange', () => { const n = scenes.findIndex((s) => '#' + s.key === location.hash); if (n >= 0 && n !== i) go(n); });
+
+  let last = '';
+  for (const [n, s] of scenes.entries()) {
+    if (day(s.at) !== last) { last = day(s.at); $('scenes').append(el('li', { class: 'day' }, last)); }
+    const b = el('button', { type: 'button' }, el('time', {}, clock(s.at)), s.title); b.onclick = () => go(n); $('scenes').append(el('li', {}, b));
+  }
+  draw();
+})();
+</script>
+</body>
+</html>

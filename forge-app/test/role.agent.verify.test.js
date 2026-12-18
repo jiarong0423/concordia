@@ -157,6 +157,8 @@ for (const kind of ['memory', 'sql']) {
   assert.equal((await act('get-seats-action', { proposalId: pid }, 'pm_lead')).seats.find((s) => s.dept === 'peer_fa').state, 'seated', 'verifyOnly left no draft');
   ok(`[${kind}] verifyOnly reports a pass without drafting`);
 
+  // A draft must name the version it was made on (r5 P2: a stale draft is refused); answering the question changed it.
+  v = (await ui('getBoard', { issueKey: 'VID-42' }, 'fa_peer')).proposals[0].version;
   const verifiedDraft = await act('draft-signoff-action', {
     proposalId: pid,
     expectedVersion: v,

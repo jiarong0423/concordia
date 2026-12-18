@@ -22,6 +22,7 @@ export const ROOT = resolve(APP, '..');
 
 /** Paths (relative to the project root) that are published. A directory means everything under it, minus the deny-list. */
 export const ALLOW = [
+  '.github/workflows/test.yml',
   '.gitignore',
   'README.md',
   'LICENSE',
@@ -41,12 +42,17 @@ export const ALLOW = [
   'forge-app/scripts/preview-page.mjs',
   'forge-app/scripts/preview-server.mjs',
   'forge-app/scripts/render-snapshot.mjs',
+  'forge-app/scripts/record-replay.mjs', 'forge-app/scripts/build-replay.mjs', 'forge-app/scripts/replay-page.html',
   'forge-app/scripts/export-public.mjs',
   'forge-app/scripts/fuzz-portfolio.mjs',
-  'forge-app/scripts/fuzz-decisions.mjs',
+  'forge-app/scripts/fuzz-decisions.mjs', 'forge-app/scripts/fuzz-course.mjs', 'forge-app/scripts/fuzz-attack.mjs', 'forge-app/scripts/away-compare.mjs',
   'forge-app/scripts/measure-sql-per-call.mjs', 'forge-app/scripts/measure-label.mjs',
+  'forge-app/scripts/fuzz-meeting-v2.mjs', // npm test runs it (fuzz.meeting)
+  'forge-app/scripts/require-review-gate.py', // npm run deploy runs it: no deploy without a review-gate PASS on this export
   'docs/THREAT_MODEL.md',
+  'docs/JUDGE_GUIDE.md',
   'docs/images',
+  'docs/replay',
   'skills/concordia-mcp/SKILL.md',
 ];
 

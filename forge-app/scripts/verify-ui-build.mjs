@@ -19,10 +19,16 @@ if (size < 20_000) fail(`main.js is only ${size} bytes: the Forge bridge is prob
 // out with a 03:14 build while the panel source had changed after it).
 import { readdir } from 'node:fs/promises';
 const src = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../static/ui/src');
-const built = (await stat(path.join(out, 'main.js'))).mtimeMs;
-for (const f of await readdir(src)) {
-  const t = (await stat(path.join(src, f))).mtimeMs;
-  if (t > built) fail(`static/ui/src/${f} changed after the last build. Run: npm run build:ui`);
+// A fresh git checkout (CI) gives every file the checkout time, so file times say nothing there; the check is skipped and
+// said so (2026-12-18: a clean clone failed it five times out of five).
+if (process.env.CI === 'true') {
+  console.log('NOTE file-time check skipped: CI=true, a fresh checkout does not keep file times');
+} else {
+  const built = (await stat(path.join(out, 'main.js'))).mtimeMs;
+  for (const f of await readdir(src)) {
+    const t = (await stat(path.join(src, f))).mtimeMs;
+    if (t > built) fail(`static/ui/src/${f} changed after the last build. Run: npm run build:ui`);
+  }
 }
 const bundle = await readFile(path.join(out, 'main.js'), 'utf8');
 if (bundle.includes('__CONCORDIA_BUILD__')) fail('main.js has no build id (the tab cache would survive a deploy). Run: npm run build:ui');

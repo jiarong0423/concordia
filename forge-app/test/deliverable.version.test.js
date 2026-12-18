@@ -156,7 +156,7 @@ for (const kind of ['memory', 'sql']) {
   assert.match(describeCommitted(plan, [], 'ok'), /Approved deliverable version: v2-final/, 'the decision comment names the approved version');
   ok(`[${kind}] each approval's version is in the record, the voided list, the committed plan and the decision comment`);
 
-  // 5. Binding a first version after a signature voids nothing: that approval named no file, and says so. Only a later change voids it.
+  // 5. S7: Binding a first version after prior signatures voids them so every sign-off covers the bound deliverable.
   const make = async (issueKey, title) => {
     const c = await act('create-proposal-action', { issueKey, title, requiredDepts: 'peer_fa,pm_review,pm_final,director,manager_two', sequential: true }, 'pm_lead');
     let vv = c.version, lastc;
@@ -176,46 +176,66 @@ for (const kind of ['memory', 'sql']) {
     assert.equal(early.error, undefined);
     const first = await ui('setDeliverableVersion', { proposalId: pid2, label: 'v1' }, 'pm_lead');
     assert.equal(first.error, undefined);
-    assert.equal(first.voidedCount, 0, 'a first binding voids nothing');
+    assert.equal(first.voidedCount, 1, 'binding a first version after approvals voids prior approvals');
     cur = (await ui('getBoard', { issueKey: 'VID-22' }, 'pm_lead')).proposals[0];
-    assert.equal(cur.signoffChain.steps[0].status, 'signed');
-    assert.equal(cur.signoffChain.steps[0].signedVersion, undefined, 'the earlier approval names no version');
-    assert.equal(cur.signoffChain.voided.length, 0);
+    assert.equal(cur.signoffChain.steps[0].status, 'your_turn', 'chain restarts at step 1');
+    assert.equal(cur.signoffChain.voided.length, 1);
+    await ui('signOff', { proposalId: pid2, solutionId: cur.arbitration.chosen.id, dept: 'peer_fa', decision: 'ack', expectedVersion: cur.version }, 'fa_peer');
     const second = await ui('setDeliverableVersion', { proposalId: pid2, label: 'v2' }, 'pm_lead');
     assert.equal(second.voidedCount, 1, 'changing a bound version voids what was approved');
-    ok(`[${kind}] a first version binding voids nothing; changing it later does`);
+    ok(`[${kind}] binding a first version after approvals voids prior un-versioned approvals too`);
   }
 
-  // 5b. A version bound after some approvals: the decision record says how many were given for it, never "approved" for all.
+  // 5b. A version bound after some approvals voids earlier steps so all 5 approvals cover v9-late; partial describeCommitted formatting remains covered.
   {
     const { pid: pid4 } = await make('VID-24', 'Weekly Market Video #24');
     const sign = async (dept, who) => { const cur = (await ui('getBoard', { issueKey: 'VID-24' }, 'pm_lead')).proposals[0]; return ui('signOff', { proposalId: pid4, solutionId: cur.arbitration.chosen.id, dept, decision: 'ack', expectedVersion: cur.version }, who); };
     assert.equal((await sign('peer_fa', 'fa_peer')).error, undefined);
-    assert.equal((await ui('setDeliverableVersion', { proposalId: pid4, label: 'v9-late' }, 'pm_lead')).voidedCount, 0);
-    for (const [dept, who] of [['pm_review', 'pm_lead'], ['pm_final', 'pm_lead'], ['director', 'dir_lead'], ['manager_two', 'mgr2']]) assert.equal((await sign(dept, who)).error, undefined);
+    assert.equal((await ui('setDeliverableVersion', { proposalId: pid4, label: 'v9-late' }, 'pm_lead')).voidedCount, 1);
+    for (const [dept, who] of [['peer_fa', 'fa_peer'], ['pm_review', 'pm_lead'], ['pm_final', 'pm_lead'], ['director', 'dir_lead'], ['manager_two', 'mgr2']]) assert.equal((await sign(dept, who)).error, undefined);
     const plan4 = committedPlans.at(-1);
-    assert.deepEqual([plan4.deliverable.label, plan4.deliverable.approvedFor, plan4.deliverable.of], ['v9-late', 4, 5]);
-    const text4 = describeCommitted(plan4, [], 'ok');
-    assert.doesNotMatch(text4, /Approved deliverable version/);
-    assert.match(text4, /Deliverable version on file: v9-late\. 4 of 5 approvals were given for it/);
-    ok(`[${kind}] the decision comment does not claim that every approval covered a version bound after some of them`);
+    assert.deepEqual([plan4.deliverable.label, plan4.deliverable.approvedFor, plan4.deliverable.of], ['v9-late', 5, 5]);
+    const partialText = describeCommitted({ ...plan4, deliverable: { ...plan4.deliverable, approvedFor: 4 } }, [], 'ok');
+    assert.doesNotMatch(partialText, /Approved deliverable version/);
+    assert.match(partialText, /Deliverable version on file: v9-late\. 4 of 5 approvals were given for it/);
+    ok(`[${kind}] late deliverable binding voids prior approvals so all 5 cover v9-late; partial coverage formatter stays accurate`);
   }
 
-  // 6. An override by the one person who holds every role names the version in the record too.
+  // 6. Course fixedChain forbids escalation approve overrides; general profile override records the deliverable version too.
   {
-    const { pid: pid3 } = await make('VID-23', 'Weekly Market Video #23');
-    await ui('setDeliverableVersion', { proposalId: pid3, label: 'v1' }, 'pm_lead');
-    now += 6 * 24 * 3600_000; // a chain stays open until the release work has to start
+    const { pid: pidCourse } = await make('VID-26', 'Weekly Market Video #26');
+    await ui('setDeliverableVersion', { proposalId: pidCourse, label: 'v1' }, 'pm_lead');
+    now += 6 * 24 * 3600_000;
     await app.service.sweepTimeouts();
-    let cur = (await ui('getBoard', { issueKey: 'VID-23' }, 'pm_lead')).proposals[0];
+    let curCourse = (await ui('getBoard', { issueKey: 'VID-26' }, 'pm_lead')).proposals[0];
+    assert.equal(curCourse.state, 'ESCALATED');
+    const deniedCourse = await ui('resolveEscalation', { proposalId: pidCourse, decision: 'approve', reason: 'ship it', expectedVersion: curCourse.version }, 'solo');
+    assert.equal(deniedCourse.error?.code, 'E_FORBIDDEN', 'fixedChain forbids approve over the chain');
+
+    const flexApp = createApp({ repo, jira, directory: dir, arbiter: new JsArbiter(), departments: profile.departments, config: { ...profile.config, fixedChain: false }, clock: () => now });
+    const flexAct = (k, p0, u) => flexApp.handleAction(p0, { moduleKey: k, accountId: u });
+    const flexUi = (c, p0, u) => flexApp.handleUiResolver({ call: c, payload: p0, context: { accountId: u } });
+    const cm = await flexAct('create-proposal-action', { issueKey: 'VID-23', title: 'Weekly Market Video #23', requiredDepts: 'peer_fa,pm_review,pm_final,director,manager_two', sequential: true }, 'pm_lead');
+    let fv = cm.version;
+    for (const [k, ex, w0] of [
+      ['submit-required-checks-action', { dept: 'peer_fa', checks: 'brand_review' }, 'fa_peer'],
+      ['submit-release-window-action', { dept: 'pm_review', urgency: 'normal' }, 'pm_lead'],
+      ['submit-required-checks-action', { dept: 'pm_final', checks: 'launch_announcement' }, 'pm_lead'],
+      ['submit-review-requirement-action', { dept: 'director', minReviewHours: 2, preferredReviewHours: 4 }, 'dir_lead'],
+      ['submit-review-requirement-action', { dept: 'manager_two', minReviewHours: 2, preferredReviewHours: 4 }, 'mgr2'],
+    ]) fv = (await flexAct(k, { proposalId: cm.proposalId, expectedVersion: fv, ...ex }, w0)).version;
+    await flexUi('setDeliverableVersion', { proposalId: cm.proposalId, label: 'v1' }, 'pm_lead');
+    now += 6 * 24 * 3600_000;
+    await flexApp.service.sweepTimeouts();
+    let cur = (await flexUi('getBoard', { issueKey: 'VID-23' }, 'pm_lead')).proposals[0];
     assert.equal(cur.state, 'ESCALATED', 'the sign-off window ran out');
-    assert.equal((await ui('setDeliverableVersion', { proposalId: pid3, label: 'v9' }, 'pm_lead')).error?.code, 'E_STATE_INVALID', 'while a person has to decide, the version stays as it is');
-    const ov = await ui('resolveEscalation', { proposalId: pid3, decision: 'approve', reason: 'ship it', expectedVersion: cur.version }, 'solo');
+    assert.equal((await flexUi('setDeliverableVersion', { proposalId: cm.proposalId, label: 'v9' }, 'pm_lead')).error?.code, 'E_STATE_INVALID', 'while a person has to decide, the version stays as it is');
+    const ov = await flexUi('resolveEscalation', { proposalId: cm.proposalId, decision: 'approve', reason: 'ship it', expectedVersion: cur.version }, 'solo');
     assert.equal(ov.error, undefined, JSON.stringify(ov));
-    const rep = await ui('getAuditReport', { proposalId: pid3 }, 'pm_lead');
+    const rep = await flexUi('getAuditReport', { proposalId: cm.proposalId }, 'pm_lead');
     assert.match(rep.entries.map((e) => e.what).join('\n'), /Approved deliverable version — Decision-maker override: v1/);
     assert.equal(rep.chain.valid, true);
-    ok(`[${kind}] an override approval records the deliverable version`);
+    ok(`[${kind}] an override approval records the deliverable version (and course fixedChain forbids overrides)`);
   }
 
   // 5c. After a restart, a step without an approval on the current plan shows no signer and no receipt; the notices read plainly.

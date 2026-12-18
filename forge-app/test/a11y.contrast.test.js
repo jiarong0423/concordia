@@ -27,6 +27,7 @@ const PAIRS = [
   ['red', 'red-bg', 'red pill'], ['purple', 'purple-bg', 'purple pill'], ['gray-text', 'rule', 'grey pill'],
   ['on-accent', 'solid', 'primary button'], ['on-accent', 'blue', 'labels on bars and letter marks'], ['on-accent', 'red', 'error toast'], ['bg', 'ink', 'toast'],
   ['blue', 'bg', 'active tab / links'], ['red', 'bg', 'danger button text'], ['red', 'panel', 'danger button on cards'],
+  ...['a', 'b', 'c', 'd', 'e'].flatMap((k) => [[`role-${k}`, 'bg', `role colour ${k}`], [`role-${k}`, 'panel', `role colour ${k} on cards`]]),
 ];
 let n = 0;
 for (const [name, theme] of [['light', light], ['dark', dark], ['prefers-dark', mediaDark]]) {

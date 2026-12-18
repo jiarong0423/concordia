@@ -96,6 +96,8 @@ export function createAccessDirectory({
   }
 
   const dir = {
+    /** Drop the remembered Jira groups (an approval reads them again). */
+    forgetGroups: () => groups.forget(),
     /** Own departments plus those handed over to this person while the delegator is away (one level, never chained). */
     deptsOf: (accountId) => shared(`depts:${accountId}`, async () => {
       if (typeof accountId !== 'string' || !accountId.trim()) return new Set();
@@ -116,6 +118,8 @@ export function createAccessDirectory({
       }
       return out;
     }),
+    /** Own departments only (Jira groups and assigned members), without what was handed over to this person. */
+    ownDeptsOf: (accountId) => shared(`own:${accountId}`, () => ownDepts(accountId)),
     isAdmin: (accountId) => shared(`admin:${accountId}`, async () => {
       if (typeof accountId !== 'string' || accountId === '') return false;
       try {
@@ -186,6 +190,13 @@ export function createAccessDirectory({
       } catch (e) {
         onError(e);
       }
+      return [...out];
+    },
+    /** Strict member lookup that propagates storage errors instead of returning empty (S5 fail-closed cross-review). */
+    async strictMembersOf(dept) {
+      const out = new Set(await (groups.strictMembersOf ? groups.strictMembersOf(dept) : groups.membersOf(dept)));
+      for (const m of await repo.listMembers({ dept })) out.add(m.accountId);
+      for (const to of await repo.activeDelegatesOf([...out], clock())) out.add(to);
       return [...out];
     },
     async decidersOf() {

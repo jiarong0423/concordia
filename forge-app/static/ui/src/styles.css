@@ -2,6 +2,7 @@
     --bg: var(--ds-surface, #ffffff); --panel: var(--ds-surface-sunken, #f7f8f9); --ink: var(--ds-text, #172b4d); --muted: var(--ds-text-subtle, #5e6c84); --rule: var(--ds-border, #dfe1e6); --field: var(--ds-border-input, #7a869a); --on-accent: var(--ds-text-inverse, #ffffff); --solid: var(--ds-background-neutral-bold, #172b4d);
     --blue: var(--ds-link, #0c66e4); --green: var(--ds-text-success, #1a7a52); --amber: var(--ds-text-warning, #a34f00); --red: var(--ds-text-danger, #c9372c); --purple: var(--ds-text-discovery, #6e5dc6); --gray: #8590a2; --gray-text: var(--ds-text-subtle, #44546f);
     --blue-bg: var(--ds-background-information, #e9f2ff); --green-bg: var(--ds-background-success, #dcfff1); --amber-bg: var(--ds-background-warning, #fff7d6); --red-bg: var(--ds-background-danger, #ffeceb); --purple-bg: var(--ds-background-discovery, #f3f0ff);
+    --role-a: #0c66e4; --role-b: #1a7480; --role-c: #6e5dc6; --role-d: #ae4787; --role-e: #4c6b1f;
   }
   /* Light is the default. Dark follows (1) an explicit data-color-mode (Jira's theme via view.theme.enable(), or ?theme=dark),
      (2) otherwise the browser's preference. An explicit light choice always wins. */
@@ -9,12 +10,14 @@
       --bg: var(--ds-surface, #2c333a); --panel: var(--ds-surface-sunken, #343c44); --ink: var(--ds-text, #e2e8ee); --muted: var(--ds-text-subtle, #a9b6c3); --rule: var(--ds-border, #4a5560); --field: var(--ds-border-input, #8c9bab); --on-accent: var(--ds-text-inverse, #0b1220); --solid: var(--ds-background-neutral-bold, #e2e8ee);
       --blue: var(--ds-link, #85b8ff); --green: var(--ds-text-success, #4bce97); --amber: var(--ds-text-warning, #f5cd47); --red: var(--ds-text-danger, #ff8f87); --purple: var(--ds-text-discovery, #b4a8f5); --gray: #7f8f9f; --gray-text: var(--ds-text-subtle, #d0d8e0);
       --blue-bg: var(--ds-background-information, #183049); --green-bg: var(--ds-background-success, #22402f); --amber-bg: var(--ds-background-warning, #473a24); --red-bg: var(--ds-background-danger, #4a2622); --purple-bg: var(--ds-background-discovery, #3a3558);
+      --role-a: #85b8ff; --role-b: #6cc3e0; --role-c: #b4a8f5; --role-d: #f797d2; --role-e: #b3df72;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-color-mode="light"]) {
       --bg: var(--ds-surface, #2c333a); --panel: var(--ds-surface-sunken, #343c44); --ink: var(--ds-text, #e2e8ee); --muted: var(--ds-text-subtle, #a9b6c3); --rule: var(--ds-border, #4a5560); --field: var(--ds-border-input, #8c9bab); --on-accent: var(--ds-text-inverse, #0b1220); --solid: var(--ds-background-neutral-bold, #e2e8ee);
       --blue: var(--ds-link, #85b8ff); --green: var(--ds-text-success, #4bce97); --amber: var(--ds-text-warning, #f5cd47); --red: var(--ds-text-danger, #ff8f87); --purple: var(--ds-text-discovery, #b4a8f5); --gray: #7f8f9f; --gray-text: var(--ds-text-subtle, #d0d8e0);
       --blue-bg: var(--ds-background-information, #183049); --green-bg: var(--ds-background-success, #22402f); --amber-bg: var(--ds-background-warning, #473a24); --red-bg: var(--ds-background-danger, #4a2622); --purple-bg: var(--ds-background-discovery, #3a3558);
+      --role-a: #85b8ff; --role-b: #6cc3e0; --role-c: #b4a8f5; --role-d: #f797d2; --role-e: #b3df72;
     }
   }
   /* Native controls follow the same theme as the colours, and links never keep the browser's own blue on a dark card. */
@@ -26,11 +29,13 @@
       --bg: #ffffff; --panel: #f7f8f9; --ink: #172b4d; --muted: #5e6c84; --rule: #dfe1e6; --field: #7a869a; --on-accent: #ffffff; --solid: #172b4d;
       --blue: #0c66e4; --green: #1a7a52; --amber: #a34f00; --red: #c9372c; --purple: #6e5dc6; --gray: #8590a2; --gray-text: #44546f;
       --blue-bg: #e9f2ff; --green-bg: #dcfff1; --amber-bg: #fff7d6; --red-bg: #ffeceb; --purple-bg: #f3f0ff;
+      --role-a: #0c66e4; --role-b: #1a7480; --role-c: #6e5dc6; --role-d: #ae4787; --role-e: #4c6b1f;
   }
   :root[data-ui-mode="dark"] {
       --bg: #2c333a; --panel: #343c44; --ink: #e2e8ee; --muted: #a9b6c3; --rule: #4a5560; --field: #8c9bab; --on-accent: #0b1220; --solid: #e2e8ee;
       --blue: #85b8ff; --green: #4bce97; --amber: #f5cd47; --red: #ff8f87; --purple: #b4a8f5; --gray: #7f8f9f; --gray-text: #d0d8e0;
       --blue-bg: #183049; --green-bg: #22402f; --amber-bg: #473a24; --red-bg: #4a2622; --purple-bg: #3a3558;
+      --role-a: #85b8ff; --role-b: #6cc3e0; --role-c: #b4a8f5; --role-d: #f797d2; --role-e: #b3df72;
   }
   :root[data-ui-mode="light"], :root[data-ui-mode="light"] body { color-scheme: light; }
   :root[data-ui-mode="dark"], :root[data-ui-mode="dark"] body { color-scheme: dark; }
@@ -755,3 +760,43 @@ details.settings > summary { font-weight: 600; }
 /* The record table: the What column keeps a readable width at panel size (production walk 2026-12-05, step 11). */
 .rectable td:last-child { min-width: 14em; }
 .changed.slot { visibility: hidden; }
+
+/* Seat meeting (prototype) */
+.mtg th { text-align: left; vertical-align: top; width: 28%; }
+.mtg-turn + .mtg-turn { margin-top: 8px; }
+.mtg-say { margin-top: 10px; }
+.mtg-past { margin-top: 8px; }
+.mtg-board, .mtg-note { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 6px; }
+.mtg-board ul, .mtg-note ul { margin: 2px 0 8px; padding-left: 1.2em; }
+.mtg-board li, .mtg-note li { overflow-wrap: anywhere; }
+.mtg-note p { margin: 0 0 6px; }
+.mtg-played { border-left: 3px dashed var(--ds-border, currentColor); padding-left: 8px; }
+.mtg-open { padding: 10px 0; border-top: 1px solid var(--rule); }
+.mtg-steps { border: 0; padding: 0; margin: 8px 0; }
+.mtg-step { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 10em); gap: 6px; align-items: center; margin-bottom: 10px; }
+.mtg-step input[type="text"] { grid-column: 2 / -1; }
+.mtg-step select { grid-column: 2; }
+
+/* One colour a role. Stance and state keep the filled pills, so a role is never read as a warning. */
+.role { --role: var(--gray-text); color: var(--role); font-weight: 600; }
+.role-a { --role: var(--role-a); } .role-b { --role: var(--role-b); } .role-c { --role: var(--role-c); } .role-d { --role: var(--role-d); } .role-e { --role: var(--role-e); }
+span.role::before { content: ""; display: inline-block; width: .6em; height: .6em; margin-right: .35em; border-radius: 50%; background: currentColor; }
+.role-ref { margin-right: .35em; font-size: 12px; }
+span.role-ref::before { content: none; }
+.role-row, .mtg-note.role { color: inherit; font-weight: inherit; }
+.role-row > th { color: var(--role); border-left: 4px solid var(--role); padding-left: 10px; }
+.mtg-note.role { border-left: 4px solid var(--role); }
+
+/* Progress and meetings on one page: side by side when there is room, one under the other in a narrow panel */
+.onepage { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 12px; align-items: start; }
+.onepage > div { min-width: 0; }
+.fixes .fix { padding: 10px 0; border-top: 1px solid var(--rule); }
+.fixes .fix:first-of-type { border-top: 0; }
+.fixhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.fixes dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 8px 0 0; }
+.fixes dt { font-weight: 600; }
+.fixes dd { margin: 0; overflow-wrap: anywhere; }
+.fixes ol { margin: 0; padding-left: 1.2em; }
+
+/* A long word in a meeting topic wraps instead of widening the page (380 px). */
+.mtg-open .row > strong, .mtg-open .row > strong > span { overflow-wrap: anywhere; min-width: 0; }

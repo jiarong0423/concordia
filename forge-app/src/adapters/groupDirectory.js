@@ -60,6 +60,10 @@ export function createGroupDirectory({
   }
 
   return {
+    /** Drop every remembered answer, so the next read asks Jira. A whole reset: a stand-in's roles come from someone else's groups. */
+    forget() {
+      cache.clear();
+    },
     async deptsOf(accountId) {
       const groups = await groupsOf(accountId);
       return new Set(groups.map((g) => groupMap[g]).filter((d) => registry.has(d)));
@@ -80,6 +84,12 @@ export function createGroupDirectory({
         onError(e);
         return [];
       }
+    },
+    /** Like membersOf, but a failed lookup throws instead of answering "nobody" (red team R4 S5: that lifted a block). */
+    async strictMembersOf(dept) {
+      const group = Object.keys(groupMap).find((g) => groupMap[g] === dept);
+      if (!group) return [];
+      return lookupMembers(group);
     },
     /** Same answer as membersOf here: this directory knows groups only. */
     async groupMembersOf(dept) {

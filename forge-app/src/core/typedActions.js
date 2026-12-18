@@ -30,7 +30,7 @@ export function buildReleaseWindow(raw) {
   const earliest = S.str(raw, 'earliestIso', { required: false, max: 40 });
   const latest = S.str(raw, 'latestIso', { required: false, max: 40 });
   const urgency = (S.str(raw, 'urgency', { required: false, max: 10 }) ?? 'normal').toLowerCase();
-  if (!URGENCY[urgency] && urgency !== 'planned') fail('`urgency` must be one of low, normal, hotfix, planned');
+  if (!Object.hasOwn(URGENCY, urgency) && urgency !== 'planned') fail('`urgency` must be one of low, normal, hotfix, planned');
   if (Boolean(earliest) !== Boolean(latest)) fail('give both `earliestIso` and `latestIso`, or neither');
   const constraints = [];
   if (earliest) {

@@ -2,6 +2,7 @@
  * Check names people read (2026-11-08): the panel and the backend show "Penetration test", not "pen_test", and
  * dates are written in English whatever the browser's language.
  */
+import { serviceSource } from './helpers/serviceSource.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CHECK_LABELS as CORE, checkName as coreName } from '../src/core/checkLabels.js';
@@ -58,7 +59,7 @@ const text = describeCommitted({ release_at: rel }, [], 'why');
 assert.ok(text.startsWith('Concordia decision committed. Release: 2026-11-09 21:00 UTC.'), text);
 assert.ok(!/\d{4}-\d\d-\d\dT\d\d:\d\d/.test(text), 'no ISO timestamp in the decision comment');
 assert.ok(!/Proposed plan \$\{c\.id\}/.test(src) && /'Proposed plan'/.test(src), 'plan heading has no candidate id');
-const svc = readFileSync(new URL('../src/core/service.js', import.meta.url), 'utf8');
+const svc = serviceSource();
 assert.ok(!/Concordia proposed \$\{result\.chosen\.id\}/.test(svc), 'the proposed-plan comment has no candidate id');
 assert.ok(!svc.split('\n').some((l) => l.includes('_notify(') && l.includes('.toISOString()')), 'notifications use readable times');
 console.log('  ok 7 readable UTC times in Jira text; no candidate ids');

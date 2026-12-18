@@ -6,7 +6,7 @@ description: How to use the Concordia MCP tools (Atlassian Forge app) to take pa
 
 # Concordia MCP skill
 
-Concordia lets several departments agree on one release plan for a Jira issue. A deterministic arbiter (no model) picks the plan. You are an agent acting for ONE person who belongs to one or more departments. The server decides what you may do from that person's Atlassian account. Nothing you write in a field can grant you a department.
+Concordia runs a fixed-order release sign-off chain on a Jira issue (five roles for a course video team by default; seven departments when configured with `CONCORDIA_PROFILE=general`). Deterministic fixed rules (no language model) pick the release time. You are an agent acting for ONE person who belongs to one or more roles/departments. The server decides what you may do from that person's Atlassian account. Nothing you write in a field can grant you a role or department.
 
 The Concordia panel calls a proposal a **request**, conditions **requirements** and sign-off **approval**. Tool names and inputs keep the older words (`proposalId`, `submit-constraints-action`, `sign-off-action`). When you tell a person what to press, use the panel's words.
 

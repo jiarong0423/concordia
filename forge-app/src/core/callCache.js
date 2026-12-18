@@ -63,10 +63,12 @@ export const READ_TABLES = Object.freeze({
 export const WRITE_TABLES = Object.freeze({
   createProposal: ['proposals'],
   updateProposal: ['proposals'],
+  moveIssue: ['proposals', SETTINGS],
   upsertConstraints: ['dept_constraints'],
   deleteConstraints: ['dept_constraints'],
   saveArbitration: ['arbitrations'],
   addSignoff: ['signoffs'],
+  deleteSignoff: ['signoffs'],
   appendAudit: ['audit_log'],
   createRequestIfAbsent: ['requests'],
   resolveRequest: ['requests'],
@@ -102,6 +104,16 @@ export const inCallCache = () => STORE.getStore() !== undefined;
  * (an overdue check, a queued trust update): that work's writes went to the other call's memory, not this one's.
  */
 export const forgetCallCache = () => { STORE.getStore()?.clear(); };
+
+/**
+ * Whether a call has tried to change anything: `ctx.any` turns true at the first write (or side effect) tried inside `fn`, in
+ * calls nested in it too. A failed call that never got that far changed nothing (review 2026-12-15, R6).
+ */
+const WRITES = new AsyncLocalStorage();
+export const trackWrites = (ctx, fn) => { ctx.parent = WRITES.getStore() ?? null; return WRITES.run(ctx, fn); };
+export const noteWrite = () => { for (let c = WRITES.getStore(); c; c = c.parent) c.any = true; };
+/** Not a change to a request: a person's reference is created on first use, and the other one only reads. */
+const NO_CHANGE = new Set(['accountRef', 'listStoredAccountIds']);
 
 /** Which settings a read covers: one key, or key prefixes. */
 function settingsScope(name, args) {
@@ -144,6 +156,7 @@ export function cachedRepo(repo) {
       if (typeof value !== 'function') return value;
       return (...args) => {
         const held = STORE.getStore();
+        if (typeof name !== 'string' || (!Object.hasOwn(READ_TABLES, name) && !NO_CHANGE.has(name))) noteWrite();
         if (!held || typeof name !== 'string' || name.startsWith('_')) return value.apply(target, args);
         const reads = Object.hasOwn(READ_TABLES, name) ? READ_TABLES[name] : null;
         if (!reads) {
