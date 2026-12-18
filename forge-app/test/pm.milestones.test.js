@@ -88,6 +88,9 @@ for (const kind of ['memory', 'sql']) {
   }
   const pid = created.proposalId;
   const sol = last.arbitration.chosen.id;
+  // Every approval needs a file to review: the opener names one first.
+  const bind = async (id) => { const r = await ui('setDeliverableVersion', { proposalId: id, label: 'cut-v1' }, 'pm_lead'); assert.ok(!r.error, JSON.stringify(r)); return r.version; };
+  v = await bind(pid);
 
   // 1. No milestones set -> no fabricated pace
   let up = await ui('listUpcoming', {}, 'pm_lead');
@@ -260,6 +263,7 @@ for (const kind of ['memory', 'sql']) {
     ]) { last5 = await act(key, { proposalId: c5.proposalId, expectedVersion: v5, ...extra }, who); v5 = last5.version; }
     const hours = (h) => new Date(now + h * 3600_000).toISOString();
     assert.equal((await ui('setStepMilestones', { proposalId: c5.proposalId, milestones: { peer_fa: hours(6), pm_review: hours(20) } }, 'pm_lead')).error, undefined);
+    await bind(c5.proposalId);
     const b5 = (await ui('getBoard', { issueKey: 'VID-34' }, 'pm_lead')).proposals[0];
     const ack = await ui('signOff', { proposalId: c5.proposalId, solutionId: b5.arbitration.chosen.id, dept: 'peer_fa', decision: 'ack', expectedVersion: b5.version }, 'fa_peer');
     assert.equal(ack.error, undefined, JSON.stringify(ack));

@@ -69,7 +69,7 @@ function world(kind) {
   const ui = (call, payload, accountId) => app.handleUiResolver({ call, payload, context: { accountId } });
   const version = async (id) => (await repo.getProposal(id)).version;
 
-  const open = async (issueKey, { depts = ALL, sequential = true, creator = 'pm_lead', collect = true, timing, title, bind = false } = {}) => {
+  const open = async (issueKey, { depts = ALL, sequential = true, creator = 'pm_lead', collect = true, timing, title, bind = true } = {}) => {
     const made = await act('create-proposal-action', { issueKey, title: title ?? `Video ${issueKey}`, requiredDepts: depts, ...(sequential ? { sequential: true } : {}) }, creator);
     assert.ok(!made.error, `open: ${JSON.stringify(made.error)}`);
     if (collect) {
@@ -79,7 +79,7 @@ function world(kind) {
         assert.ok(!sent.error, `${key}: ${JSON.stringify(sent.error)}`);
       }
     }
-    // The release gate needs the video version the approvals are for (r5 L09): `bind` names one before anyone signs.
+    // Every approval needs a file to review, and the release gate needs the video version the approvals are for (r5 L09): `bind` names one before anyone signs (on by default; `bind: false` for a case about a request with none).
     if (bind) assert.equal(codeOf(await ui('setDeliverableVersion', { proposalId: made.proposalId, label: 'v1' }, 'pm_lead')), 'ok', 'bind the video version');
     return made.proposalId;
   };
@@ -390,6 +390,7 @@ const CASES = {
       const r = await w.act(k, { proposalId: legId, expectedVersion: await w.version(legId), dept: d, ...ex }, SIGNER[d]);
       assert.equal(codeOf(r), 'ok');
     }
+    assert.equal(codeOf(await w.ui('setDeliverableVersion', { proposalId: legId, label: 'v1' }, 'pm_lead')), 'ok', 'the file to review is named first');
     assert.equal(codeOf(await w.sign(legId, 'manager_two')), 'E_STATE_INVALID');
     assert.equal(codeOf(await w.sign(legId, 'peer_fa', {}, 'fa_peer')), 'E_FORBIDDEN');
     assert.equal(codeOf(await w.sign(legId, 'peer_fa', {}, 'fa_other')), 'ok');
@@ -513,8 +514,11 @@ const CASES = {
   },
 
   async s6_s7_version_binding_and_toctou(w) {
-    // S7: first-time deliverable binding after approvals refuses non-PM/opener and voids earlier approvals
-    const id7 = await w.open('REG-70');
+    // S7: an approval with no file chosen is refused; a change of the file after approvals refuses non-PM/opener and voids earlier approvals
+    const id7 = await w.open('REG-70', { bind: false });
+    assert.equal(codeOf(await w.sign(id7, 'peer_fa')), 'E_STATE_INVALID');
+    assert.equal((await w.approvals(id7)).length, 0);
+    await w.ui('setDeliverableVersion', { proposalId: id7, label: 'v0' }, 'pm_lead');
     await w.approve(id7, 'peer_fa');
     await w.approve(id7, 'pm_review');
     assert.equal(codeOf(await w.ui('setDeliverableVersion', { proposalId: id7, label: 'v1' }, 'dir_lead')), 'E_FORBIDDEN');

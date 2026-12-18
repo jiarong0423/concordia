@@ -79,6 +79,10 @@ for (const kind of ['memory', 'sql']) {
   }
   const pid = created.proposalId;
   const solutionId = last.arbitration.chosen.id;
+  // Every approval needs a file to review: the opener names one first.
+  const bound = await ui('setDeliverableVersion', { proposalId: pid, label: 'cut-v1' }, 'pm_lead');
+  assert.ok(!bound.error, JSON.stringify(bound));
+  v = bound.version ?? (await repo.getProposal(pid)).version;
 
   // 1. Permission, admission gate & input validation
   assert.equal((await act('take-seat-action', { proposalId: pid, dept: 'peer_fa', agentLabel: 'intruder-bot' }, 'visitor')).error?.code, 'E_NOT_DEPT_MEMBER');

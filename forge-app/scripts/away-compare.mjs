@@ -30,6 +30,8 @@ export async function walk({ deputy, daysAway, pace = 2, sql = false }) {
     const p = await pv.repo.getProposal(id);
     must(await pv.ui(fn, { proposalId: id, expectedVersion: p.version, dept, ...extra }, HOLDER[dept]), `${dept} requirement`);
   }
+  // Every approval needs a file to review: the PM names one first.
+  must(await pv.ui('setDeliverableVersion', { proposalId: id, label: 'cut-v1' }, 'pat'), 'file to review');
   // One note covers both PM steps, as "PM (steps 2 and 3)" does on the panel.
   if (daysAway) must(await pv.ui('setRoleDuty', { role: 'pm_review', from: day(now), to: day(now + (daysAway - 1) * 24 * HOUR) }, 'pat'), 'leave');
   const back = daysAway ? Date.parse(`${day(now + daysAway * 24 * HOUR)}T02:00:00Z`) : now;

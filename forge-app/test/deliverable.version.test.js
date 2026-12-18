@@ -156,7 +156,7 @@ for (const kind of ['memory', 'sql']) {
   assert.match(describeCommitted(plan, [], 'ok'), /Approved deliverable version: v2-final/, 'the decision comment names the approved version');
   ok(`[${kind}] each approval's version is in the record, the voided list, the committed plan and the decision comment`);
 
-  // 5. S7: Binding a first version after prior signatures voids them so every sign-off covers the bound deliverable.
+  // 5. An approval needs a file to review: with none chosen it is refused; changing the file later voids what was approved.
   const make = async (issueKey, title) => {
     const c = await act('create-proposal-action', { issueKey, title, requiredDepts: 'peer_fa,pm_review,pm_final,director,manager_two', sequential: true }, 'pm_lead');
     let vv = c.version, lastc;
@@ -173,32 +173,32 @@ for (const kind of ['memory', 'sql']) {
     const { pid: pid2 } = await make('VID-22', 'Weekly Market Video #22');
     let cur = (await ui('getBoard', { issueKey: 'VID-22' }, 'pm_lead')).proposals[0];
     const early = await ui('signOff', { proposalId: pid2, solutionId: cur.arbitration.chosen.id, dept: 'peer_fa', decision: 'ack', expectedVersion: cur.version }, 'fa_peer');
-    assert.equal(early.error, undefined);
+    assert.equal(early.error?.code, 'E_STATE_INVALID', 'no file chosen: the approval is refused');
+    assert.match(early.error.message, /choose the file to review first/);
     const first = await ui('setDeliverableVersion', { proposalId: pid2, label: 'v1' }, 'pm_lead');
     assert.equal(first.error, undefined);
-    assert.equal(first.voidedCount, 1, 'binding a first version after approvals voids prior approvals');
+    assert.equal(first.voidedCount, 0, 'nothing was approved before the first file was chosen');
     cur = (await ui('getBoard', { issueKey: 'VID-22' }, 'pm_lead')).proposals[0];
-    assert.equal(cur.signoffChain.steps[0].status, 'your_turn', 'chain restarts at step 1');
-    assert.equal(cur.signoffChain.voided.length, 1);
-    await ui('signOff', { proposalId: pid2, solutionId: cur.arbitration.chosen.id, dept: 'peer_fa', decision: 'ack', expectedVersion: cur.version }, 'fa_peer');
+    assert.equal(cur.signoffChain.steps[0].status, 'your_turn', 'chain starts at step 1');
+    assert.equal((await ui('signOff', { proposalId: pid2, solutionId: cur.arbitration.chosen.id, dept: 'peer_fa', decision: 'ack', expectedVersion: cur.version }, 'fa_peer')).error, undefined);
     const second = await ui('setDeliverableVersion', { proposalId: pid2, label: 'v2' }, 'pm_lead');
     assert.equal(second.voidedCount, 1, 'changing a bound version voids what was approved');
-    ok(`[${kind}] binding a first version after approvals voids prior un-versioned approvals too`);
+    ok(`[${kind}] no approval without a file; changing the file voids what was approved`);
   }
 
-  // 5b. A version bound after some approvals voids earlier steps so all 5 approvals cover v9-late; partial describeCommitted formatting remains covered.
+  // 5b. The file is chosen before the first approval, so all 5 approvals cover v9-late; partial describeCommitted formatting remains covered.
   {
     const { pid: pid4 } = await make('VID-24', 'Weekly Market Video #24');
     const sign = async (dept, who) => { const cur = (await ui('getBoard', { issueKey: 'VID-24' }, 'pm_lead')).proposals[0]; return ui('signOff', { proposalId: pid4, solutionId: cur.arbitration.chosen.id, dept, decision: 'ack', expectedVersion: cur.version }, who); };
-    assert.equal((await sign('peer_fa', 'fa_peer')).error, undefined);
-    assert.equal((await ui('setDeliverableVersion', { proposalId: pid4, label: 'v9-late' }, 'pm_lead')).voidedCount, 1);
+    assert.equal((await sign('peer_fa', 'fa_peer')).error?.code, 'E_STATE_INVALID', 'no file chosen yet');
+    assert.equal((await ui('setDeliverableVersion', { proposalId: pid4, label: 'v9-late' }, 'pm_lead')).voidedCount, 0);
     for (const [dept, who] of [['peer_fa', 'fa_peer'], ['pm_review', 'pm_lead'], ['pm_final', 'pm_lead'], ['director', 'dir_lead'], ['manager_two', 'mgr2']]) assert.equal((await sign(dept, who)).error, undefined);
     const plan4 = committedPlans.at(-1);
     assert.deepEqual([plan4.deliverable.label, plan4.deliverable.approvedFor, plan4.deliverable.of], ['v9-late', 5, 5]);
     const partialText = describeCommitted({ ...plan4, deliverable: { ...plan4.deliverable, approvedFor: 4 } }, [], 'ok');
     assert.doesNotMatch(partialText, /Approved deliverable version/);
     assert.match(partialText, /Deliverable version on file: v9-late\. 4 of 5 approvals were given for it/);
-    ok(`[${kind}] late deliverable binding voids prior approvals so all 5 cover v9-late; partial coverage formatter stays accurate`);
+    ok(`[${kind}] the file is chosen first so all 5 approvals cover v9-late; partial coverage formatter stays accurate`);
   }
 
   // 6. Course fixedChain forbids escalation approve overrides; general profile override records the deliverable version too.

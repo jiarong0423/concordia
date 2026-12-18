@@ -26,6 +26,9 @@ async function world(likeSite, extra = {}) {
   const w = { now: Date.parse('2026-12-04T08:00:00Z'), mentions: [] };
   w.pv = buildPreview({ courseTeam: true, likeSite, clock: () => w.now, onNotify: (m) => w.mentions.push(m), ...extra });
   w.seeded = await w.pv.ready;
+  // Every approval needs a file to review: the opener names one before anyone signs (the preview's seeded request names none).
+  const nameFile = async (id, issue) => { const r = await w.pv.ui('setDeliverableVersion', { proposalId: id, label: 'cut-v1' }, 'pm_lead', issue); assert.ok(!r?.error, `setDeliverableVersion: ${r?.error?.message}`); };
+  if (w.seeded) await nameFile(w.seeded.proposalId);
   w.ui = (call, payload, as, issue) => w.pv.ui(call, payload, as, issue);
   w.must = async (call, payload, as, issue) => {
     const r = await w.ui(call, payload, as, issue);
@@ -55,6 +58,7 @@ async function world(likeSite, extra = {}) {
       const p = await w.pv.repo.getProposal(id);
       await w.must(call, { proposalId: id, expectedVersion: p.version, dept, ...fields }, as ?? who, issue);
     }
+    await nameFile(id, issue);
   };
   return w;
 }

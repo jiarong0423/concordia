@@ -248,6 +248,13 @@ export class Signoff {
         };
       }
 
+      // A course request names the file under review before anyone approves it: an approval with no file chosen is refused
+      // (a draft by an assistant, a send-back and an administrator's own marked sample are not approvals of a file). The
+      // file label is read once above and checked again after the approval is stored, so one set or cleared meanwhile is caught.
+      if (this._cfg.fixedChain && input.decision === 'ack' && !verBefore && !ownSample) {
+        throw new ConcordiaError(Codes.STATE_INVALID, `choose the file to review first: in the Concordia panel on ${p.issueKey}, open "Choose the file to review" under "Who signs off", type its label and save it, then approve`);
+      }
+
       // A reject carries revised constraints. Check them BEFORE anything is written: a revision that makes the
       // proposal impossible is refused here, instead of ending the proposal after the reject is on file.
       let revised = null;

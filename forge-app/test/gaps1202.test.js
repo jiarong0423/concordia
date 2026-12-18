@@ -65,6 +65,8 @@ for (const kind of ['memory', 'sql']) {
       ['submit-review-requirement-action', { dept: 'director', minReviewHours: 2, preferredReviewHours: 4 }, 'dir_lead'],
       ['submit-review-requirement-action', { dept: 'manager_two', minReviewHours: 2, preferredReviewHours: 4 }, 'mgr2'],
     ]) { last = await act(key, { proposalId: c.proposalId, expectedVersion: v, ...extra }, who); v = last.version; }
+    // Every approval needs a file to review: the opener names one first.
+    assert.equal((await ui('setDeliverableVersion', { proposalId: c.proposalId, label: 'cut-v0' }, 'pm_lead')).error, undefined, 'name the file');
     return c.proposalId;
   };
   const card = async (issueKey) => (await ui('getBoard', { issueKey }, 'pm_lead')).proposals[0];

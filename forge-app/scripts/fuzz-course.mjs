@@ -112,6 +112,12 @@ async function open(w) {
     const x = await w.ui(fn, { proposalId: w.id, expectedVersion: p.version, dept, ...extra }, [...w.holders[dept]][0]);
     if (x.error) throw new Error(`${dept} not sent: ${x.error.code} ${x.error.message}`);
   }
+  // Every approval needs a file to review (the administrator's own marked sample is the one exception): the opener names one first.
+  if (!w.sample) {
+    const { p } = await w.stored();
+    const x = await w.ui('setDeliverableVersion', { proposalId: w.id, expectedVersion: p.version, label: 'cut-v0' }, w.opener);
+    if (x.error) throw new Error(`file not named: ${x.error.code} ${x.error.message}`);
+  }
 }
 
 /** One approval press, held against the rules above in both directions: a wrong one refused, a right one accepted. */

@@ -261,6 +261,9 @@ async function runCell(store, fault, instances, seed, script = null) {
         const r = record(`req:${extra.dept}`, await action(pick(apps), key, { proposalId: p.id, expectedVersion: p.version, ...extra }, who));
         if (r.version) p.version = r.version;
       }
+      // Every approval needs a file to review: the opener names one first.
+      const named = record('file', await ui(pick(apps), 'setDeliverableVersion', p.issueKey, { proposalId: p.id, label: 'cut-v1' }, 'pm_lead'));
+      if (named.version) p.version = named.version;
     },
     async sign() {
       const found = await waiting();

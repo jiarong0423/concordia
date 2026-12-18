@@ -63,7 +63,7 @@ for (const kind of ['memory', 'sql']) {
   const ui = (call, payload, accountId) => app.handleUiResolver({ call, payload, context: { accountId } });
   const code = async (call, payload, who) => (await ui(call, payload, who)).error?.code ?? 'ok';
 
-  const make = async (issueKey, { depts = ALL, sequential = true, creator = 'pm_lead' } = {}) => {
+  const make = async (issueKey, { depts = ALL, sequential = true, creator = 'pm_lead', bind = true } = {}) => {
     const c = await act('create-proposal-action', { issueKey, title: `Video ${issueKey}`, requiredDepts: depts, ...(sequential ? { sequential: true } : {}) }, creator);
     assert.ok(!c.error, JSON.stringify(c));
     let v = c.version, last;
@@ -80,6 +80,8 @@ for (const kind of ['memory', 'sql']) {
       assert.ok(!last.error, `${key}: ${JSON.stringify(last)}`);
       v = last.version;
     }
+    // Every approval needs a file to review: the opener names one first.
+    if (bind) assert.equal(await code('setDeliverableVersion', { proposalId: c.proposalId, label: 'cut-v1' }, 'pm_lead'), 'ok', 'name the file');
     return c.proposalId;
   };
   const card = async (issueKey, who = 'pm_lead') => (await ui('getBoard', { issueKey }, who)).proposals[0];

@@ -73,6 +73,8 @@ async function site() {
       if (last.ok === false) break;
       version = last.version;
     }
+    // Every approval needs a file to review: the opener names one first.
+    if (last.ok !== false) await must('setDeliverableVersion', { proposalId: made.proposalId, label: 'Lesson 1 cut' }, 'pm');
     return { proposalId: made.proposalId, last };
   };
   const status = (id) => must('getStatus', { proposalId: id }, 'pm');

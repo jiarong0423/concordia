@@ -110,6 +110,10 @@ for (const kind of ['memory', 'sql']) {
     v = last.version;
   }
   assert.deepEqual(last.pendingDepts, [], JSON.stringify(last));
+  // Every approval needs a file to review: the opener names one first.
+  const bound = await ui('setDeliverableVersion', { proposalId: created.proposalId, label: 'cut-v1' }, 'pm_lead');
+  assert.ok(!bound.error, JSON.stringify(bound));
+  v = bound.version ?? (await repo.getProposal(created.proposalId)).version;
   let sol = last.arbitration.chosen.id;
 
   const turns = () => mentions.filter((m) => m.text.startsWith('Your turn'));

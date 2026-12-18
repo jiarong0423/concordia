@@ -86,4 +86,26 @@ for (const kind of ['memory', 'sql']) {
     assert.equal((await pv.ui('setRoleDuty', { role: 'pm_review', clear: true }, 'alex'))?.error?.code, 'E_FORBIDDEN', 'the server still refuses it');
   });
   ok('4 the leave form is offered to the people who hold the role, not to the deputy covering it');
+  await quietly(async () => {
+    // 5: an approval with no file chosen is refused in the words of the real cause, not "changed on another screen"; once a file is chosen it goes through
+    const pv = await mk();
+    const must = async (call, payload, as) => { const r = await pv.ui(call, payload, as); assert.equal(r?.error, undefined, `${call}: ${JSON.stringify(r?.error)}`); return r; };
+    await must('addMember', { accountId: 'alex', dept: 'peer_fa' }, 'pat');
+    for (const d of ['pm_review', 'pm_final', 'director', 'manager_two']) await must('addMember', { accountId: 'pat', dept: d }, 'pat');
+    const made = await must('createProposal', { title: 'Weekly Market Video #5', summary: 'One course video.', requiredDepts: 'peer_fa,pm_review,pm_final,director,manager_two' }, 'pat');
+    for (const [fn, dept, who, extra] of [['submitRequiredChecks', 'peer_fa', 'alex', { checks: 'content_review' }], ['submitReleaseWindow', 'pm_review', 'pat', { urgency: 'normal' }], ['submitRequiredChecks', 'pm_final', 'pat', { checks: 'final_cut_review' }], ['submitReviewRequirement', 'director', 'pat', { minReviewHours: 2, preferredReviewHours: 4 }], ['submitReviewRequirement', 'manager_two', 'pat', { minReviewHours: 2, preferredReviewHours: 4 }]]) {
+      const p = await pv.repo.getProposal(made.proposalId);
+      await must(fn, { proposalId: made.proposalId, expectedVersion: p.version, dept, ...extra }, who);
+    }
+    const early = await mountLive({ user: 'alex', pv });
+    const calls = await early.click('Approve plan');
+    assert.equal(calls[0]?.res?.error?.code, 'E_STATE_INVALID', 'refused with no file chosen');
+    assert.match(early.toast(), /^Not approved yet: choose the file to review first/, early.toast());
+    assert.doesNotMatch(early.toast(), /another screen/);
+    await must('setDeliverableVersion', { proposalId: made.proposalId, label: 'cut-v1' }, 'pat');
+    const later = await mountLive({ user: 'alex', pv });
+    const done = await later.click('Approve plan');
+    assert.equal(done[0]?.res?.error, undefined, JSON.stringify(done[0]?.res?.error));
+  });
+  ok('5 approving with no file chosen says to choose the file first, and works once one is chosen');
 }

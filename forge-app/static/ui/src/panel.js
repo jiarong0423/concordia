@@ -1015,7 +1015,8 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     if (res && res.ok === false) {
       S.moved = null;
       // An approval refused because the request moved on (another screen approved first) says so; other refusals keep the server's words.
-      toast(name === 'signOff' && res.error?.code === 'E_STATE_INVALID' ? 'Not done: this request changed on another screen. The panel now shows where it stands.' : say(res.error), true);
+      const noFile = name === 'signOff' && res.error?.code === 'E_STATE_INVALID' && /^choose the file to review first/.test(res.error.message ?? '');
+      toast(noFile ? 'Not approved yet: choose the file to review first (Choose the file to review, under Who signs off), then approve.' : name === 'signOff' && res.error?.code === 'E_STATE_INVALID' ? 'Not done: this request changed on another screen. The panel now shows where it stands.' : say(res.error), true);
       // The reload is silent: news from the other screen ("… approved the plan") must not replace the refusal, or it reads as
       // if this press worked.
       if (target) { S.quiet = 0; refresh(true, true); } else render(); // the screen showed a result the server did not accept: load the real board
@@ -1922,7 +1923,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     const st = sign.find((s) => s.active) ?? null;
     const dv = p.deliverableVersion || null;
     const verLine = () => h('div', { class: `ac-ver${dv ? '' : ' none'}` }, h('span', { class: 'ac-verk' }, 'File to review'),
-      dv ? [h('b', {}, dv.label), dv.url ? extLink(dv.url, 'Open link ↗', 'tap') : null] : [h('span', {}, 'No file chosen yet'), tip('Approval still works, but the record will not name a file. Changing the file later voids earlier approvals.')]);
+      dv ? [h('b', {}, dv.label), dv.url ? extLink(dv.url, 'Open link ↗', 'tap') : null] : [h('span', {}, 'No file chosen yet'), tip(courseTeam() ? 'Choose the file first: an approval is for one file. Changing the file later voids earlier approvals.' : 'Approval still works, but the record will not name a file. Changing the file later voids earlier approvals.')]);
     const beat = (done, ...kids) => h('li', { class: done ? 'done' : 'open' }, h('span', { class: 'ac-dot', 'aria-hidden': 'true' }, done ? icon('check') : null), h('span', {}, ...kids));
     const card = (tone, label, holds, ...kids) => ({ el: h('div', { class: `card actcard${tone ? ` ac-${tone}` : ''}${panel && holds ? ' approve' : ''}`, role: 'region', 'aria-label': label }, ...kids), holds });
     const yours = (d) => p.notYou?.dept !== d && (approverOf(d) ? approverOf(d).you : mine.has(d));
@@ -3922,7 +3923,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         const inCard = courseTeam() && Boolean(p.signoffChain?.sequential);
         const dv = p.deliverableVersion;
         const verLine = inCard ? h('div', { class: `ac-ver${dv ? '' : ' none'}` }, h('span', { class: 'ac-verk' }, 'File to review'),
-          dv ? [h('b', {}, dv.label), dv.url ? extLink(dv.url, 'Open link ↗', 'tap') : null] : [h('span', {}, 'No file chosen yet'), tip('Approval still works, but the record will not name a file. Changing the file later voids earlier approvals.'),
+          dv ? [h('b', {}, dv.label), dv.url ? extLink(dv.url, 'Open link ↗', 'tap') : null] : [h('span', {}, 'No file chosen yet'), tip(courseTeam() ? 'Choose the file first: an approval is for one file. Changing the file later voids earlier approvals.' : 'Approval still works, but the record will not name a file. Changing the file later voids earlier approvals.'),
             // A way to add it from the card, not a search further down the page.
             h('button', { class: 'quiet tap ac-veradd', onclick: () => S.openVersion?.() }, 'Choose the file to review')]) : null;
         const facts = c && inCard ? h('dl', { class: 'facts-sign', 'aria-label': 'What you approve' },

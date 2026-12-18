@@ -26,6 +26,7 @@ for (const likeSite of [false, true]) {
     const r = await ui(fn, { proposalId: id, expectedVersion: p.version, dept, ...extra }, SIGNER[dept]);
     assert.equal(r.error, undefined, `${fn}: ${JSON.stringify(r.error)}`);
   }
+  assert.equal((await ui('setDeliverableVersion', { proposalId: id, label: 'v1' }, 'pat_acct')).error, undefined, 'the file to review is named first');
   const arb = await pv.repo.getLatestArbitration(id); const sol = arb.result.chosen.id;
   const sign = async (dept, as, version) => ui('signOff', { proposalId: id, solutionId: sol, dept, decision: 'ack', expectedVersion: version }, as);
   const finalsOf = async () => (await pv.repo.listSignoffs(arb.id)).filter((s) => s.status === 'final' && s.decision === 'ack');

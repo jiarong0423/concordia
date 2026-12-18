@@ -63,6 +63,10 @@ for (const kind of ['memory', 'sql']) {
     assert.ok(!last.error, `${key}: ${JSON.stringify(last)}`);
     v = last.version;
   }
+  // Every approval needs a file to review: the opener names one first.
+  const bound = await ui('setDeliverableVersion', { proposalId: created.proposalId, label: 'cut-v1' }, 'pm_lead');
+  assert.ok(!bound.error, JSON.stringify(bound));
+  v = bound.version ?? (await repo.getProposal(created.proposalId)).version;
   const solutionId = last.arbitration.chosen.id;
   const pid = created.proposalId;
   const sign = (dept, who) => ui('signOff', { proposalId: pid, solutionId, dept, decision: 'ack', expectedVersion: v }, who);
