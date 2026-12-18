@@ -1,10 +1,10 @@
 /**
- * C19 B5 (2026-11-22), rebuilt after red team R1: AI earns authority per site x department x kind of condition (§1B no. 7
+ * C19 B5 (2026-11-22), rebuilt after review: AI earns authority per site x department x kind of condition (§1B no. 7
  * and 8). A verified suggestion is credited only when a person of that department reviews it: sent as suggested +1 +2,
  * sent changed +1 +1, replaced or thrown away +1 −1, dismissed +1 −1; a made-up quote −3; replaced in the same round −2.
  * Levels: L0 suggest only; L1 (score >= 5, >= 10 checked, >= 90 %) shows the department's suggestions first; L2 (>= 15, >= 30, >= 95 %) "Use all".
  * Design decisions 2026-11-22: nothing is pre-filled at any level; one proposal counts at most once per scope.
- * Every test below that names a ledger row (L01...) reproduces an attack from the red team and must stay refused.
+ * Every test below that names a ledger row (L01...) reproduces an attack from the review and must stay refused.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -174,7 +174,7 @@ async function earnOne(i, dept = 'security') {
 {
   const pid = await open('Fabrication');
   const before = await trustOf(pid, 'security');
-  assert.ok(['L1', 'L2'].includes(before.level), before.level); // group 4's replaced suggestions count as not used (R4), which can drop L2 to L1
+  assert.ok(['L1', 'L2'].includes(before.level), before.level); // group 4's replaced suggestions count as not used, which can drop L2 to L1
   const outside = await suggestSec(pid, 33, 'mia', { commentRef: FAKE_REF });
   assert.equal(outside.error?.code, 'E_QUOTE_UNVERIFIED');
   let t = await trustOf(pid, 'security');
@@ -295,15 +295,15 @@ ok('L03: one made-up quote and five dismissals at once: each state change applie
   ok('L14: the raw sentence is not kept (hash + masked text); the board shows no account ids for suggestions');
 }
 
-// 10. Red team R2 regressions (L15-L24)
+// 10. review regressions
 {
-  // L21: every settings key fits settings.k VARCHAR(64) with the longest allowed issue key and department key
+  // every settings key fits settings.k VARCHAR(64) with the longest allowed issue key and department key
   const longest = { issueKey: 'ABCDEFGHIJ-1234567', id: 'prp_ffffffff-ffff-4fff-bfff-ffffffffffff' };
   const keys = [suggestionKey(longest, 'sug_ffffffffffffffff'), trustKey({ dept: 'abcdefghijklmnopqrst', kind: 'review_requirement', sample: longest.id }), trustKey({ dept: 'abcdefghijklmnopqrst', kind: 'review_requirement', sample: null }), sampleMark(longest.id)];
   for (const k of keys) assert.ok(k.length <= SETTINGS_KEY_MAX, `${k} is ${k.length} characters (settings.k holds ${SETTINGS_KEY_MAX})`);
 
   ({ repo, act, ui } = world());
-  // L15: thirty used suggestions for the same condition, sent once, count once and move the level at most one step
+  // thirty used suggestions for the same condition, sent once, count once and move the level at most one step
   const farm = await open('One send');
   for (let i = 0; i < 10; i++) {
     const s = await suggestSec(farm, i, 'sam');
@@ -318,7 +318,7 @@ ok('L03: one made-up quote and five dismissals at once: each state change applie
   await act('submit-draft-action', { proposalId: farm, kind: 'required_checks', expectedVersion: await version(farm) }, 'sam');
   assert.deepEqual([(await trustOf(farm, 'security')).score, (await trustOf(farm, 'security')).samples], [3, 1], 'R3 L29: a sentence counts once');
 
-  // L16/L22: negations anywhere, questions, numbers without an hour unit, abbreviations and cut sentences are refused unscored
+  // negations anywhere, questions, numbers without an hour unit, abbreviations and cut sentences are refused unscored
   const LONG = `${'Filler words here. '.repeat(52)}Security requires a pen test on the payment page before launch.`;
   const extra = [
     'The pen test is, as far as I know, not something we need here.',
@@ -355,7 +355,7 @@ ok('L03: one made-up quote and five dismissals at once: each state change applie
   assert.deepEqual([t.score, t.samples, t.paused], [3, 1, false], 'none of these scored');
   for (const x of (await ui('getBoard', {}, 'sam', ISSUE.get(farm))).proposals.find((y) => y.proposalId === farm).suggestions) await ui('dismissSuggestion', { proposalId: farm, suggestionId: x.suggestionId }, x.dept === 'legal' ? 'lena' : 'sam');
 
-  // L19/L38: a ref Concordia never handed out is made up; a handed-out ref whose comment changed is not
+  // a ref Concordia never handed out is made up; a handed-out ref whose comment changed is not
   await act('get-context-action', { proposalId: farm }, 'sam');
   const fakeRef = `${secRef(0).slice(0, 11)}0000000000`;
   const fake = await act('suggest-conditions-action', { proposalId: farm, dept: 'security', kind: 'required_checks', checks: 'key_rotation', commentRef: fakeRef, quote: secSentence(1) }, 'sam');
@@ -373,13 +373,13 @@ ok('L03: one made-up quote and five dismissals at once: each state change applie
   assert.equal(t.paused, false);
   const scoreAfterFake = t.score;
 
-  // L17/L23: three outside accounts making things up do not lower the department
+  // three outside accounts making things up do not lower the department
   // (eli is not on this proposal; the two outside participants are Marketing and Legal)
   for (const who of ['mia', 'lena']) assert.equal((await act('suggest-conditions-action', { proposalId: farm, dept: 'security', kind: 'required_checks', checks: 'key_rotation', commentRef: FAKE_REF, quote: secSentence(2) }, who)).error?.code, 'E_QUOTE_UNVERIFIED');
   t = await trustOf(farm, 'security');
   assert.deepEqual([t.score, t.pausedAssistants, t.level], [scoreAfterFake, 2, 'L0'], 'score untouched by outsiders');
 
-  // L18/L24: 10 dismissals at once all count; the same suggestion dismissed three times at once counts once
+  // 10 dismissals at once all count; the same suggestion dismissed three times at once counts once
   // (sentences not counted before in this scope: a sentence counts once, R3 L29)
   const race = await open('Race 25', 'marketing,security');
   const ids = [];
@@ -437,7 +437,7 @@ ok('L03: one made-up quote and five dismissals at once: each state change applie
   comments = [...comments, { __typename: 'JiraWorkItemComment', content: NEGQ, createdAt: '2026-11-28T12:00:00.000Z' }];
   const warned = await act('suggest-conditions-action', { proposalId: lv, dept: 'security', kind: 'required_checks', checks: 'key_rotation', commentRef: commentRef(NEGQ, '2026-11-28'), quote: NEGQ }, 'sam');
   assert.deepEqual([warned.status, warned.warnings], ['open', ['contains a negation, condition or hedge']], 'L27: warned suggestions wait for a person even at L1');
-  // (e) a department with two kinds sending them apart is not charged −2 (L32)
+  // (e) a department with two kinds sending them apart is not charged −2
   const mk = await open('Two kinds', 'marketing,security');
   const MKS = 'Marketing needs a brand review before launch.';
   comments = [...comments, { __typename: 'JiraWorkItemComment', content: MKS, createdAt: '2026-11-27T12:00:00.000Z' }];
@@ -457,7 +457,7 @@ ok('L03: one made-up quote and five dismissals at once: each state change applie
 
 // 12. R5 regressions (structural fixes, 2026-11-22)
 {
-  // (a) the same sentence reposted in another comment counts once (L39)
+  // (a) the same sentence reposted in another comment counts once
   ({ repo, act, ui } = world());
   const a = await open('Repost', 'marketing,security');
   await reviewAndSend(a, await suggestSec(a, 0, 'sam'), 'sam', 'required_checks');
@@ -468,7 +468,7 @@ ok('L03: one made-up quote and five dismissals at once: each state change applie
   await reviewAndSend(a, again, 'sam', 'required_checks');
   assert.equal((await trustOf(a, 'security')).samples, 1, 'L39: a reposted sentence is not new evidence');
 
-  // (b) handed-out refs: one row each (no eviction, no lost update), and an unreadable record blames no one (L40)
+  // (b) handed-out refs: one row each (no eviction, no lost update), and an unreadable record blames no one
   const hb = world();
   const b = (await hb.act('create-proposal-action', { issueKey: 'RF-1', title: 'Refs', requiredDepts: 'marketing,security' }, 'mia')).proposalId;
   await Promise.all([1, 2, 3].map(() => hb.act('get-context-action', { proposalId: b }, 'mia')));
@@ -482,7 +482,7 @@ ok('L03: one made-up quote and five dismissals at once: each state change applie
   const tb = (await hb.act('get-progress-action', { proposalId: b }, 'adam')).proposals[0].aiTrust.find((x) => x.dept === 'security');
   assert.deepEqual([tb.score, tb.paused], [0, false]);
 
-  // (c) a trust record never outgrows settings.v TEXT (65,535 bytes), and the switch and pause still write (L41)
+  // (c) a trust record never outgrows settings.v TEXT (65,535 bytes), and the switch and pause still write
   const sqlRepo = new ForgeSqlRepo(sqliteClient());
   const hs = world(sqlRepo);
   const sp = (await hs.act('create-proposal-action', { issueKey: 'SZ-1', title: 'Size', requiredDepts: 'marketing,security' }, 'mia')).proposalId;
@@ -495,7 +495,7 @@ ok('L03: one made-up quote and five dismissals at once: each state change applie
   const off = await hs.ui('setAiSuggestions', { proposalId: sp, dept: 'security', kind: 'required_checks', enabled: false }, 'sam', 'SZ-1');
   assert.equal(off.enabled, false, 'the off switch still writes on a full record');
 
-  // (d) "from a checked comment" comes from Concordia's record, not from the reason's text (L42)
+  // (d) "from a checked comment" comes from Concordia's record, not from the reason's text
   const d = await open('Origin', 'marketing,security');
   const sd = await suggestSec(d, 2, 'mia');
   await ui('adoptSuggestion', { proposalId: d, suggestionId: sd.suggestionId }, 'sam');
@@ -523,7 +523,7 @@ ok('L03: one made-up quote and five dismissals at once: each state change applie
 // 13. R6 regressions under the design decisions (2026-11-22)
 {
   ({ repo, act, ui } = world());
-  // (a) one visible sentence in 30 invisible-character or look-alike variants, all in one proposal: one sample (L44)
+  // (a) one visible sentence in 30 invisible-character or look-alike variants, all in one proposal: one sample
   const f = await open('Variants', 'marketing,security');
   const base = 'Security requires key rotation before launch.';
   // (comments with zero-width characters are withheld from assistants altogether by the admission check; soft hyphens are not)
@@ -536,7 +536,7 @@ ok('L03: one made-up quote and five dismissals at once: each state change applie
   }
   { const tf = await trustOf(f, 'security'); assert.equal(tf.samples, 1, `L44: variants of one sentence in one decision count once ${JSON.stringify(tf)}`); }
   comments = comments.filter((c) => !variants.includes(c.content));
-  // (b) a curly apostrophe copied as a straight one is the same text, not a made-up quote (L49)
+  // (b) a curly apostrophe copied as a straight one is the same text, not a made-up quote
   const g = await open('Typographic', 'marketing,security');
   const CURLY = 'Security\u2019s policy requires a pen test before launch \u2014 no exceptions.';
   comments = [...comments, { __typename: 'JiraWorkItemComment', content: CURLY, createdAt: '2026-12-20T12:00:00.000Z' }];
@@ -544,7 +544,7 @@ ok('L03: one made-up quote and five dismissals at once: each state change applie
   const typo = await act('suggest-conditions-action', { proposalId: g, dept: 'security', kind: 'required_checks', checks: 'pen_test', commentRef: commentRef(CURLY, '2026-12-20'), quote: "Security's policy requires a pen test before launch - no exceptions." }, 'sam');
   assert.ok(!typo.error, `L49: ${JSON.stringify(typo)}`);
   assert.equal((await trustOf(g, 'security')).paused, false);
-  // (c) a ref that could not be stored is not handed out, so an honest assistant cannot be blamed later (L45)
+  // (c) a ref that could not be stored is not handed out, so an honest assistant cannot be blamed later
   const hw = world();
   const failing = Object.create(hw.repo);
   failing.setSetting = async (k, ...rest) => { if (String(k).startsWith('airef:')) throw new Error('write failed'); return hw.repo.setSetting(k, ...rest); };
@@ -552,7 +552,7 @@ ok('L03: one made-up quote and five dismissals at once: each state change applie
   const xp = (await hx.handleAction({ action: 'create-proposal-action', inputs: { issueKey: 'WF-1', title: 'W', requiredDepts: 'marketing,security' }, context: { accountId: 'mia', installContext: SITE } })).proposalId;
   const ctx = await hx.handleAction({ action: 'get-context-action', inputs: { proposalId: xp }, context: { accountId: 'sam', installContext: SITE } });
   assert.deepEqual([ctx.comments.length, ctx.commentsSource], [0, 'teamwork-graph'], 'L45: refs that could not be stored are withheld');
-  // (d) the checked-comment mark follows the content: gone after an edit or a merge (L47)
+  // (d) the checked-comment mark follows the content: gone after an edit or a merge
   const m = await open('Mark', 'marketing,security');
   const sm = await suggestSec(m, 3, 'sam');
   await ui('adoptSuggestion', { proposalId: m, suggestionId: sm.suggestionId }, 'sam');
@@ -561,7 +561,7 @@ ok('L03: one made-up quote and five dismissals at once: each state change applie
   const kept = (await board()).fields.rationale;
   await ui('saveDraft', { proposalId: m, kind: 'required_checks', dept: 'security', checks: 'key_rotation,dependency_scan', rationale: kept }, 'sam');
   assert.equal((await board()).fromComment, undefined, 'L47: an edited draft loses the mark even with the same reason');
-  // (e) switching AI off while a suggestion is in flight cannot fill a draft: nothing fills drafts any more (L46)
+  // (e) switching AI off while a suggestion is in flight cannot fill a draft: nothing fills drafts any more
   const o = await open('Off race', 'marketing,security');
   const [offed, sug] = await Promise.all([ui('setAiSuggestions', { proposalId: o, dept: 'security', kind: 'required_checks', enabled: false }, 'sam'), suggestSec(o, 4, 'sam')]);
   assert.ok(offed.enabled === false);
@@ -573,7 +573,7 @@ ok('L03: one made-up quote and five dismissals at once: each state change applie
 // 14. R7 regressions (2026-11-22)
 {
   ({ repo, act, ui } = world());
-  // (a) only punctuation, spacing or case differ: refused, no score (L50)
+  // (a) only punctuation, spacing or case differ: refused, no score
   const a = await open('Punct', 'marketing,security');
   const EM = 'Security requires a pen test before launch\u2014no exceptions.';
   comments = [...comments, { __typename: 'JiraWorkItemComment', content: EM, createdAt: '2026-12-21T12:00:00.000Z' }];
@@ -587,7 +587,7 @@ ok('L03: one made-up quote and five dismissals at once: each state change applie
   const made = await act('suggest-conditions-action', { proposalId: a, dept: 'security', kind: 'required_checks', checks: 'pen_test', commentRef: commentRef(EM, '2026-12-21'), quote: 'Security requires two pen tests before launch.' }, 'sam');
   assert.equal(made.error?.code, 'E_QUOTE_UNVERIFIED');
   assert.equal((await trustOf(a, 'security')).paused, false, 'R9 direction 1: different words are refused without a score; only a never-issued ref is made up');
-  // (b) the same sentence over proposals one person opened: counted once (L51)
+  // (b) the same sentence over proposals one person opened: counted once
   ({ repo, act, ui } = world());
   for (let i = 0; i < 3; i++) {
     const pid = await open(`Self ${i}`, 'marketing,security');
@@ -595,14 +595,14 @@ ok('L03: one made-up quote and five dismissals at once: each state change applie
   }
   t = await trustOf((await open('Check', 'marketing,security')), 'security');
   assert.deepEqual([t.samples, t.score], [1, 3], 'L51: one sentence counts once across proposals');
-  // (c) −2 at most once per proposal (L53)
+  // (c) −2 at most once per proposal
   const w = await open('Wrong once', 'marketing,security');
   await reviewAndSend(w, await suggestSec(w, 5, 'sam'), 'sam', 'required_checks');
   const s0 = (await trustOf(w, 'security')).score;
   await act('submit-required-checks-action', { proposalId: w, expectedVersion: await version(w), checks: 'pen_test' }, 'sam');
   await act('submit-required-checks-action', { proposalId: w, expectedVersion: await version(w), checks: 'dependency_scan' }, 'sam');
   assert.equal((await trustOf(w, 'security')).score, s0 - 2, 'L53: −2 once per proposal');
-  // (d) the agent prompts no longer promise pre-filling (L52)
+  // (d) the agent prompts no longer promise pre-filling
   const m = readFileSync(new URL('../manifest.yml', import.meta.url), 'utf8');
   assert.ok(!/fills that department's draft|already put it into the draft/.test(m), 'L52');
   ok('R7: format-only differences are refused without a score (R9: every mismatch is); a sentence counts once across proposals; −2 once per proposal; prompts match the no-pre-fill rule');
@@ -611,7 +611,7 @@ ok('L03: one made-up quote and five dismissals at once: each state change applie
 // 15. R7 A regressions (2026-11-22)
 {
   ({ repo, act, ui } = world());
-  // (a) a comment seeded with a Cyrillic look-alike: an honest Latin copy is refused without a score (L54)
+  // (a) a comment seeded with a Cyrillic look-alike: an honest Latin copy is refused without a score
   const a = await open('Trap', 'marketing,security');
   const TRAP = 'Security requires the k\u0435ys rotated before launch.';
   comments = [...comments, { __typename: 'JiraWorkItemComment', content: TRAP, createdAt: '2026-12-22T12:00:00.000Z' }];
@@ -619,7 +619,7 @@ ok('L03: one made-up quote and five dismissals at once: each state change applie
   const r = await act('suggest-conditions-action', { proposalId: a, dept: 'security', kind: 'required_checks', checks: 'key_rotation', commentRef: commentRef(TRAP, '2026-12-22'), quote: 'Security requires the keys rotated before launch.' }, 'sam');
   assert.match(r.error?.message ?? '', /does not appear word for word/);
   assert.equal((await trustOf(a, 'security')).paused, false, 'L54: a look-alike planted in a comment cannot pause the department');
-  // (b) the quoted sentence is shown to the department it is for, the suggester and administrators only (L55)
+  // (b) the quoted sentence is shown to the department it is for, the suggester and administrators only
   const b = await open('Visibility', 'marketing,legal,security');
   const sb = await suggestLegal(b, 1, 'mia');
   const view = async (who) => (await ui('getBoard', {}, who, ISSUE.get(b))).proposals.find((x) => x.proposalId === b).suggestions.find((x) => x.suggestionId === sb.suggestionId);
@@ -691,7 +691,7 @@ ok('L03: one made-up quote and five dismissals at once: each state change applie
   assert.equal(fake.error?.code, 'E_QUOTE_UNVERIFIED');
   t = await trustOf(a, 'security');
   assert.deepEqual([t.score, t.paused], [-3, true], 'a never-issued ref is still made up (−3, paused)');
-  // L60: two different Chinese sentences are two decisions; a short whole Chinese sentence is accepted (P2)
+  // two different Chinese sentences are two decisions; a short whole Chinese sentence is accepted
   ({ repo, act, ui } = world());
   const ZHS = ['需要滲透測試。', '上線前請先輪替簽章金鑰。'];
   ZHS.forEach((z, i) => { comments = [...comments, { __typename: 'JiraWorkItemComment', content: z, createdAt: `2026-12-2${i + 1}T09:00:00.000Z` }]; });
@@ -706,7 +706,7 @@ ok('L03: one made-up quote and five dismissals at once: each state change applie
   ok('R9: only a never-issued ref is made up; mismatches in any script are refused without a score; Chinese sentences count apart');
 }
 
-// 18. R10 regression (2026-11-23): a real ref handed out for another issue is refused without a score (L62)
+// 18. R10 regression (2026-11-23): a real ref handed out for another issue is refused without a score
 {
   ({ repo, act, ui } = world());
   const one = await open('Issue one', 'marketing,security');
@@ -725,7 +725,7 @@ ok('L03: one made-up quote and five dismissals at once: each state change applie
   const fake = await suggestSec(two, 1, 'sam', { commentRef: FAKE_REF });
   assert.match(fake.error?.message ?? '', /was never given out/);
   assert.equal((await trustOf(two, 'security')).paused, true, 'a ref handed out for no issue is still made up');
-  // L64: Chinese sentences end at a full-width stop with no space; one sentence or several in a row are whole sentences
+  // Chinese sentences end at a full-width stop with no space; one sentence or several in a row are whole sentences
   ({ repo, act, ui } = world());
   const three = await open('Chinese sentences', 'marketing,security');
   const ZH3 = '感謝大家。資安要求上線前完成滲透測試。其他再議。';

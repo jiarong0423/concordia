@@ -1,4 +1,4 @@
-261 files
+271 files
 .github/workflows/test.yml
 .gitignore
 README.md
@@ -82,6 +82,7 @@ forge-app/test/a11y.contrast.test.js
 forge-app/test/a11y.structure.test.js
 forge-app/test/access.test.js
 forge-app/test/action.principal.test.js
+forge-app/test/admission.redos.test.js
 forge-app/test/admission.test.js
 forge-app/test/agent.seats.test.js
 forge-app/test/ai.suggestions.test.js
@@ -134,6 +135,7 @@ forge-app/test/drafts.test.js
 forge-app/test/drawer.keep.test.js
 forge-app/test/due.trigger.once.test.js
 forge-app/test/e2e.test.js
+forge-app/test/export.disguise.test.js
 forge-app/test/export.public.test.js
 forge-app/test/fable.attack1215.test.js
 forge-app/test/fable.structured1215.test.js
@@ -154,6 +156,7 @@ forge-app/test/helpers/fakeDom.js
 forge-app/test/helpers/geometry.js
 forge-app/test/helpers/jsLiterals.js
 forge-app/test/helpers/permissionWorld.js
+forge-app/test/helpers/redteam2World.js
 forge-app/test/helpers/serviceSource.js
 forge-app/test/helpers/sqliteClient.js
 forge-app/test/helpers/words.js
@@ -199,6 +202,12 @@ forge-app/test/redteam.judge1204.test.js
 forge-app/test/redteam.list.matrix.test.js
 forge-app/test/redteam.r11.test.js
 forge-app/test/redteam.sec2.test.js
+forge-app/test/redteam2.guards.test.js
+forge-app/test/redteam2.roles.test.js
+forge-app/test/redteam2.signoff.duplicate.race.test.js
+forge-app/test/redteam2.signoff.race.test.js
+forge-app/test/redteam2.tenant.test.js
+forge-app/test/redteam2.types.test.js
 forge-app/test/reject.ack.race.test.js
 forge-app/test/relation.map.test.js
 forge-app/test/replace.children.test.js
@@ -209,6 +218,7 @@ forge-app/test/repo.contract.test.js
 forge-app/test/requests.test.js
 forge-app/test/review1201.test.js
 forge-app/test/review1205.test.js
+forge-app/test/review1217.recheck.test.js
 forge-app/test/role.agent.verify.test.js
 forge-app/test/roles.mcp.test.js
 forge-app/test/route.model.test.js

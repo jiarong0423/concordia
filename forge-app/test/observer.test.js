@@ -1,5 +1,5 @@
 /**
- * G51: people who need to know what ships (Support, Marketing, assigned watchers, a Jira watcher group, administrators)
+ * people who need to know what ships (Support, Marketing, assigned watchers, a Jira watcher group, administrators)
  * see every release read-only, and the cross-issue "upcoming releases" list. They never gain the power to act.
  * Same scenarios on both repositories.
  */

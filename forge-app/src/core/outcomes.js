@@ -7,7 +7,7 @@
  */
 export const RESULTS = Object.freeze(['as_planned', 'late', 'rolled_back']);
 export const RESULT_LABELS = Object.freeze({ as_planned: 'released as planned', late: 'released late', rolled_back: 'rolled back' });
-/** The words for a recorded result, the same on the board and in the record: one recorded before its planned time went out early (J06). */
+/** The words for a recorded result, the same on the board and in the record: one recorded before its planned time went out early. */
 export const resultLabel = (result, early) => (early && result === 'as_planned' ? 'published early' : RESULT_LABELS[result] ?? '');
 export const RESULT_NOTE_MAX = 200;
 export const HISTORY_LIMIT = 5;

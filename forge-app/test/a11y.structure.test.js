@@ -1,5 +1,5 @@
 /**
- * Accessibility structure of the panel (G42), checked against the real script in a fake DOM:
+ * Accessibility structure of the panel, checked against the real script in a fake DOM:
  * tab list semantics and keyboard, every form control has an accessible name, focus survives a redraw,
  * announcements go through a dedicated live region (not the whole page), and no text is set below 11px.
  */
@@ -37,12 +37,13 @@ const tagged = (root, pred) => { const out = []; const walk = (x) => { if (x.nod
   const press = async (key) => { await Promise.all((list[0].listeners.keydown ?? []).map((f) => f({ key, preventDefault() {} }))); };
   const field = tagged(panels[0], (x) => x.tag === 'input' || x.tag === 'textarea')[0];
   field.value = 'typed before switching';
-  // arrow key moves to the next tab and keeps the keyboard focus on the tab list
+  // Context waits behind “More” (office-form rule): the arrows pass over it until More is pressed
+  assert.equal(tabs[1].hidden, true, 'the Context tab is folded under More');
   await press('ArrowRight');
-  assert.deepEqual(tabs.map((t) => attr(t, 'aria-selected')), ['false', 'true', 'false']);
-  assert.deepEqual(tabs.map((t) => attr(t, 'tabindex')), ['-1', '0', '-1']);
-  assert.equal(N.active && attr(N.active, 'id'), 'tab-context', 'focus follows the selected tab');
-  assert.deepEqual(panels.map((x) => x.hidden), [true, false, true]);
+  assert.deepEqual(tabs.map((t) => attr(t, 'aria-selected')), ['false', 'false', 'true']);
+  assert.deepEqual(tabs.map((t) => attr(t, 'tabindex')), ['-1', '-1', '0']);
+  assert.equal(N.active && attr(N.active, 'id'), 'tab-record', 'focus follows the selected tab');
+  assert.deepEqual(panels.map((x) => x.hidden), [true, true, false]);
   await press('End');
   assert.equal(N.active && attr(N.active, 'id'), 'tab-record');
   await press('ArrowRight');
@@ -50,6 +51,13 @@ const tagged = (root, pred) => { const out = []; const walk = (x) => { if (x.nod
   await press('ArrowLeft');
   assert.equal(N.active && attr(N.active, 'id'), 'tab-record');
   await press('Home');
+  assert.equal(attr(tabs.find((x) => attr(x, 'aria-selected') === 'true'), 'id'), 'tab-now');
+  await page.click('More');
+  assert.equal(tabs[1].hidden, false, 'More shows the folded tab');
+  await press('ArrowRight');
+  assert.equal(N.active && attr(N.active, 'id'), 'tab-context', 'with More open the arrows reach Context');
+  await page.click('Fewer');
+  assert.equal(tabs[1].hidden, true, 'Fewer folds it again, and the selection moves back to Now');
   assert.equal(attr(tabs.find((x) => attr(x, 'aria-selected') === 'true'), 'id'), 'tab-now');
   assert.ok(tagged(page.root, (x) => x === field).length === 1 && field.value === 'typed before switching', 'the same field, with what was typed');
   // the other views are header buttons; the one shown is marked as the current page

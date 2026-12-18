@@ -1,5 +1,5 @@
 /**
- * G50: the decision record in words (who, when, what, why), its export, and evidence links for required checks.
+ * the decision record in words (who, when, what, why), its export, and evidence links for required checks.
  * Same scenarios on both repositories.
  */
 import assert from 'node:assert/strict';
@@ -49,7 +49,7 @@ async function run(impl, makeRepo) {
   assert.ok(!rep.error, JSON.stringify(rep));
   assert.equal(rep.chain.valid, true);
   const text = rep.entries.map((e) => `${e.who} | ${e.what}`).join('\n');
-  assert.match(text, /Raj Patel \| Rejected the plan — Security: We need a pen test first/, 'a rejection shows who and the reason');
+  assert.match(text, /Raj Patel \| Sent the plan back — Security: We need a pen test first/, 'a rejection shows who and the reason');
   assert.match(text, /Eli Chen \| Opened the request — "Rotate payment keys" for Engineering, Security, Legal/);
   assert.match(text, /Lena Vogel \| Drafted an approval|Lena Vogel \| Approved the plan — Legal/);
   assert.match(text, /Status changed: .*decided/);

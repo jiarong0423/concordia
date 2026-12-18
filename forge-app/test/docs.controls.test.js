@@ -1251,15 +1251,15 @@ claim('assign-team', async () => {
 });
 
 claim('live-testing', () => {
-  saidText('The Forge SQL storage (every live check ran on it, and its migrations run on each install or upgrade) and the MCP connection were exercised on a development site, mostly with one account: the MCP client ran `who-am-i` and submitted one release window, the later course-setup walk (7.24.0 to 7.30.0) also covered agent seats with an agent draft, and only PM deputy cover, with the deputy pressing Got it, used two accounts (`forge-app/README.md`, Limits and the paragraph above its table).', 'item 13: what was run on the development site');
-  saidText('Not live-tested by us: Content Security Policy behaviour of the panel, principal and `mypermissions` behaviour for every role mix, and full conversations with the five Rovo agents (four course agents and the Chair agent) in Rovo chat (in an earlier batch the four agents of that time each answered a starter question and only the Coordination agent read a real request; the Chair agent, added with meetings, has not run live; the general-setup Rovo agents were run live on 4.6.0 to 4.8.0).', 'item 13: what was not run live');
+  saidText('The Forge SQL storage (every live check ran on it, and its migrations run on each install or upgrade) and the MCP connection were exercised on a development site, mostly with one account: the MCP client ran `who-am-i` and submitted one release window, the later course-setup walk (7.24.0 to 7.30.0, an earlier batch; `forge-app/README.md` dates 7.24.0 and the root `README.md` 7.28.0, the dates of the others were not kept) also covered agent seats with an agent draft, and only PM deputy cover, with the deputy pressing Got it, used two accounts (`forge-app/README.md`, Limits and the paragraph above its table).', 'item 13: what was run on the development site');
+  saidText('Not live-tested by us: Content Security Policy behaviour of the panel, principal and `mypermissions` behaviour for every role mix, and full conversations with the five Rovo agents (four course agents and the Chair agent) in Rovo chat (in an earlier batch the four agents of that time each answered a starter question and only the Coordination agent read a sample request; the Chair agent, added with meetings, has not run live; the general-setup Rovo agents were run live on 4.6.0 to 4.8.0).', 'item 13: what was not run live');
   const readme = read('../README.md');
   // the account counts
   grab(readme, /seen on a Forge demo development site, with one account,/, 'the Live rows are one account');
   grab(readme, /The course setup was walked on the development site, mostly by one administrator account; only PM deputy cover, with the deputy pressing \*\*Got it\*\*, used two accounts\./, 'the Limits line on accounts');
   // the later walk with the course setup: the versions and the agent seats with an agent draft, as the paragraph above the README table says
-  const [, walkFrom, walkTo] = said(/the later course-setup walk \((\d+\.\d+\.\d+) to (\d+\.\d+\.\d+)\) also covered agent seats with an agent draft/, 'the versions of the later walk');
-  grab(readme, new RegExp(`Some Local rows were also walked later on the development site with the course setup \\(${walkFrom.replaceAll('.', '\\.')} to ${walkTo.replaceAll('.', '\\.')}; PM deputy cover and \\*\\*Got it\\*\\* with two accounts, the rest by one administrator account\\): [^\\n]*?agent seats with an agent draft`), 'the README paragraph on the later walk');
+  const [, walkFrom, walkTo] = said(/the later course-setup walk \((\d+\.\d+\.\d+) to (\d+\.\d+\.\d+), an earlier batch; `forge-app\/README\.md` dates 7\.24\.0 and the root `README\.md` 7\.28\.0, the dates of the others were not kept\) also covered agent seats with an agent draft/, 'the versions of the later walk');
+  grab(readme, new RegExp(`Some Local rows were also walked later on the development site with the course setup \\(${walkFrom.replaceAll('.', '\\.')} to ${walkTo.replaceAll('.', '\\.')}, an earlier batch; this file's appendix dates 7\\.24\\.0 and the root README\\.md 7\\.28\\.0, the dates of the others were not kept; PM deputy cover and \\*\\*Got it\\*\\* with two accounts, the rest by one administrator account\\): [^\\n]*?agent seats with an agent draft`), 'the README paragraph on the later walk');
   // the MCP client: who-am-i and one release window
   grab(readme, /\| MCP client: `who-am-i`, then submitting Engineering's release window \| Live 4\.6\.0 and 4\.7\.0 \|/, 'the MCP row');
   // the storage: every live check ran on Forge SQL, and its migrations run on each install or upgrade
@@ -1288,7 +1288,7 @@ claim('local-suite', () => {
   for (const [what, row] of [['the issue panel', /^\| Issue panel: [^|]+\| Live \d+\.\d+\.\d+ to \d+\.\d+\.\d+ \|/m], ['the commit write-back', /^\| Commit write-back: [^|]+\| Live \d+\.\d+\.\d+ \|/m]]) grab(readmeLive, row, `the README no longer records a live check of ${what}: update item 13 of docs/THREAT_MODEL.md`);
   const graphRows = readmeLive.split('\n').filter((l) => l.startsWith('| Teamwork Graph: '));
   assert.ok(graphRows.length >= 1 && graphRows.every((l) => /\| Live \d+\.\d+\.\d+ \|/.test(l)), 'a row of the README on the Teamwork Graph reads is not a live check any more: update item 13 of docs/THREAT_MODEL.md');
-  grab(readmeLive, /Some Local rows were also walked later on the development site with the course setup \(\d+\.\d+\.\d+ to \d+\.\d+\.\d+;/, 'the README no longer records the later course-setup walk');
+  grab(readmeLive, /Some Local rows were also walked later on the development site with the course setup \(\d+\.\d+\.\d+ to \d+\.\d+\.\d+, an earlier batch; this file's appendix dates 7\.24\.0 and the root README\.md 7\.28\.0, the dates of the others were not kept;/, 'the README no longer records the later course-setup walk');
   const dir = new URL('./', import.meta.url);
   const tests = readdirSync(dir).filter((f) => f.endsWith('.js') && f !== 'docs.controls.test.js').map((f) => [f, readFileSync(new URL(f, dir), 'utf8')]);
   const helpers = readdirSync(new URL('./helpers/', import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => [`helpers/${f}`, readFileSync(new URL(`./helpers/${f}`, import.meta.url), 'utf8')]);
@@ -1316,23 +1316,25 @@ claim('local-suite', () => {
 claim('dependency-audit', () => {
   saidText('Runtime dependencies are `@forge/api`, `@forge/bridge`, `@forge/kvs`, `@forge/llm`, `@forge/realtime`, `@forge/resolver` and `@forge/sql` (`forge-app/package.json`);', 'item 14: the runtime dependencies');
   saidText('`esbuild` is dev-only.', 'item 14: esbuild');
-  saidText('There is no automated dependency audit in the repository (no audit step in the `package.json` scripts or in `forge-app/scripts`), and `package-lock.json` pins further packages that the seven above pull in, which an audit would also have to cover.', 'item 14: no dependency audit');
+  saidText('`npm run audit:deps` (`npm audit --audit-level=high`) runs before every `npm run deploy` (`predeploy` in `forge-app/package.json`) and covers the whole locked tree.', 'item 14: the audit before deploy');
+  saidText('After these changes `npm audit` reported 0 on 2026-12-18.', 'item 14: the audit result (run by hand; it needs the registry, so the test reads only the versions)');
   const named = [...threat.matchAll(/Runtime dependencies are ((?:`@forge\/[a-z]+`(?:, | and )?)+) \(`forge-app\/package\.json`\)/g)].flatMap((m) => [...m[1].matchAll(/`(@forge\/[a-z]+)`/g)].map((x) => x[1]));
   const pkg = JSON.parse(read('../package.json'));
   assert.deepEqual(Object.keys(pkg.dependencies).sort(), [...named].sort(), 'the runtime dependencies in package.json differ from item 14 of docs/THREAT_MODEL.md');
-  const [, six] = said(/pins further packages that the (\w+) above pull in/, 'the number of runtime dependencies');
-  assert.equal(NUMBER_WORDS[six], named.length, 'the number of runtime dependencies differs from the list');
   assert.deepEqual(Object.keys(pkg.devDependencies ?? {}), ['esbuild'], 'esbuild is no longer the only dev dependency');
   assert.ok(!('esbuild' in pkg.dependencies), 'esbuild is a runtime dependency');
-  // no audit step: no script of that name or command, and nothing of the kind in forge-app/scripts
-  const AUDIT = /\b(?:npm|pnpm|yarn|bun)\s+audit\b|\baudit-ci\b|\bbetter-npm-audit\b|\bosv-scanner\b|\bsnyk\b|\bnpm-audit\b|\bsocket\s+(?:scan|ci)\b/i;
-  for (const [name, command] of Object.entries(pkg.scripts)) {
-    assert.ok(!/audit/i.test(name), `package.json has a script named ${name}`);
-    assert.ok(!AUDIT.test(command), `the ${name} script runs a dependency audit: update item 14 of docs/THREAT_MODEL.md`);
-  }
-  const scriptsDir = new URL('../scripts/', import.meta.url);
-  const scripts = existsSync(scriptsDir) ? readdirSync(scriptsDir).filter((f) => /\.(?:mjs|js|cjs|sh|json)$/.test(f)) : [];
-  for (const f of scripts) assert.ok(!AUDIT.test(readFileSync(new URL(f, scriptsDir), 'utf8')), `forge-app/scripts/${f} runs a dependency audit: update item 14 of docs/THREAT_MODEL.md`);
+  assert.equal(pkg.scripts['audit:deps'], 'npm audit --audit-level=high', 'the audit script changed: update item 14');
+  assert.match(pkg.scripts.predeploy, /^npm test && npm run audit:deps && /, 'the deploy no longer runs the audit first');
+  // the versions the item names
+  saidText('`@forge/bridge` 7.2.0 → 7.5.1, `@forge/sql` 3 → 4', 'item 14: the upgrades');
+  assert.equal(pkg.dependencies['@forge/bridge'], '7.5.1');
+  assert.match(pkg.dependencies['@forge/sql'], /^\^4\./);
+  assert.match(pkg.devDependencies.esbuild, /^\^0\.28\./);
+  assert.equal(pkg.overrides?.['prosemirror-view'], '^1.42.3', 'the prosemirror-view override is gone');
+  const lockNow = JSON.parse(read('../package-lock.json')).packages;
+  for (const [k, v] of Object.entries(lockNow)) if (k.endsWith('node_modules/prosemirror-view')) assert.ok(/^1\.(4[2-9]|[5-9]\d)\./.test(v.version), `${k} is ${v.version}, below 1.42.3`);
+  const bundle = read('../static/ui/build/main.js');
+  assert.ok(!/prosemirror/i.test(bundle), 'the built panel now contains prosemirror code: the item says it does not');
   // the lock file pins further packages that the six pull in
   const lock = JSON.parse(read('../package-lock.json')).packages;
   const pulled = new Set(named.flatMap((n) => Object.keys(lock[`node_modules/${n}`]?.dependencies ?? {})).filter((n) => !named.includes(n)));
@@ -2519,7 +2521,7 @@ claim('anchor-limits', () => d9Quiet(async () => {
 
 // ---- section 5 item 3 (line 66): the observation over MCP -------------------------------------------------------------------------------------
 claim('mcp-identity-observed', () => d9Quiet(async () => {
-  saidText('Through an MCP client we observed on a development site that a call carries the account of the person who signed in (`who-am-i-action`);', 'item 3: the MCP observation');
+  saidText('Through an MCP client we observed, in an earlier batch, that a call carries the account of the person who signed in (`who-am-i-action`; dates in the appendix);', 'item 3: the MCP observation');
   // The observation itself (a Claude Code session over MCP on a development site, 2026-11-08) cannot be repeated by a test. What is checked: its record is
   // kept in the repository, says what the sentence says and is listed in the evidence index, and the code reads the caller the way the record says.
   // The public export leaves docs/evidence out (the records name a private test site), so only the code is checked there.
@@ -2809,7 +2811,7 @@ claim('f62-deliverable-link', () => d9Quiet(async () => {
   assert.equal(Number(grab(body, /u\.length > (\d+) \|\| \/\\s\/\.test\(u\)/, 'the length limit and the no-spaces rule of the deliverable link')[1]), limit, 'the length limit of the sentence is not the one of setDeliverableVersion');
   grab(body, /parsed\.protocol !== 'https:' \|\| parsed\.username \|\| parsed\.password/, 'the https and no-credentials rule of the deliverable link');
   const t = await f61Build({ people: { eli: 'engineering', raj: 'security' } });
-  const made = await t.act('create-proposal-action', { issueKey: 'REL-40', title: 'Deliverable link', requiredDepts: 'engineering,security' }, 'eli');
+  const made = await t.act('create-proposal-action', { issueKey: 'REL-40', title: 'Link to the file', requiredDepts: 'engineering,security' }, 'eli');
   assert.equal(made.error, undefined, 'opening the release was refused');
   const set = (url, label = 'v1') => t.ui('setDeliverableVersion', { proposalId: made.proposalId, label, url }, 'eli');
   const host = 'https://ci.example.com/';
@@ -2868,7 +2870,7 @@ claim('f62-pii-evidence-link', () => d9Quiet(async () => {
 
 // ---- item 1 (line 64): how far the decoders reach -----------------------------------------------------------------------------------------------------
 claim('f62-decoder-limits', () => {
-  // Rewritten 2026-12-14 (red team R4): the decoders no longer stop at a stray percent sign, decode escapes, HTML entities
+  // Rewritten 2026-12-14: the decoders no longer stop at a stray percent sign, decode escapes, HTML entities
   // and base64url, and scan every decoding for secrets as well as instructions.
   saidText('It decodes URL percent-encoding (run by run, so a stray `%` does not switch it off, up to three layers), unicode and hex escapes, HTML entities, and base64 or base64url (runs of at least 16 characters, also when a line break splits them, when the decoded text is printable), and scans every result for secrets and instructions. It also scans the text with invisible and combining characters removed, look-alike letters, dashes and non-ASCII digits folded, and line breaks joined or removed (red team; date in the appendix).', 'item 1: how far the decoders of the admission gate reach');
   const src = code('core/admission.js');
@@ -3483,7 +3485,7 @@ claim('confirm-in-the-panel-points', () => d9Quiet(async () => {
   const blocked = (r) => { assert.equal(r.reply.error?.code, errors.Codes.FORBIDDEN, `the opener gave the cross-review approval: ${JSON.stringify(r.reply.error ?? r.reply).slice(0, 160)}`); assert.match(r.reply.error?.message ?? '', /you opened this request/, 'the refusal does not name the rule'); };
   const passed = (r, why) => assert.equal(r.reply.error, undefined, `${why}: ${JSON.stringify(r.reply.error)}`);
   blocked(await crossReview({ others: { fa2: 'peer_fa' } }));
-  // 2026-12-14 (red team R4 A06b): in the course setup the opener never gives the cross-review, listed or not.
+  // 2026-12-14: in the course setup the opener never gives the cross-review, listed or not.
   blocked(await crossReview());
   const viaGroup = await crossReview({ groups: { fa2: ['concordia-peer-fa'] } });
   assert.ok((await viaGroup.t.directory.deptsOf(e10A('fa2'))).has('peer_fa'), 'the other instructor does not hold the role through the Jira group');
@@ -4389,7 +4391,7 @@ claim('limits-counted', () => d9Quiet(async () => {
   assert.equal(DEFAULT_CONFIG.roundLimit, rounds, 'roundLimit');
   const clock = { now: f66T0 };
 
-  // questions: the limit per asking department on one proposal, and parallel questions do not pass it (2026-12-14, red team R4 E04)
+  // questions: the limit per asking department on one proposal, and parallel questions do not pass it
   {
     const t = f66Svc({ clock });
     const { pid } = await f66Open(t, 'OPS-1');
@@ -4669,7 +4671,7 @@ claim('realtime-exceptions', () => d9Quiet(async () => {
   const ends = (list, re) => list.some((x) => x.tool === 'transition' && re.test(x.result));
 
   // an agent opens a release, the first person sends a requirement in the panel ticking "approve if met" (only the panel can,
-  // red team r4-6), an MCP client sends the second, the plan is made, the second person signs and it commits
+  // review-6), an MCP client sends the second, the plan is made, the second person signs and it commits
   const opened = step(await t.act('create-proposal-action', { issueKey: 'REL-70', title: 'Approved in advance', requiredDepts: 'engineering,security' }, 'eli'), 'the agent opening the release');
   const first = step(await t.ui('submitReleaseWindow', { proposalId: opened.proposalId, expectedVersion: opened.version, urgency: 'low', rationale: 'fine', autoApprove: true }, 'eli'), 'the first requirement');
   const second = step(await t.act('submit-required-checks-action', { proposalId: opened.proposalId, expectedVersion: first.version, checks: 'key_rotation', rationale: 'fine' }, 'raj', as('raj')), 'the second requirement');
@@ -4750,7 +4752,7 @@ claim('board-outsider-reads', () => d9Quiet(async () => {
     assert.deepEqual([outsider.hidden, outsider.proposals, outsider.dutyRoster], [1, [], {}], `${profile}: an outsider sees a proposal or a leave`);
     assert.deepEqual(outsider.online, [{ you: false, depts: [a], secondsAgo: 0 }], `${profile}: who is online is not told by department only`);
     assert.deepEqual(outsider.helpers, [{ accountId: e10A('root'), displayName: null }], `${profile}: a caller who holds no department is not told who the administrators are`);
-    assert.deepEqual(outsider.me, { accountId: e10A('zed'), departments: [], isAdministrator: false, isDecider: false, teams: [], observer: false, delegate: null, actingFor: [] }, `${profile}: the caller's own record changed`);
+    assert.deepEqual(outsider.me, { accountId: e10A('zed'), departments: [], isAdministrator: false, isDecider: false, teams: [], observer: false, delegate: null, actingFor: [], ownDepartments: [] }, `${profile}: the caller's own record changed`);
     assert.ok(Object.keys(outsider.names).every((id) => [e10A('zed'), e10A('root')].includes(id)), `${profile}: names of people other than the caller and the administrators are answered`);
     const text = JSON.stringify(outsider);
     for (const secret of ['Zeta', e10A('eli'), e10A('raj'), made.proposalId]) assert.ok(!text.includes(secret), `${profile}: the answer to an outsider holds ${secret}`);
@@ -4813,7 +4815,7 @@ claim('local-suite-defaults', () => d9Quiet(async () => {
 }));
 // Main line, after the number sweep of R4-61: numbers of the document that no control pinned. Prefix f67 for every top-level name.
 
-// The two 25s of the sentence about assigning a team (T5) were not pinned: the claim that was named for them checks another sentence.
+// The two 25s of the sentence about assigning a team were not pinned: the claim that was named for them checks another sentence.
 claim('team-member-cap', () => {
   const [, first, cut] = said(/it asks the Teamwork Graph for the first (\d+) members \(no paging, so a larger team is cut at (\d+)\)/, 'how many members of a team are read and that nothing pages');
   assert.equal(first, cut, 'the document gives two different numbers for the size of a team');

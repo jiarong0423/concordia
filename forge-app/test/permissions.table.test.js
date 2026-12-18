@@ -51,10 +51,10 @@ const suggestion = async (w, id) => ({ proposalId: id, dept: 'peer_fa', kind: 'r
 const suggest = async (w, id) => { const r = ok(await w.act('suggest-conditions-action', await suggestion(w, id), 'pm_lead'), 'suggest'); w.sug = r.suggestionId ?? r.id; return r; };
 const handover = async (w, id) => ({ proposalId: id, expectedVersion: await v(w, id), handover: 'content_review:peer_fa>pm_review', reason: 'The PM runs this check', dept: 'peer_fa' });
 const hand = async (w, id) => ok(await w.ui('proposeScope', await handover(w, id), 'fa_peer', ext), 'hand over');
-// No meeting starts by itself (owner ruling 2026-12-17): the convener starts it, with the kind and the minutes a round.
+// No meeting starts by itself: the convener starts it, with the kind and the minutes a round.
 const meet = async (w, id) => { const o = ok(await w.ui('openMeeting', { proposalId: id, topic: 'Ready for Friday?' }, 'dir_lead', ext), 'meeting'); ok(await w.ui('steerMeeting', { proposalId: id, meeting: String(o.meeting), step: 'start', kind: 'plan', minutes: '3', total: '15' }, 'dir_lead', ext), 'started'); return o; };
 const spoken = async (w, id) => { await meet(w, id); return ok(await w.ui('speakInMeeting', { proposalId: id, dept: 'director', stance: 'ready', text: '' }, 'dir_lead', ext), 'spoken'); };
-// The others have not come: the convener goes on, so the chair may write the board (people speak first, owner ruling 2026-12-17).
+// The others have not come: the convener goes on, so the chair may write the board.
 const heard = async (w, id) => { await spoken(w, id); return ok(await w.ui('steerMeeting', { proposalId: id, step: 'go_on', round: 1 }, 'dir_lead', ext), 'gone on'); };
 const agreed = async (w, id) => { await spoken(w, id); return ok(await w.ui('closeMeeting', { proposalId: id, outcome: 'Friday stands.', steps: [{ owner: 'manager_two', what: 'Read it once more.' }] }, 'dir_lead', ext), 'agreed'); };
 // name: [state, payload, who may, set-up]
@@ -85,21 +85,21 @@ const UI = {
   setRoleProgress: ['pending', (w, id) => ({ proposalId: id, role: 'director', progress: 40 }), ['dir_lead', 'admin1']],
   setPmDeputy: ['none', () => ({ accountId: 'fa_other' }), ADMIN],
   leaveSeat: ['pending', (w, id) => ({ proposalId: id, dept: 'peer_fa' }), ['fa_peer', 'fa_other', 'admin1'], seat],
-  // The convener speaks from a seat of their own (owner ruling 2026-12-17): an administrator with no role here does not convene.
+  // The convener speaks from a seat of their own: an administrator with no role here does not convene.
   openMeeting: ['pending', (w, id) => ({ proposalId: id, topic: 'Ready for Friday?' }), STAFF],
   steerMeeting: ['pending', (w, id) => ({ proposalId: id, step: 'go_on', round: 1 }), ['dir_lead'], meet],
-  speakInMeeting: ['pending', (w, id) => ({ proposalId: id, dept: 'peer_fa', stance: 'concern', text: 'The chart is old.', fix: 'Use the new one.' }), ['fa_peer', 'fa_other'], spoken], // in turn (owner ruling 2026-12-18): the convener's seat opens, then the cross-review
+  speakInMeeting: ['pending', (w, id) => ({ proposalId: id, dept: 'peer_fa', stance: 'concern', text: 'The chart is old.', fix: 'Use the new one.' }), ['fa_peer', 'fa_other'], spoken], // in turn: the convener's seat opens, then the cross-review
   sendMyAssistant: ['pending', (w, id) => ({ proposalId: id, dept: 'peer_fa', note: 'Say the chart is old.' }), ['fa_peer', 'fa_other'], meet],
-  // The chair is AI and only it writes a board (owner ruling 2026-12-17): in the panel the convener, the PM or an administrator moves on
+  // The chair is AI and only it writes a board: in the panel the convener, the PM or an administrator moves on
   // without one, never another role's person.
   chairMeeting: ['pending', (w, id) => ({ proposalId: id, round: 1, skip: true }), ['pm_lead', 'dir_lead', 'admin1'], heard],
   // Who may end it, here for next time; only the convener sets a direction (test/meeting.chair.test.js).
-  // A site administrator closes only a meeting whose time is over (owner ruling 2026-12-18); this one is still running.
+  // A site administrator closes only a meeting whose time is over; this one is still running.
   closeMeeting: ['pending', (w, id) => ({ proposalId: id, outcome: 'Friday stands.', nextTime: true }), ['pm_lead', 'dir_lead'], spoken],
   finishStep: ['pending', (w, id) => ({ proposalId: id, meeting: 1, step: 1 }), ['mgr2', 'pm_lead', 'dir_lead', 'admin1'], agreed],
   setReviewRules: ['pending', (w, id) => ({ proposalId: id, rules: 'Every chart shows its data date' }), ['pm_lead', 'admin1']],
   getMeeting: ['pending', (w, id) => ({ proposalId: id }), 'read', spoken],
-  // Any panel showing the meeting asks the AI chair to run; it calls the model only when the chair is due (owner ruling 2026-12-18).
+  // Any panel showing the meeting asks the AI chair to run; it calls the model only when the chair is due.
   runChair: ['pending', (w, id) => ({ proposalId: id, meeting: '1' }), 'read', spoken],
   setDeliverableVersion: ['pending', (w, id) => ({ proposalId: id, label: 'v1', url: 'https://example.com/v1' }), [...STAFF, 'admin1']],
   'setDeliverableVersion#afterApproval': ['versioned', (w, id) => ({ proposalId: id, label: 'v2', url: 'https://example.com/v2' }), ['pm_lead', 'admin1'], async (w, id) => ok(await w.ui('signOff', await w.signPayload(id, 'peer_fa'), 'fa_peer', ext), 'sign')],
@@ -140,7 +140,7 @@ for (const [k, u] of [['create-proposal-action', 'createProposal'], ['submit-rel
 MCP['create-proposal-action'][1] = () => ({ issueKey: K, title: 'Weekly video', requiredDepts: 'peer_fa,pm_review,pm_final,director,manager_two', sequential: true });
 for (const k of ['get-context-action', 'get-status-action', 'get-audit-action', 'list-requests-action', 'get-scope-action', 'get-progress-action', 'get-drafts-action', 'get-blockers-action', 'get-history-action', 'get-seats-action', 'list-upcoming-action']) MCP[k] = R('pending');
 MCP['speak-in-meeting-action'] = ['pending', (w, id) => ({ ...UI.speakInMeeting[1](w, id), round: 1 }), ['fa_peer'], async (w, id) => { await meet(w, id); ok(await w.ui('sendMyAssistant', { proposalId: id, dept: 'peer_fa', note: 'Say the chart is old.' }, 'fa_peer', ext), 'send'); ok(await w.ui('speakInMeeting', { proposalId: id, dept: 'director', stance: 'ready', text: '' }, 'dir_lead', ext), 'convener spoke'); return seat(w, id); }]; // only the person whose assistant holds the seat; in turn, after the convener's own seat
-MCP['chair-meeting-action'] = ['pending', (w, id) => ({ proposalId: id, round: 1, agreed: '#1 Friday stands.' }), ['dir_lead'], heard]; // the one AI chair: only the convener's assistant calls it up (owner ruling 2026-12-18)
+MCP['chair-meeting-action'] = ['pending', (w, id) => ({ proposalId: id, round: 1, agreed: '#1 Friday stands.' }), ['dir_lead'], heard]; // the one AI chair: only the convener's assistant calls it up
 MCP['get-meeting-action'] = UI.getMeeting;
 MCP['list-pending-action'] = ['pending', () => ({ dept: 'peer_fa' }), ['fa_peer', 'fa_other']];
 MCP['what-if-action'] = UI.whatIf; MCP['who-am-i-action'] = UI.whoAmI; MCP['list-check-catalogue-action'] = ['none', () => ({}), 'read'];

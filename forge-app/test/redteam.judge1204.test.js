@@ -62,7 +62,7 @@ async function world(likeSite, extra = {}) {
 for (const likeSite of [false, true]) {
   const store = likeSite ? 'sql' : 'memory';
 
-  // J02: the sign-off chain stays open until the release work has to start, not one day.
+  // the sign-off chain stays open until the release work has to start, not one day.
   {
     const w = await world(likeSite);
     w.now += 30 * HOUR;
@@ -118,7 +118,7 @@ for (const likeSite of [false, true]) {
     ok(`${store} J31: another role cannot void approvals by replacing the file`);
   }
 
-  // J08: whoever is added to the role whose turn it is gets the turn notice.
+  // whoever is added to the role whose turn it is gets the turn notice.
   {
     const w = await world(likeSite);
     w.mentions.length = 0;

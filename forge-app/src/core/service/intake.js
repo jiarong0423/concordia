@@ -40,7 +40,7 @@ export function sameAsSent(onFile, constraints, kind, rationale) {
 }
 export const totalNudgeKey = (proposalId) => `nudgeTotal:${shortId(proposalId)}`;
 export const evdCountKey = (proposalId) => `evdCount:${shortId(proposalId)}`;
-/** One evidence link's id: the same proposal, check and link always give the same id (final review F5). */
+/** One evidence link's id: the same proposal, check and link always give the same id. */
 export const evidenceId = (proposalId, check, url) => `evd_${createHash('sha256').update(`${proposalId}|${check}|${url}`).digest('hex').slice(0, 40)}`;
 export const questionCountKey = (proposalId) => `qCount:${shortId(proposalId)}`;
 export const scopeCountKey = (proposalId) => `scCount:${shortId(proposalId)}`;
@@ -48,7 +48,7 @@ export const OPEN_POINT_MARKS = Object.freeze(['settled', 'not-open', 'asked']);
 /**
  * True when free text poses as a checked quote: it carries one of the reasons only Concordia writes for drafts made from
  * checked quotes, or a comment ref. Compared after NFKC, lower case, folding look-alike Greek and Cyrillic letters and
- * dropping everything but letters and digits (red team R4 L36: double spaces, NBSP, "(", "Source - ", U+2011 and a Greek
+ * dropping everything but letters and digits (double spaces, NBSP, "(", "Source - ", U+2011 and a Greek
  * omicron got past a plain prefix match).
  */
 export const CONFUSABLES = Object.freeze({ '\u03BF': 'o', '\u043E': 'o', '\u03B1': 'a', '\u0430': 'a', '\u03B5': 'e', '\u0435': 'e', '\u03B9': 'i', '\u0456': 'i', '\u0440': 'p', '\u03C1': 'p', '\u0441': 'c', '\u03F2': 'c', '\u0455': 's', '\u0443': 'y', '\u0445': 'x', '\u0442': 't', '\u043C': 'm', '\u043D': 'h', '\u0432': 'b', '\u043A': 'k' });
@@ -98,7 +98,7 @@ export class Intake {
       if (mineOpen.length >= MAX_OPEN_PER_CREATOR) {
         throw new ConcordiaError(Codes.STATE_INVALID, `you already have ${MAX_OPEN_PER_CREATOR} open proposals on ${input.issueKey}; finish or escalate one first`);
       }
-      // Places are claimed atomically before anything is stored, against the open count just read (red team r4-4 P1-2:
+      // Places are claimed atomically before anything is stored, against the open count just read (before this,
       // staggered parallel creates got 8-10 open with a cap of 5). A claim lasts the short time a create takes, so
       // proposals that close later free their place by being counted no more.
       const tooMany = `too many open proposals (at most ${MAX_OPEN_PER_ISSUE} on an issue, ${MAX_OPEN_PER_CREATOR} of yours per issue and ${MAX_OPEN_PER_CREATOR_SITE} of yours on the site); finish, withdraw or escalate some first`;
@@ -152,10 +152,19 @@ export class Intake {
       } finally {
         await releaseOpen(); // stored (or not): from now on the stored proposals are what counts
       }
+      // The issue's id is noted now, not only when the panel is opened: a request an assistant opened and nobody has viewed
+      // must still block its issue after the issue moves. Best effort, said as ERROR when it fails.
+      if (typeof this._context?.idOf === 'function') {
+        try {
+          await this.rememberIssueId(await this._context.idOf(p.issueKey), p.issueKey);
+        } catch (e) {
+          console.error(`ERROR the issue id note failed for ${p.issueKey}: ${e?.message ?? e}`);
+        }
+      }
       // Safety net for the narrow race the claims leave (a count read just before another create was stored): count
       // again now that this one is stored and discard it when over a limit.
       // The claims above already held the limits; a recount that cannot be read keeps the request rather than telling the
-      // caller it failed while it is stored (r5 fault team create: listProposalsBy* failing after the write).
+      // caller it failed while it is stored (fault test: listProposalsBy* failing after the write).
       let over = false;
       try {
         // One after the other on purpose: read together, 30 creates at once counted each other and left 3 open instead of 5.
@@ -167,7 +176,7 @@ export class Intake {
         console.error(`ERROR open-limit recount failed after ${p.id} was stored; kept (the claims held the limits): ${e?.message ?? e}`);
       }
       if (over) {
-        // Tried again with a fresh version: a request over the limit must not stay open because one write failed (red team R4 E13).
+        // Tried again with a fresh version: a request over the limit must not stay open because one write failed.
         for (let attempt = 0; attempt < 3; attempt++) {
           try {
             const cur = attempt === 0 ? p : await this._repo.getProposal(p.id);
@@ -198,7 +207,7 @@ export class Intake {
 
   /**
    * `replaceTypes` is set by the typed submits only (never from caller input): a department that has two kinds of
-   * condition (timing and checks) sends them apart, so one kind replaces only itself and the other stays (B3).
+   * condition (timing and checks) sends them apart, so one kind replaces only itself and the other stays.
    */
   submitConstraints(caller, raw, { replaceTypes = null } = {}) {
     return this._run('submit_constraints', caller, raw, async () => {
@@ -211,7 +220,7 @@ export class Intake {
         throw new ConcordiaError(Codes.STATE_INVALID, `${input.dept} is not a required department for this proposal`);
       }
       this._assertAllowed(input.dept, input.constraints);
-      // Every submit path, not only drafts (red team R4 L36): a reason posing as a checked quote is accepted only when it is
+      // Every submit path, not only drafts: a reason posing as a checked quote is accepted only when it is
       // the one Concordia wrote into this department's used draft (or one pre-filled under development 7.12.0).
       if (looksChecked(input.rationale) || looksChecked(raw?.rationale)) {
         const drafts = await this._repo.listDrafts(p.id, [input.dept]).catch(() => []);
@@ -258,13 +267,13 @@ export class Intake {
         version: updated.version,
       });
       if (await this._isChain(p.id)) await this._keepLastRequirement(input.dept, mineNow, accountId);
-      // Every submit path scores the AI suggestions this department used (red team R1 L10: submit-constraints skipped it).
+      // Every submit path scores the AI suggestions this department used.
       await this._scoreSubmission(caller, p, input.dept, input.constraints).catch((e) => console.error(`ERROR AI scoring after a submission failed: ${e?.message ?? e}`));
 
       // Decide from what is stored NOW, not from the snapshot read above: two departments submitting at the same
       // moment must not each believe the other is still missing (then nobody would arbitrate).
       // Stored from here on: a failed read or plan is logged and the caller is told the condition is in; the sweeper makes
-      // the plan once everything is in (r5 fault team submit_*: E_INTERNAL with the condition stored).
+      // the plan once everything is in (fault test: E_INTERNAL with the condition stored).
       const later = (e) => {
         console.error(`ERROR ${input.dept}'s condition on ${p.id} is stored but the next step failed; the sweeper plans it: ${e?.message ?? e}`);
         return { accepted: true, proposalId: p.id, version: updated.version, pendingDepts: null, planning: 'the plan is made by the next sweep' };
@@ -299,12 +308,12 @@ export class Intake {
       if (mine.length >= MAX_OPEN_QUESTIONS) {
         throw new ConcordiaError(Codes.STATE_INVALID, `${input.fromDept} already has ${MAX_OPEN_QUESTIONS} unanswered questions on this proposal`);
       }
-      // Questions withdrawn at once for being over the open limit are not counted (red team r4-4 P1-4: a burst burned the total).
+      // Questions withdrawn at once for being over the open limit are not counted.
       const allClarify = (await this._repo.listRequests({ proposalId: p.id, kind: 'clarify' })).filter((x) => x.answer !== QUESTION_WITHDRAWN);
       const qFull = `this proposal already has ${MAX_TOTAL_QUESTIONS} questions in total`;
       if (allClarify.length >= MAX_TOTAL_QUESTIONS) throw new ConcordiaError(Codes.STATE_INVALID, qFull);
       // The open limit of this role claimed atomically before anything is stored, so a burst is refused before it leaves
-      // records behind (red team r4-4 P1-4); the recount after the store below stays as a safety net.
+      // records behind; the recount after the store below stays as a safety net.
       const openKey = `qo:${shortId(`${p.id}:${input.fromDept}`)}`;
       await this._claimOpenSlot(openKey, mine.length, MAX_OPEN_QUESTIONS, accountId, `${input.fromDept} already has ${MAX_OPEN_QUESTIONS} unanswered questions on this proposal`);
       // Counted and claimed atomically before writing: of several asked at once, only those that fit are kept.
@@ -325,7 +334,7 @@ export class Intake {
         answer: null,
       };
       // A write that landed but answered with an error is a success, and a store that answers "not created" stored nothing:
-      // either way the caller is told what is really stored (r5 red team Q-FAIL-create-after-write, fault team ask =false).
+      // either way the caller is told what is really stored.
       let stored;
       try {
         stored = await this._repo.createRequestIfAbsent(r);
@@ -344,7 +353,7 @@ export class Intake {
         throw new ConcordiaError(Codes.INTERNAL, 'the question could not be stored; try again');
       }
       // Several asked at the same moment each passed the open count above: count again now this one is stored and withdraw
-      // it when the role is over the limit (red team R4 E04: 12 open questions from one role, limit 5). A question that stays
+      // it when the role is over the limit. A question that stays
       // saw at most the limit when it counted, and the last of those to count saw every other one that stays, so no more
       // than the limit can stay; at the same moment a few more than needed may be refused, and can simply be asked again.
       const openNow = await this._repo.listRequests({ proposalId: p.id, fromDept: input.fromDept, status: 'OPEN', kind: 'clarify' });
@@ -391,7 +400,7 @@ export class Intake {
       const dept = await this._actingDept(accountId, raw?.dept, (d) => this._reg.can(d, built.capability), `use ${tool.replaceAll('_', '-')}`);
       // Approve in advance (2026-11-09 flow optimisation): the person says the plan counts as approved by them when it meets
       // their department's conditions. Recorded for this round only; never for a department a person must confirm (Legal).
-      // Only a person in the panel approves in advance, and only a submit that goes through keeps it (red team r4-6: a refused
+      // Only a person in the panel approves in advance, and only a submit that goes through keeps it (a refused
       // agent submit left the advance approval behind, and it later became a final approval).
       const wantsAuto = caller?.channel === 'ui' && flagOn(raw?.autoApprove);
       const preKey = `preapprove:${built.proposalId}:${dept}`;
@@ -425,7 +434,7 @@ export class Intake {
   }
 
   /**
-   * A department asked again by a re-opened request says "what we sent still stands" (2026-12-01 review, P0-1). It is
+   * A department asked again by a re-opened request says "what we sent still stands" . It is
    * recorded and clears that department's to-do. It changes no requirement, plans nothing early and approves nothing:
    * the plan is still made when the window ends. A person of that department, in the panel, only.
    */
@@ -466,7 +475,7 @@ export class Intake {
       const fields = T.draftFields(input.kind, raw);
       const built = T.buildByKind(input.kind, { ...fields, proposalId: p.id, expectedVersion: 1 }, this._cfg.checks.map((c) => c.key)); // validate only
       if (typeof fields.rationale === 'string') fields.rationale = admitFreeText(fields.rationale.trim(), 'rationale').text;
-      // Only a suggestion that passed the quote check may say it came from a comment (red team R3 L30): a reason in that
+      // Only a suggestion that passed the quote check may say it came from a comment: a reason in that
       // form, or one naming a comment ref, is accepted only when it is the one the used draft (or one pre-filled under development 7.12.0) already has.
       const prior = await this._repo.getDraft(p.id, dept, input.kind);
       if (looksChecked(fields.rationale) && fields.rationale !== prior?.fields?.rationale) {
@@ -479,7 +488,7 @@ export class Intake {
         if (t.off || t.paused) throw new ConcordiaError(Codes.STATE_INVALID, `AI suggestions for ${this._reg.get(dept)?.name ?? dept} are ${t.off ? 'switched off' : 'paused'}, so assistants do not keep drafts for it; a person can fill the form in the Concordia panel`);
       }
       // A draft that only repeats what the department already sent is not kept: a save arriving just after the send would
-      // otherwise put the form back as if nothing had been sent (2026-12-01 review, P0-2). An older, different draft of
+      // otherwise put the form back as if nothing had been sent . An older, different draft of
       // the same kind goes with it, because the person has returned to what is on file.
       const onFile = (await this._repo.listConstraints(p.id)).find((x) => x.dept === dept);
       if (onFile && sameAsSent(onFile, built.constraints, input.kind, fields.rationale)) {
@@ -509,7 +518,7 @@ export class Intake {
       const accountId = this._requireCaller(caller);
       const input = S.parseDraftRef(raw);
       const dept = await this._actingDept(accountId, raw?.dept, (d) => this._reg.can(d, input.kind), `discard a ${input.kind.replaceAll('_', ' ')} draft`);
-      // Only a department that takes part in this proposal has drafts on it (red team suggestion, 2026-11-09).
+      // Only a department that takes part in this proposal has drafts on it.
       const p = await this._load(input.proposalId);
       this._requirePartOf(p, dept);
       const discarded = await this._repo.deleteDraft(input.proposalId, dept, input.kind);
@@ -616,7 +625,7 @@ export class Intake {
       const { proposalId } = S.parseProposalRef(raw);
       const dept = S.str(raw, 'dept', { max: 20 });
       // Braces are taken out BEFORE the free-text gate: removing them afterwards could join a split key or a split
-      // instruction back together past the filter (red team r4-1 E01/E02).
+      // instruction back together past the filter.
       const input = { ...raw, message: typeof raw?.message === 'string' ? raw.message.replace(/[{}]/g, '') : raw?.message };
       const message = S.str(input, 'message', { max: 600, free: true });
       const forDecision = dept === DECISION; // a request that waits for a person: those who can decide are reminded
@@ -655,7 +664,7 @@ export class Intake {
       const totalKey = totalNudgeKey(p.id);
       await this._claimSlot(totalKey, 0, MAX_REMINDERS_PER_PROPOSAL, accountId, `this proposal already sent ${MAX_REMINDERS_PER_PROPOSAL} reminders in total`);
       // Claimed before sending: of two people pressing at once only one sends. A failed claim gives the place in the
-      // total back (r5 red team NUDGE-FAIL-cooldown-cas: the total grew with no reminder sent).
+      // total back.
       let claimedCooldown = false;
       try {
         claimedCooldown = await this._repo.casSetting(key, before, { at: now, by: accountId }, accountId, now);
@@ -709,10 +718,10 @@ export class Intake {
       if (existing.length >= 100) throw new ConcordiaError(Codes.STATE_INVALID, 'at most 100 evidence links per proposal');
       if (existing.some((e) => e.check === input.check && e.url === input.url)) return { proposalId: p.id, check: input.check, dept, url: input.url, duplicate: true };
       // Atomic CAS counter prevents simultaneous calls from exceeding 100 links per proposal. A damaged counter reads as
-      // the links stored, not as an error (r5 red team EV-CORRUPT-null: a stored JSON null refused every attachment).
+      // the links stored, not as an error.
       const cntKey = evdCountKey(p.id);
       // The same link for the same check is claimed for the time one call takes: calls made at the same moment store it
-      // once (r5 red team EV-DUP: five parallel calls stored it five times).
+      // once.
       const sameKey = `evdu:${p.id}:${shortId(`${input.check}|${input.url}`)}`;
       await this._claimOnce(sameKey, accountId, 'this link is being attached at this moment; refresh to see it');
       try {
@@ -729,13 +738,13 @@ export class Intake {
         return { proposalId: p.id, check: input.check, dept, url: input.url, duplicate: true };
       }
       // The id comes from the proposal, the check and the link, so the store itself keeps one copy: a second write of the
-      // same link, from another function instance at the same moment, fails on the unique id (final review F5).
+      // same link, from another function instance at the same moment, fails on the unique id.
       const evId = evidenceId(p.id, input.check, input.url);
       const addedAt = this._clock();
       try {
         await this._repo.addEvidence({ id: evId, proposalId: p.id, check: input.check, dept, url: input.url, note: input.note, addedBy: accountId, addedAt });
       } catch (e) {
-        // A write that landed but answered with an error is a success, not a stray link (r5 red team EV-FAIL-add-after-write);
+        // A write that landed but answered with an error is a success, not a stray link;
         // the same id stored by another call is a duplicate.
         const stored = await this._repo.listEvidence(p.id).then((all) => all.find((x) => x.id === evId) ?? null).catch(() => null);
         if (stored && !(stored.addedBy === accountId && stored.addedAt === addedAt)) {
@@ -744,7 +753,7 @@ export class Intake {
         }
         const landed = Boolean(stored);
         if (!landed) {
-          // Not stored: the place is given back (red team R4 E06: 100 failed writes used up every place with nothing stored).
+          // Not stored: the place is given back.
           await this._releaseSlot(cntKey, accountId);
           await this._releaseSlot(sameKey, accountId);
           throw e;
@@ -766,13 +775,13 @@ export class Intake {
    */
   /**
    * A team change that is marked applied but whose conditions did not move (the store failed half way and could not be
-   * put back either): the moves are made now. Moves already made are left alone (r5 fault team scope_ack outage).
+   * put back either): the moves are made now. Moves already made are left alone (fault test, scope_ack).
    */
   async _healScope(p) {
     const rev = (await this._repo.listScopeRevisions(p.id)).find((r) => r.status === 'ACTIVE' && r.rev === p.scopeRev);
     if (!rev?.payload?.handover?.length) return false;
     // A change that landed (or was healed) is on the record: what a role sends afterwards is its own new requirement and is
-    // never moved again (review 2026-12-15, R4: the hourly check took it away).
+    // never moved again (the hourly check took it away).
     const events = await this._repo.listAudit(p.id);
     if (events.some((e) => (e.tool === 'scope_apply' || e.tool === 'scope_healed') && e.actor === 'system' && String(e.result ?? '').startsWith(`rev ${rev.rev}: `))) return false;
     // Not on the record: a role that sent its requirements after the change was decided keeps them as sent.
@@ -801,7 +810,7 @@ export class Intake {
     await this._syncLogged(proposalId, 'the sweeper');
   }
 
-  /** "Who is waiting" re-synced after a step; a failure is logged as ERROR (it used to be swallowed: outside review 2026-12-05). */
+  /** "Who is waiting" re-synced after a step; a failure is logged as ERROR (it used to be swallowed). */
   async _syncLogged(proposalId, where, opts) {
     await this._syncRequests(proposalId, opts).catch((e) => console.error(`ERROR request sync failed after ${where}: ${e?.message ?? e}`));
   }
@@ -853,12 +862,12 @@ export class Intake {
         resolvedAt: null,
       };
       // A department whose approval must come from a person (Legal) is not dropped or handed away by an agent on its own
-      // say-so: removing it would let the release commit without that person (red team 2026-11-09).
+      // say-so: removing it would let the release commit without that person.
       if (this._reg.humanConfirm(proposerDept) && plan.affected.includes(proposerDept) && caller?.channel !== 'ui') {
         throw new ConcordiaError(Codes.FORBIDDEN, `a change that removes or hands over ${proposerDept} must be made by a person in ${proposerDept} in the Concordia panel`);
       }
       const needAck = plan.affected.filter((d) => d !== proposerDept);
-      // The attempt is counted atomically before it is stored (red team R4 B8: 20 parallel calls stored 30 attempts).
+      // The attempt is counted atomically before it is stored.
       const scKey = scopeCountKey(p.id);
       await this._claimSlot(scKey, allRevs.length, MAX_SCOPE_ATTEMPTS, accountId, `this proposal already had ${MAX_SCOPE_ATTEMPTS} team-change attempts (including refused or expired ones); ask a person to escalate it from the panel`);
       const storeRev = async () => {
@@ -878,7 +887,7 @@ export class Intake {
       try { paused = await this._repo.updateProposal(p.id, input.expectedVersion, { state: States.SCOPE_PENDING }); } catch (e) { await this._releaseSlot(scKey, accountId); throw e; }
       const summary = this._scopeWords({ add: input.add, remove: input.remove, moves: plan.moves, reason: input.reason });
       // After the pause, the revision and every answer request are stored, or the pause is undone: a proposal waiting on a
-      // revision nobody was asked about could only be freed by the deadline (r5 red team SCOPE-FAIL-*, fault team scope_propose).
+      // revision nobody was asked about could only be freed by the deadline.
       // The answer requests go first and the revision last: a refused call leaves no revision behind, only requests it
       // closes again (the revision is what counts as an attempt).
       const asked = [];
@@ -900,7 +909,7 @@ export class Intake {
           resolvedBy: null,
           answer: null,
           });
-          if (made === false) throw new Error(`the answer request for ${dept} was not created`); // r5 fault team: =false was not checked
+          if (made === false) throw new Error(`the answer request for ${dept} was not created`); // fault test: =false was not checked
           asked.push(reqId);
         }
         await this._repo.createScopeRevision(rev);
@@ -931,7 +940,7 @@ export class Intake {
       const open = asked.filter((r) => r.status === 'OPEN');
       const waiting = new Set(open.map((r) => r.toDept));
       // A department that already said yes to this change, while it still waits, may say yes again: that finishes a change
-      // whose apply failed after the answer was stored (r5 fault team scope_ack: the retry was refused, nobody could finish it).
+      // whose apply failed after the answer was stored (fault test: the retry was refused, nobody could finish it).
       const saidYes = new Set(asked.filter((r) => r.status === 'DONE' && r.answer === 'ack').map((r) => r.toDept));
       const dept = await this._actingDept(accountId, input.dept, (d) => waiting.has(d) || (input.decision === 'ack' && saidYes.has(d)), 'answer this scope change');
       if (this._reg.humanConfirm(dept) && caller.channel !== 'ui') {
@@ -956,7 +965,7 @@ export class Intake {
       }
       // From here on any failure asks this department again while the change still waits, so the answer can be given once
       // more; before, only a failed apply did, and a failed read left the change waiting on an answer nobody could give
-      // (r5 fault team scope_ack: retry refused with E_NOT_DEPT_MEMBER).
+      // (fault test: retry refused with E_NOT_DEPT_MEMBER).
       const reask = async () => {
         if (mine.status !== 'OPEN') return; // the yes was given before and stays given
         const waiting = await this._repo.listScopeRevisions(p.id).then((rs) => rs.find((x) => x.id === rev.id)?.status === 'PROPOSED').catch(() => true);
@@ -1052,7 +1061,7 @@ export class Intake {
       await this._repo.setScopeRevisionStatus(rev.id, 'ACTIVE', 'PROPOSED', { resolvedAt: null });
       throw e;
     }
-    // The conditions move all or nothing (red team r4-5 P1-2: a failed write left the revision applied, the check deleted
+    // The conditions move all or nothing (before this, a failed write left the revision applied, the check deleted
     // from its old owner and never given to the new one). The new owners are written before the old ones are cleared;
     // if any step fails, every touched department gets its conditions back, the request and the revision go back to
     // waiting, and the caller sees an error it can retry.
@@ -1091,7 +1100,7 @@ export class Intake {
       throw new ConcordiaError(Codes.INTERNAL, 'the team change could not be applied, so nothing changed; try again');
     }
     // Applied from here on: marking older changes superseded is housekeeping, and its failure is logged, not reported as a
-    // failed change (r5 fault team scope_ack: E_INTERNAL with the change applied).
+    // failed change (fault test: E_INTERNAL with the change applied).
     try {
       for (const old of await this._repo.listScopeRevisions(p.id)) {
         if (old.status === 'ACTIVE' && old.id !== rev.id) await this._repo.setScopeRevisionStatus(old.id, 'ACTIVE', 'SUPERSEDED', { resolvedAt: now });
@@ -1158,7 +1167,7 @@ export class Intake {
    */
   async _syncRequests(proposalId, { terminalStatus = 'CANCELLED' } = {}) {
     if (!proposalId) return;
-    // It cancels requests, so it reads the proposal fresh, never this call's cached copy (red team r4-4 P1-1: a cached
+    // It cancels requests, so it reads the proposal fresh, never this call's cached copy (before this, a cached
     // COLLECTING with fresh requests cancelled a new team-change question and left the request stuck).
     forgetCallCache();
     const p = await this._repo.getProposal(proposalId);

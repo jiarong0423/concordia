@@ -1,5 +1,5 @@
 /**
- * Polling cost (G57). The panel asks a two-query "version" question every few seconds and loads the whole board only
+ * Polling cost. The panel asks a two-query "version" question every few seconds and loads the whole board only
  * when it changed; the board itself re-verifies an audit chain only when that chain changed (or a minute passed).
  * Counts real SQL statements on the SQL repository.
  */

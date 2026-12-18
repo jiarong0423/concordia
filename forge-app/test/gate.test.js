@@ -1,5 +1,5 @@
 /**
- * G39: the Jira workflow validators ask Concordia whether an issue may move on (for example to Done), and a proposal
+ * the Jira workflow validators ask Concordia whether an issue may move on (for example to Done), and a proposal
  * can be withdrawn so that it never holds an issue up forever. The validators answer in Jira's shape
  * ({ result, errorMessage }); when Concordia cannot check, the transition is blocked with a message (fails closed).
  */

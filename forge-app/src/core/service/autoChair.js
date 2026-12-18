@@ -1,7 +1,7 @@
 /**
- * The AI chair through Forge LLMs (owner ruling 2026-12-18). One part of ConcordiaService; `this` is the service.
+ * The AI chair through Forge LLMs. One part of ConcordiaService; `this` is the service.
  *
- * Rovo first (owner ruling 2026-12-18): the convener calls up the Rovo chair agent, an isolated role that reads only this meeting and
+ * Rovo first: the convener calls up the Rovo chair agent, an isolated role that reads only this meeting and
  * its handovers. Only when no board has come ROVO_FIRST_MS after the chair's turn began (nobody is waited for and someone has spoken,
  * or before round 1 when the convener left the kind to it) does the app call Forge LLMs, once, when an open panel asks (runChair). What the model writes goes through chairMeeting exactly like a board from the convener's own assistant, so every rule of the
  * chair is checked by the server, not by the model: a board that loses a statement is refused. Nothing here approves anything.
@@ -11,21 +11,22 @@
  *
  * Cost (Forge LLMs pricing page, read 2026-12-18): the developer pays, with no free allowance. claude-sonnet-5-5 is 20 credits per
  * 1M tokens each way, at $0.10 per input credit and $0.50 per output credit: $2 per 1M input tokens and $10 per 1M output tokens.
- * The owner set a budget of $2 a day (2026-12-18), counted per site in UTC days: storage is per installation, so the platform's own
- * cap of $1 an hour for the whole app (changelog 2026-12-16) is what bounds all sites together.
+ * The budget is $2 a day, counted per site in UTC days: storage is per installation, so the platform's own
+ * cap of $1 an hour for the whole app (same pricing page, "Hourly usage quota") is what bounds all sites together.
  */
 import { ConcordiaError, Codes } from '../errors.js';
 import * as S from '../schema.js';
+import { asText } from './shared.js';
 import { AI_CHAIR, MEETING_NOTE, stancesOf, NEEDS_TEXT, STAYS_OPEN, turnOf, inSetup, roundsOver, roundOf, waitingFor, timeUp, inTurns, turnsOf, overTime, endsAtOf, mustName, standing, meetingKey } from '../meetingModel.js';
 
 export const LLM_MODEL = 'claude-sonnet-5-5';
 /** USD per 1M tokens, input and output (Forge LLMs pricing page, 2026-12-18). */
 export const LLM_PRICE = Object.freeze({ 'claude-sonnet-5-5': Object.freeze({ in: 2, out: 10 }) });
-/** The owner's budget (2026-12-18): at most this many USD of model calls a UTC day on one site. */
+/** The daily budget: at most this many USD of model calls a UTC day on one site. */
 export const LLM_DAY_BUDGET_USD = 2;
 export const LLM_MAX_TOKENS = 1500;
 export const AUTO_LABEL = 'AI chair (Forge LLM)';
-/** Rovo first: how long the Forge LLM waits for the Rovo chair (or MCP) after the chair's turn began (owner ruling 2026-12-18). */
+/** Rovo first: how long the Forge LLM waits for the Rovo chair (or MCP) after the chair's turn began. */
 export const ROVO_FIRST_MS = 120_000;
 const dayKey = (ms) => `llm:spend:${new Date(ms).toISOString().slice(0, 10)}`;
 const lockKey = (p, n, round) => `llm:lock:${meetingKey(p, n).slice(4)}:${round}`;
@@ -52,7 +53,7 @@ export function jsonIn(text) {
   const from = s.indexOf('{'), to = s.lastIndexOf('}');
   if (from < 0 || to <= from) throw new Error('the model wrote no JSON object');
   const arr = s.indexOf('[');
-  if (arr >= 0 && arr < from) throw new Error('the model wrote a JSON array, not one object'); // red team 2026-12-18
+  if (arr >= 0 && arr < from) throw new Error('the model wrote a JSON array, not one object');
   return JSON.parse(s.slice(from, to + 1));
 }
 
@@ -86,7 +87,7 @@ export class AutoChair {
     const out = { proposalId: p.id, meeting: m.n, seat: role };
     if (!this._autoChairOn()) return { ...out, ran: false, why: 'off' };
     if ((await this._llmSpent(now)) >= LLM_DAY_BUDGET_USD) return { ...out, ran: false, why: 'budget', next: `Today's budget for the app's AI ($${LLM_DAY_BUDGET_USD}) is used up: this seat says nothing this turn.` };
-    // One call a turn; the lock runs out like the chair's, so a call that died does not silence the seat (red team 2026-12-18).
+    // One call a turn; the lock runs out like the chair's, so a call that died does not silence the seat.
     const key = `llm:lock:${meetingKey(p, m.n).slice(4)}:${roundOf(m)}:${role}`;
     const heldRaw = await this._repo.getSettingRaw(key);
     const held = heldRaw === null ? null : JSON.parse(heldRaw);
@@ -103,7 +104,7 @@ export class AutoChair {
         `Your seat note: ${JSON.stringify({ youAre: brief.youAre, standFor: brief.standFor, task: brief.task, limits: brief.limits })}`,
         `Answer with one JSON object only: {"stance": one of ${stances.join(', ')}, "text": at most 300 characters${stances.some((x) => STAYS_OPEN.has(x)) ? ', "fix": how to fix it, at most 160 characters, needed for condition and concern' : ''}}. ${[...NEEDS_TEXT].join(' and ')} need text. Say what your handover asks when it fits the topic; if it has nothing for this topic, answer pass. Never approve anything.`,
       ].join('\n');
-      // The PM's summary, the seat label and the handover are data in the user message, never the system prompt (red team 2026-12-18).
+      // The PM's summary, the seat label and the handover are data in the user message, never the system prompt.
       const messages = [{ role: 'system', content: system }, { role: 'user', content: JSON.stringify({ topic: m.topic, round: roundOf(m), seatLabel: brief.seatLabel ?? null, handover: d.note, board: (m.boards ?? []).at(-1) ?? null, said }) }];
       const res = await this._llmCall(now, messages, 600);
       if (!res) return { ...out, ran: false, why: 'budget', next: `Today's budget for the app's AI ($${LLM_DAY_BUDGET_USD}) is used up: this seat says nothing this turn.` };
@@ -146,7 +147,7 @@ export class AutoChair {
   }
 
   /**
-   * One model call within the day's budget (red team 2026-12-18): the worst case is reserved before the call, so calls at once can
+   * One model call within the day's budget: the worst case is reserved before the call, so calls at once can
    * never pass $2 together; after it the reservation becomes the reported cost (kept whole when the usage is not believable), and a
    * call that throws costs nothing and gives it back. Returns null when the budget has no room for the call.
    */
@@ -173,17 +174,17 @@ export class AutoChair {
       const { proposalId } = S.parseProposalRef(raw);
       const p = await this._load(proposalId);
       await this._requireParticipant(p, accountId);
-      const n = Number(raw?.meeting);
+      const n = Number(asText(raw?.meeting, 'meeting').trim() || NaN); // an object in this field is a refusal naming it, not an internal error
       if (!Number.isInteger(n) || n < 1) throw new ConcordiaError(Codes.SCHEMA, '`meeting` is the number of the meeting');
       const now = this._clock();
       const m = await this._repo.getSetting(meetingKey(p, n));
-      // A seat whose person sent the app's own delegate speaks in its turn first (owner ruling 2026-12-18: built-in delegate).
+      // A seat whose person sent the app's own delegate speaks in its turn first.
       const seat = this._seatDue(m, now);
       if (seat) return this._delegateOnce(p, m, seat, now, accountId);
       const due = this._chairDue(m, now);
       if (!due) return { proposalId: p.id, meeting: n, ran: false, why: 'nothing is due' };
       if (!this._autoChairOn()) return { proposalId: p.id, meeting: n, ran: false, why: 'off', next: 'The AI chair does not run by itself here: the convener calls it up through Rovo or MCP.' };
-      // Rovo first, but never past the end of the meeting's time (owner ruling 2026-12-18).
+      // Rovo first, but never past the end of the meeting's time.
       const rovoUntil = Math.min(this._chairDueSince(m, due, now) + ROVO_FIRST_MS, endsAtOf(m) ?? Infinity);
       if (now < rovoUntil) return { proposalId: p.id, meeting: n, ran: false, why: 'rovo_first', retryAt: rovoUntil };
       const spent = await this._llmSpent(now);
@@ -209,7 +210,7 @@ export class AutoChair {
   async _chairOnce(p, m, due, now) {
     const brief = this._briefFor(AI_CHAIR, 'assistant', m, { reader: m.openedBy });
     const said = m.turns.map((t, i) => ({ n: i + 1, round: t.round ?? 1, role: t.role, stance: t.stance, text: t.aside ? '' : t.text, ...(t.fix && !t.aside ? { fix: t.fix } : {}), ...(t.replyTo ? { replyTo: t.replyTo } : {}), ...(t.aside ? { setAside: true } : {}) }));
-    // Only this meeting and its handovers: the chair is an isolated role with no memory of its own (owner ruling 2026-12-18).
+    // Only this meeting and its handovers: the chair is an isolated role with no memory of its own.
     const data = { topic: m.topic, doneWhen: m.doneWhen, kind: m.kind ?? null, round: inSetup(m) ? 0 : roundOf(m), seats: m.roles, rules: m.rules ?? [], handovers: brief.handovers ?? [], mustName: inSetup(m) ? [] : mustName(m), stillStanding: inSetup(m) ? [] : standing(m), said };
     const system = [
       'You are the AI chair of a meeting in Concordia, a Jira app. You keep order and write the board; you give no view and no vote, and you approve nothing.',

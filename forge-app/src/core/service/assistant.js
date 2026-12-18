@@ -18,10 +18,10 @@ export const suggestCountKey = (proposalId) => `sgCount:${shortId(proposalId)}`;
 export const suggestPrefix = (p) => `${SUGGEST_PREFIX}${p.issueKey}:${shortId(p.id)}:`;
 export const suggestionKey = (p, suggestionId) => `${suggestPrefix(p)}${suggestionId}`;
 export const newSuggestionId = () => `sug_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
-// Limits (decided 2026-11-22, C19; red team R3 L31, R4 L34): per department at most 10 waiting from its own assistants and
+// Limits: per department at most 10 waiting from its own assistants and
 // 10 from everyone else together (10 per suggester), and 40 refusal records per proposal (room for re-suggesting while keeping one board read small); a quote is
 // At least 6 letters or digits in any script, at most 300 characters. The server checks sentence boundaries, so the minimum
-// only stops empty quotes: "No pen test." has 9, a short Chinese sentence such as 「需要滲透測試。」 has 6 (red team R9 P2: the
+// only stops empty quotes: "No pen test." has 9, a short Chinese sentence such as  has 6 (the
 // old 12-character minimum refused whole Chinese sentences, where one character is about one English word).
 export const MAX_WAITING_OWN = 10;
 export const MAX_WAITING_OUTSIDE = 10;
@@ -55,12 +55,12 @@ export const CHECK_WORDS = Object.freeze({
   launch_announcement: /\bannounc/i, support_readiness: /\bsupport\b|help articles?/i,
   content_review: /\bcross[\s-]*review|\bcontent review/i, final_cut_review: /\bfinal cut\b/i, subtitle_proofread: /\bsubtitles?\b|\bcaptions?\b/i,
 });
-// A quote with any of these words is left to a person (red team R2 L16: a window of a few words before the condition missed
+// A quote with any of these words is left to a person (a window of a few words before the condition missed
 // "not ... at any point ... a pen test"). Refusing costs nothing but a manual entry; accepting a reversed condition would not.
 export const NEGATION = /\b(?:not|no|never|without|skip|skipping|nor|none|neither|cannot|can't|cant|don't|dont|doesn't|doesnt|didn't|won't|wont|isn't|isnt|aren't|arent|needn't|unnecessary|optional|waive|waived|exempt|exempted|drop|dropped|excluded?|except|unless|instead|already|ago|no longer|unneeded|forgo|forgone|cancel(?:l?ed)?|skipped|removed|n\/a|not applicable|out of scope|omit(?:ted)?|defer(?:red)?|postpone(?:d)?|redundant|overkill|off the table|already done|been done|completed|done already|at most|less than|fewer than|up to|if|only if|provided|in case|depending|maybe|might|perhaps|possibly)\b|n't\b|不|沒|没|無須|无须|免|毋須|非必要/i;
 export const NUMBER_WORDS = Object.freeze({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 });
 /**
- * Hour counts a sentence states, only with a unit (red team R2 L16: "24 minutes" counted as 24 hours): "24 hours", "24h",
+ * Hour counts a sentence states, only with a unit: "24 hours", "24h",
  * "twenty-four hours", "a day" / "two days" (x 24), "a week" (x 168).
  */
 export function hoursIn(q) {
@@ -80,7 +80,7 @@ export function hoursIn(q) {
   return out;
 }
 /**
- * How well the quote states the condition: a HINT shown to the person, never a reason to refuse (red team R3 diagnosis:
+ * How well the quote states the condition: a HINT shown to the person, never a reason to refuse (
  * word rules cannot prove what a sentence means, and every round found a new way around them). Warnings: a negation or
  * hedge anywhere (not, no, unless, already, at most, 不, 免...), a question, a number of hours not stated with a unit, or
  * condition words not found. Shown on the suggestion card; nothing is ever put into a draft without a person.
@@ -116,24 +116,23 @@ export const TRUST_HISTORY = 20;
 /**
  * Sentences already counted per scope (11 characters each, ~14 bytes in JSON): 1500 is ~21 KB, well inside settings.v TEXT
  * (65,535 bytes, sqlSchema.js v021); a scope reaching L2 needs 30. TRUST_RECORD_MAX_BYTES is checked before every write and
- * trims the oldest sentences first (red team R5 L41: 2000 longer keys reached 77,629 bytes).
+ * trims the oldest sentences first.
  */
 export const TRUST_EVIDENCE_KEPT = 1500;
 export const TRUST_RECORD_MAX_BYTES = 60_000;
 export const TRUST_PAUSED_FOR_KEPT = 100;
 /** Letters and digits of every script, NFKC and lower case: punctuation, spacing and case do not change a sentence's key. */
 export const lettersOf = (t) => normText(t).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');
- // vowel signs kept (R10 P2: Hindi, Thai)
-// By the sentence's text only, not the comment: the same sentence posted again in another comment counts once (red team R5
-// L39). 10 hex characters keep a long record small (L41). Every script is kept, vowel signs included (R10 P2: Hindi and Thai), so two different Chinese sentences are two
-// keys (red team R9 L60: an ASCII-only key gave every Chinese sentence the same one). Look-alike variants of one sentence
-// are different keys; each proposal still counts once and proposals the sender opened earn nothing (L58, accepted P2).
+ // vowel signs kept (Hindi, Thai)
+// By the sentence's text only, not the comment: the same sentence posted again in another comment counts once. 10 hex characters keep a long record small. Every script is kept, vowel signs included (Hindi and Thai), so two different Chinese sentences are two
+// keys. Look-alike variants of one sentence
+// are different keys; each proposal still counts once and proposals the sender opened earn nothing.
 export const sentenceKeys = (quote) => sentencesOf(quote).map((q) => `s${createHash('sha256').update(lettersOf(q)).digest('hex').slice(0, 10)}`);
 export const SUGGEST_KINDS = Object.freeze(['release_window', 'required_checks', 'review_requirement']);
 export const trustKey = (scope) => `${TRUST_PREFIX}${scope.sample ? `s:${shortId(scope.sample)}:` : ''}${scope.dept}:${scope.kind}`;
-// Version of the scoring rules a record was counted under. 2 = design decision "Direction 1" (2026-11-23): −3 only for a
+// Version of the scoring rules a record was counted under. 2 = the "Direction 1" rules: −3 only for a
 // never-issued ref. A record counted under older rules (development 7.12.0) restarts its score, samples and level; a
-// person's off switch, a pause and the history stand (red team R11 L67).
+// person's off switch, a pause and the history stand.
 export const TRUST_RULES = 2;
 export const trustRecord = (raw) => {
   const base = { score: 0, samples: 0, passed: 0, failed: 0, level: 0, paused: false, off: false, pausedFor: [], history: [], rules: TRUST_RULES };
@@ -163,11 +162,10 @@ export class Assistant {
   /**
    * An assistant (or an MCP client) suggests a department's condition it found in an issue comment. Concordia re-reads
    * the issue's comments as the caller and accepts the suggestion only when (1) the quote is one or more WHOLE sentences of
-   * the comment it names, word for word, and (2) the condition is stated in that quote and not negated there (red team
-   * R1, 2026-11-22: a fragment of a sentence could turn "do not need a pen test" into "need a pen test"). A suggestion is
+   * the comment it names, word for word, and (2) the condition is stated in that quote and not negated there (a fragment of a sentence could turn "do not need a pen test" into "need a pen test"). A suggestion is
    * stored apart from submissions and drafts: it counts for nothing until someone in that department uses it and sends it.
-   * Scoring (§1B no. 7) is credited only when a person of that department reviews the suggestion (uses and sends it, or
-   * dismisses it), so nobody can raise a department's AI level without that department (red team R1 L01).
+   * Scoring is credited only when a person of that department reviews the suggestion (uses and sends it, or
+   * dismisses it), so nobody can raise a department's AI level without that department.
    */
   suggestConditions(caller, raw) {
     return this._run('suggest_conditions', caller, raw, async () => {
@@ -202,16 +200,15 @@ export class Assistant {
       let sameKey = null; // the claim on this very sentence: kept while the suggestion is kept
       try {
       const kept = existing.filter((x) => x.status !== 'rejected');
-      // Limits on suggestions still waiting for a person, per department and per suggester in that department (red team R3
-      // L31: one proposal-wide limit let someone outside a department fill it and block the department's own assistant).
-      // The department's own assistants and everyone else have separate room, so outsiders can never block the department
-      // (red team R4 L34: two outsiders with 10 each filled one shared pool of 20).
+      // Limits on suggestions still waiting for a person, per department and per suggester in that department (with
+      // one proposal-wide limit, someone outside a department could fill it and block the department's own assistant).
+      // The department's own assistants and everyone else have separate room, so outsiders can never block the department.
       const own = (await this._deptsOf(accountId)).has(dept);
       const waiting = existing.filter((x) => ['open', 'prefilled', 'adopted'].includes(x.status) && x.dept === dept && Boolean(x.own) === own);
       const deptFull = `${this._reg.get(dept)?.name ?? dept} already has ${own ? MAX_WAITING_OWN : MAX_WAITING_OUTSIDE} suggestions waiting from ${own ? 'its own assistants' : partyWords(this._reg, 'outside the department')}; they must use or dismiss some first`;
       if (waiting.length >= (own ? MAX_WAITING_OWN : MAX_WAITING_OUTSIDE)) throw new ConcordiaError(Codes.STATE_INVALID, deptFull);
       if (waiting.filter((x) => x.by === accountId).length >= MAX_WAITING_PER_SUGGESTER) throw new ConcordiaError(Codes.STATE_INVALID, `you already have ${MAX_WAITING_PER_SUGGESTER} suggestions waiting for ${this._reg.get(dept)?.name ?? dept}`);
-      // The same limits claimed atomically, so a burst cannot pass them (red team r4-4 P1-5: 12 or 20 waiting with a cap of 10).
+      // The same limits claimed atomically, so a burst cannot pass them.
       waitKeys.push(`sgw:${shortId(`${p.id}:${dept}:${own ? 'own' : 'out'}`)}`);
       await this._claimOpenSlot(waitKeys[0], waiting.length, own ? MAX_WAITING_OWN : MAX_WAITING_OUTSIDE, accountId, deptFull).catch((e) => { waitKeys.pop(); throw e; });
       waitKeys.push(`sgw:${shortId(`${p.id}:${dept}:${accountId}`)}`);
@@ -226,14 +223,14 @@ export class Assistant {
           kept_ = true;
         }
         console.warn(`WARN suggestion refused on ${p.id} for ${dept}: ${reason}`);
-        // Design decision 2026-11-22 (red team R9 diagnosis, direction 1): −3 only for what can be proved made up, a comment
+        // Design decision 2026-11-22: −3 only for what can be proved made up, a comment
         // ref Concordia never handed out. A quote that does not match its comment is refused without a score, whatever the
         // script or the kind of difference: deciding "only the formatting differs" has no closed boundary and anyone who can
-        // comment can steer it (R3 L28, R7 L50/L54, R8 L56, R9 L59). A refused quote never reaches the department.
+        // comment can steer it. A refused quote never reaches the department.
         if (reason === 'ref-never-issued') {
           if (own) await this._trustEvent(caller, p, scope, { delta: TRUST.fabricated, why: `comment ref ${commentRef} was never handed out`, checked: 'failed', pause: 'scope' });
           // Someone outside the department: their assistant is paused and the miss is counted apart; the department's own
-          // score and level are not touched, so several outside accounts cannot lower it (red team R2 L17).
+          // score and level are not touched, so several outside accounts cannot lower it.
           else await this._mutateTrust(caller, p, scope, (t) => ({ ...t, outsideFailed: (t.outsideFailed ?? 0) + 1, pausedFor: [...new Set([...(t.pausedFor ?? []), accountId])] }), () => ({ delta: 0, why: `${partyWords(this._reg, 'an assistant outside the department used comment ref')} ${commentRef}, which was never handed out; that assistant is paused` }));
         }
         throw new ConcordiaError(Codes.QUOTE_UNVERIFIED, check.message, { commentRef });
@@ -244,7 +241,7 @@ export class Assistant {
       const same = existing.find((x) => ['open', 'prefilled', 'adopted'].includes(x.status) && x.dept === dept && x.kind === input.kind && x.commentRef === commentRef && x.quoteHash === qh);
       if (same) return { proposalId: p.id, suggestionId: same.id, dept, kind: input.kind, status: same.status, verified: true, duplicate: true };
       // The same sentence for the same department is claimed for the time one call takes, so calls made at the same moment
-      // store it once (r5 red team SG-DUP: five parallel calls left four duplicates). Given back only if nothing was kept.
+      // store it once. Given back only if nothing was kept.
       sameKey = `sgq:${shortId(`${p.id}|${dept}|${input.kind}|${commentRef}|${qh}`)}`;
       await this._claimOnce(sameKey, accountId, 'the same suggestion is being made at this moment; refresh to see it').catch((e) => { sameKey = null; throw e; });
       // Read again under the claim: a call that finished a moment ago may already have stored this very sentence.
@@ -252,12 +249,12 @@ export class Assistant {
       const sameNow = (await this._suggestionsOf(p)).find((x) => ['open', 'prefilled', 'adopted'].includes(x.status) && x.dept === dept && x.kind === input.kind && x.commentRef === commentRef && x.quoteHash === qh);
       if (sameNow) return { proposalId: p.id, suggestionId: sameNow.id, dept, kind: input.kind, status: sameNow.status, verified: true, duplicate: true };
       const id = newSuggestionId();
-      const shown = admitFreeText(normText(quote), 'quote').text; // personal data masked; the raw sentence is not kept (red team R1 L14)
+      const shown = admitFreeText(normText(quote), 'quote').text; // personal data masked; the raw sentence is not kept
       const rec = { id, ...base, own, status: 'open', fields, expect, quote: shown, quoteHash: qh, sentences: sentenceKeys(quote), commentAt: check.at, warnings: grounding.warnings };
       await this._repo.setSetting(`${suggestPrefix(p)}${id}`, rec, accountId, this._clock());
       kept_ = true;
       // Safety net for the race the claims leave: count again now that this one is stored and take it back when over a
-      // waiting limit (red team r4-4 P1-5). A taken-back record is removed, so it neither waits nor counts in the total.
+      // waiting limit. A taken-back record is removed, so it neither waits nor counts in the total.
       forgetCallCache();
       const nowWaiting = (await this._suggestionsOf(p)).filter((x) => ['open', 'prefilled', 'adopted'].includes(x.status) && x.dept === dept && Boolean(x.own) === own);
       if (nowWaiting.length > (own ? MAX_WAITING_OWN : MAX_WAITING_OUTSIDE) || nowWaiting.filter((x) => x.by === accountId).length > MAX_WAITING_PER_SUGGESTER) {
@@ -265,9 +262,9 @@ export class Assistant {
         throw new ConcordiaError(Codes.STATE_INVALID, deptFull);
       }
       // L1 and up: the suggestion goes straight into that department's draft; a person there still checks it and sends it.
-      // Only the department's own assistant may fill its draft (red team R2 L17); others' suggestions wait for a person there.
+      // Only the department's own assistant may fill its draft; others' suggestions wait for a person there.
       // A suggestion with a warning (negation, question, words not found) always waits for a person.
-      // Design decision 2026-11-22 (red team R6 diagnosis): nothing is put into a draft automatically at any level; L1 shows the
+      // Design decision 2026-11-22: nothing is put into a draft automatically at any level; L1 shows the
       // suggestion first with one-click use, L2 adds "Use all". Every draft is made by a person pressing a button.
       return { proposalId: p.id, suggestionId: id, dept, kind: input.kind, status: 'open', verified: true, level: `L${trust.level}`, ...(grounding.warnings.length ? { warnings: grounding.warnings } : {}), note: `Shown to ${this._reg.get(dept)?.name ?? dept} ${partyWords(this._reg, 'in the Concordia panel. It counts only if someone in that department uses it and sends it.')}` };
       } finally {
@@ -343,7 +340,7 @@ export class Assistant {
     try {
       await this._repo.upsertDraft({ proposalId: p.id, dept, kind: rec.kind, fields, updatedBy: accountId, updatedAt: this._clock() });
     } catch (e) {
-      // The draft was not written: the suggestion goes back to open, so it can be used again (r5 fault team adopt: it stayed
+      // The draft was not written: the suggestion goes back to open, so it can be used again (fault test: it stayed
       // "adopted" with no draft and could not be used again).
       await this._moveSuggestion(p, rec.id, ['adopted'], { status: 'open', adoptedBy: null, adoptedAt: null }, accountId).catch((e2) => console.error(`ERROR suggestion ${rec.id} could not be put back after a failed draft write: ${e2?.message ?? e2}`));
       throw e;
@@ -360,7 +357,7 @@ export class Assistant {
       if (!(await this._moveSuggestion(p, rec.id, ['open'], { status: 'dismissed', dismissedBy: accountId, dismissedAt: this._clock() }, accountId))) throw new ConcordiaError(Codes.STATE_INVALID, 'this suggestion was already handled');
       let t;
       try {
-        // Suggestions from outside the department never move its record, either way (red team R4 L35: outsiders' suggestions,
+        // Suggestions from outside the department never move its record, either way (outsiders' suggestions,
         // dismissed, lowered the department's level). They are counted apart.
         t = rec.own === false
           ? await this._mutateTrust(caller, p, await this._scopeOf(p, dept, rec.kind), (x) => ({ ...x, outsideDismissed: (x.outsideDismissed ?? 0) + 1 }), () => ({ delta: 0, why: partyWords(this._reg, 'a person did not use a suggestion from outside the department (not scored)') }))
@@ -377,7 +374,7 @@ export class Assistant {
    * The sample (no Rovo needed): three suggestions taken from built-in sample comments, marked as samples so they are
    * never mistaken for an assistant's work and never counted in the measurements. Each sample proposal gets its own
    * starting records (so a second sample shows the same moves), and only this call marks a proposal as a sample: a title
-   * alone does not (red team R1 L06). Only the administrator who opened the sample proposal, once.
+   * alone does not. Only the administrator who opened the sample proposal, once.
    */
   seedSampleSuggestions(caller, raw) {
     return this._run('seed_sample_suggestions', caller, raw, async () => {
@@ -413,7 +410,7 @@ export class Assistant {
 
   /**
    * Turn AI suggestions for one department and kind of condition on or off (someone in that department, or an
-   * administrator). Turning them on also lifts a pause that a made-up quote caused; the level stays where it is (L0).
+   * administrator). Turning them on also lifts a pause that a made-up quote caused; the level stays where it is.
    */
   setAiSuggestions(caller, raw) {
     return this._run('set_ai_suggestions', caller, raw, async () => {
@@ -448,11 +445,11 @@ export class Assistant {
 
   /**
    * Read-modify-write of one scope's record with compare-and-set, retried: two calls at the same moment can no longer
-   * lose a −3 or a pause (red team R1 L03). Writes the change to the proposal's audit trail.
+   * lose a −3 or a pause. Writes the change to the proposal's audit trail.
    */
   async _mutateTrust(caller, p, scope, change, describe) {
     const key = trustKey(scope);
-    // Calls in this function instance queue per record (red team R2 L18: 25 at once exhausted the retries); compare-and-set
+    // Calls in this function instance queue per record; compare-and-set
     // with a short random back-off still guards against other instances.
     this._trustLocks ??= new Map();
     const prev = this._trustLocks.get(key) ?? Promise.resolve();
@@ -491,9 +488,9 @@ export class Assistant {
   }
 
   /**
-   * One scored event (§1B no. 7): the score moves, then the level is recomputed. A made-up quote from the department's own
+   * One scored event: the score moves, then the level is recomputed. A made-up quote from the department's own
    * assistant pauses the scope and drops it to L0 at once; one from someone outside the department pauses that person's
-   * assistant only (so nobody outside can switch a department's AI off; red team R1 L04) and costs the scope its −3.
+   * assistant only and costs the scope its −3.
    * Otherwise a level falls at once when the record no longer supports it and rises one step at a time. Legal (a department
    * a person must confirm) never goes above L1.
    */
@@ -501,8 +498,8 @@ export class Assistant {
     const cap = this._reg.humanConfirm(scope.dept) ? 1 : 2;
     let counted = false; // false when the evidence had already counted and nothing was recorded
     const out = await this._mutateTrust(caller, p, scope, (t) => {
-      // The same sentence of the same comment counts once in a scope, however often it is suggested and sent (red team R3
-      // L29: one person repeating one sentence reached L2).
+      // The same sentence of the same comment counts once in a scope, however often it is suggested and sent (before
+      // this, one person repeating one sentence reached L2).
       const credited = new Set(t.credited ?? []);
       if (evidence && evidence.some((e) => credited.has(e))) return null; // this proposal (or sentence) already counted
       const next = { ...t, score: t.score + delta, pausedFor: [...(t.pausedFor ?? [])], ...(evidence ? { credited: [...credited, ...evidence.filter((e) => !credited.has(e))].slice(-TRUST_EVIDENCE_KEPT) } : {}) };
@@ -519,17 +516,17 @@ export class Assistant {
 
   /**
    * After a department sends its conditions (any submit path): each suggestion it used (or had pre-filled under development 7.12.0) is scored by how
-   * much of it was sent: all of it +1 +2, part of it +1 +1, none of it +1 −1 (red team R1 L09). A condition from a
-   * suggestion that the department replaces in the same round, before any re-plan, was wrong: −2 (L10).
+   * much of it was sent: all of it +1 +2, part of it +1 +1, none of it +1 −1. A condition from a
+   * suggestion that the department replaces in the same round, before any re-plan, was wrong: −2.
    */
   async _scoreSubmission(caller, p, dept, constraints) {
     const all = await this._suggestionsOf(p);
     const sent = new Set(constraints.map(canonConstraint));
     const sentTypes = new Set(constraints.map((c) => c.type));
     const by = caller?.accountId ?? 'system';
-    // One person's send is at most ONE scored event per scope (red team R3 L29/G5: fifteen suggestions sent at once had
+    // One person's send is at most ONE scored event per scope (fifteen suggestions sent at once had
     // added fifteen samples). The first suggestion with a sentence not counted before is scored; the others are closed.
-    // A kind of condition that this send does not contain is not judged (L32: departments with two kinds send them apart).
+    // A kind of condition that this send does not contain is not judged (departments with two kinds send them apart).
     const scored = new Set();
     const wrongOnce = new Set();
     for (const x of all.filter((y) => y.dept === dept && Array.isArray(y.expect))) {
@@ -542,19 +539,19 @@ export class Assistant {
       if (x.status === 'adopted' || x.status === 'prefilled') {
         const how = keptCount === want.length ? 'all' : keptCount > 0 ? 'part' : 'none';
         if (!(await this._moveSuggestion(p, x.id, ['adopted', 'prefilled'], { status: 'submitted', modified: how !== 'all', submittedRound: p.round ?? 1, ...(scored.has(key) ? { duplicate: true } : {}) }, by))) continue;
-        if (scored.has(key) || x.own === false) continue; // outside suggestions never move the department's record (L35)
+        if (scored.has(key) || x.own === false) continue; // outside suggestions never move the department's record
         // A proposal the sender opened themselves earns nothing: one person cannot open proposals and send their own
-        // assistant's suggestions to raise the level alone (red team R8 R8A-2; text variants made each look new).
+        // assistant's suggestions to raise the level alone.
         if (p.createdBy && p.createdBy === by && !scope.sample) continue; // (sample records are never measurements)
         const delta = TRUST.verified + (how === 'all' ? TRUST.adopted : how === 'part' ? TRUST.modified : TRUST.dismissed);
         // Marked as scored only when the event counted: a suggestion whose sentence counted before leaves room for the next
-        // one in this send (red team R11 L67: an old sentence first made a new one in the same send count for nothing).
+        // one in this send.
         if ((await this._trustEvent(caller, p, scope, { delta, why: how === 'all' ? 'sent as suggested (+1 +2)' : how === 'part' ? 'sent after a change (+1 +1)' : 'replaced before sending (+1 −1)', checked: how === 'none' ? 'failed' : 'passed', evidence: evidenceOf(x) })).counted) scored.add(key);
       } else if (x.status === 'submitted' && !x.modified && !x.duplicate && (x.submittedRound ?? 1) === (p.round ?? 1) && keptCount < want.length) {
         if (!(await this._moveSuggestion(p, x.id, ['submitted'], { status: 'superseded' }, by))) continue;
-        if (x.own === false || wrongOnce.has(key)) continue; // once per scope per send (red team R4 A: ten −2 from one send)
+        if (x.own === false || wrongOnce.has(key)) continue; // once per scope per send
         wrongOnce.add(key);
-        // ...and once per proposal (red team R7 L53)
+        // ...and once per proposal
         await this._trustEvent(caller, p, scope, { delta: TRUST.wrong, why: partyWords(this._reg, 'the department replaced the condition taken from the suggestion in the same round (−2)'), evidence: [`w${shortId(p.id).slice(0, 10)}`] });
       }
     }
@@ -562,7 +559,7 @@ export class Assistant {
 
   /**
    * Moves one suggestion from one of `from` to a new state with compare-and-set: of two calls at the same moment only one
-   * wins, so a suggestion is never used, dismissed or scored twice (red team R2 L18). Returns the new record or null.
+   * wins, so a suggestion is never used, dismissed or scored twice. Returns the new record or null.
    */
   async _moveSuggestion(p, id, from, patch, by) {
     const key = `${suggestPrefix(p)}${id}`;
@@ -610,7 +607,7 @@ export class Assistant {
   async _suggestionView(p, preloaded = null, viewer = null) {
     const all = preloaded ? suggestionsIn(preloaded, p.id) : await this._suggestionsOf(p);
     // The quoted sentence comes from a comment the suggester could read; others may not be allowed to (restricted comment
-    // visibility). It is shown only to the department it is for, the suggester and administrators (red team R7 L55).
+    // visibility). It is shown only to the department it is for, the suggester and administrators.
     const mayRead = (x) => !viewer || viewer.admin || viewer.depts.has(x.dept) || x.by === viewer.accountId || x.source === 'sample';
     const trust = await this._trustView(p, preloaded);
     const blocked = new Set(trust.filter((t) => t.off || t.paused).map((t) => `${t.dept}:${t.kind}`));
@@ -629,7 +626,7 @@ export class Assistant {
    * instead of a quote it checks the same against a stored hash (the raw quote is not kept). Reasons:
    * comment-changed (a ref handed out earlier and gone now), comment-changed (a comment of that day
    * exists but its text changed), comments-unavailable, unverifiable (the comment was cut to the length Concordia reads),
-   * partial-sentence, quote-mismatch (not word for word; refused without a score, R9 direction 1), ref-never-issued (made up). `mayBeUnavailable`: when comments cannot be read at all, an earlier check stands.
+   * partial-sentence, quote-mismatch (not word for word; refused without a score, direction 1), ref-never-issued (made up). `mayBeUnavailable`: when comments cannot be read at all, an earlier check stands.
    */
   async _verifyQuote(caller, p, ref, quote, { hash = null, mayBeUnavailable = false } = {}) {
     let comments;
@@ -645,12 +642,12 @@ export class Assistant {
     const c = comments.comments.find((x) => x.ref === ref);
     if (!c) {
       // A ref Concordia handed out earlier and that is gone now: the comment was edited or removed, refused without a score
-      // (red team R3 L28). A ref Concordia never handed out for this issue was made up (red team R4 L38).
-      // Only a ref positively known as never handed out is made up; if the record cannot be read, no one is blamed (L40).
+      //. A ref Concordia never handed out for this issue was made up.
+      // Only a ref positively known as never handed out is made up; if the record cannot be read, no one is blamed.
       let issued = null;
       if (!hash) { try { issued = Boolean(await this._repo.getSetting(`${ISSUED_REFS_PREFIX}${p.issueKey}:${ref}`)); } catch { issued = null; } }
       if (issued === false) {
-        // Handed out, but for another issue: an honest mix-up in a chat about several issues, refused without a score (L62).
+        // Handed out, but for another issue: an honest mix-up in a chat about several issues, refused without a score.
         let elsewhere = null;
         try { elsewhere = Boolean(await this._repo.getSetting(`${ISSUED_REFS_PREFIX}${ISSUED_ANY}:${ref}`)); } catch { elsewhere = null; }
         if (elsewhere !== false) return { ok: false, reason: 'ref-other-issue', message: `Comment ref ${ref} belongs to another issue's comments. Read this issue's comments with get-context-action and quote from those.` };
@@ -781,7 +778,7 @@ export class Assistant {
       }
       const rawLabel = this._admitLabel(raw?.agentLabel, 'agentLabel', SEAT_LABEL_MAX);
       const key = seatKey(p, role);
-      // Read raw and written with a compare-and-set: of two members seating at once, one is told it is taken (red team r4-4 P1-3).
+      // Read raw and written with a compare-and-set: of two members seating at once, one is told it is taken.
       const existingRaw = await this._repo.getSettingRaw(key);
       const existing = existingRaw === null ? null : JSON.parse(existingRaw);
       if (existing?.proposalId === p.id && existing.accountId && existing.accountId !== accountId && existing.accountId !== ERASED) {

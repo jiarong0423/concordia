@@ -122,7 +122,7 @@ for (const [i, l] of lines.entries()) {
   const skills = entries(section('rovo:skill'));
   assert.ok(skills.length >= 1, 'at least one rovo:skill');
   const agents = entries(section('rovo:agent'));
-  assert.equal(agents.length, 5); // four role agents and the chair agent (owner ruling 2026-12-18)
+  assert.equal(agents.length, 5); // four role agents and the chair agent
   for (const block of skills) {
     const key = block.split('\n')[0].trim();
     const dir = block.match(/\n\s*dir: (\S+)/)?.[1];
@@ -155,7 +155,7 @@ for (const [i, l] of lines.entries()) {
 }
 
 // "Runs on Atlassian": the manifest asks for no permission to reach another host, and nothing in the source names a way to do it.
-// Found by the red-team review of 2026-12-06: no test said so, and the release gate that watched it read only committed history.
+// Found by the review review of 2026-12-06: no test said so, and the release gate that watched it read only committed history.
 {
   const permissionsBlock = text.split(/^permissions:\s*$/m)[1]?.split(/^\S/m)[0] ?? '';
   assert.match(permissionsBlock, /^\s+scopes:\s*$/m, 'could not read the permissions block of manifest.yml');
@@ -184,8 +184,8 @@ for (const [i, l] of lines.entries()) {
   checks += 4;
 }
 
-// The agent counts the docs give follow the manifest (review-gate dry run 2026-12-18: the chair agent added with
-// meeting v2 left the READMEs at four agents and every action count two short).
+// The agent counts the docs give follow the manifest (a check on 2026-12-18 found that the chair agent added with
+// meeting v2 had left the READMEs at four agents and every action count two short).
 {
   const L = text.split('\n'); const start = L.indexOf('  rovo:agent:'); const perAgent = {}; let cur = null; let inActions = false;
   for (let j = start + 1; j < L.length && !/^  \S/.test(L[j]); j += 1) {

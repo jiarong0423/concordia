@@ -1,6 +1,6 @@
 /**
  * Committing creates Jira sub-tasks and assigns them AS THE APP. That must only happen on behalf of a person who could
- * create (and assign) issues themselves (found in review, 2026-11-09). Otherwise the decision is still recorded and commented.
+ * create (and assign) issues themselves. Otherwise the decision is still recorded and commented.
  */
 import assert from 'node:assert/strict';
 import { createJiraAdapter } from '../src/adapters/jiraAdapter.js';

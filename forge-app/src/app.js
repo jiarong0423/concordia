@@ -110,7 +110,7 @@ export function createApp({ repo, directory, arbiter, context, jira, issueAccess
         throw new ConcordiaError(Codes.UNAUTHENTICATED, 'caller identity is missing');
       }
       // Which fields Forge passes for a Rovo agent call versus an MCP call is not documented: log the field NAMES once per
-      // cold start (never values) so the audit's "via" can be made exact (sponsor review 2026-11-09).
+      // cold start (never values) so the audit's "via" can be made exact.
       if (!handleAction.seenShape) { handleAction.seenShape = true; console.log(`INFO action context fields: ${Object.keys(ctx ?? {}).sort().join(',')}${ctx?.context ? ` | context: ${Object.keys(ctx.context).sort().join(',')}` : ''}`); }
       // `via` is stored in a VARCHAR(64): "rovo:" plus at most 59 characters.
       const caller = { accountId, via: typeof ctx?.agentId === 'string' ? `rovo:${ctx.agentId.slice(0, 59)}` : 'mcp-or-agent', channel: 'api', site: typeof ctx?.installContext === 'string' ? ctx.installContext : null };

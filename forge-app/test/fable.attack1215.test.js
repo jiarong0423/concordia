@@ -31,7 +31,7 @@ const ORDER = ['peer_fa', 'pm_review', 'pm_final', 'director', 'manager_two'];
 const GROUPS = {
   fa_peer: ['concordia-peer-fa'],
   pm_peer: ['concordia-peer-fa', 'concordia-pm-review', 'concordia-pm-final'], // an instructor who is also a PM (B1, other order)
-  pm_lead: ['concordia-pm-review', 'concordia-pm-final', 'concordia-director'], // the PM also holds Director (B1)
+  pm_lead: ['concordia-pm-review', 'concordia-pm-final', 'concordia-director'], // the PM also holds Director
   deputy: [],
   director: ['concordia-director'],
   mgr2: ['concordia-manager-two'],

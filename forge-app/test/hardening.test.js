@@ -100,7 +100,7 @@ async function toSignoff(svc) {
 }
 
 // 5. a sign-off is recorded before it counts: with the audit store down it is refused, nothing commits and Jira is not told
-//    (2026-12-14, red team R4 G03: a sign-off whose record could not be written still counted). Other actions stay best-effort.
+//. Other actions stay best-effort.
 {
   const repo = new MemoryRepo();
   const realAppend = repo.appendAudit.bind(repo);

@@ -21,18 +21,18 @@ The panel calls a proposal a **request**, conditions **requirements** and sign-o
 2. Each role states its requirements: release timing (PM), checks (cross-review, final cut) and minimum review time (director, second manager). An assistant can suggest them from comments; a suggestion counts only after someone in that role uses it and sends it.
 3. When every role has answered, fixed rules (no model) pick the release time that meets every must-have requirement, and say why.
 4. The chain starts. The role whose turn it is gets an @mention on the issue; its person presses **Got it**, then **Approve plan** or **Send back** with a reason. A sign-off out of turn is refused, and nothing is approved in advance.
-5. A send-back keeps earlier signatures as voided and mentions the opener, those signers and the issue's reporter and assignee with the reason. Nobody can approve until a new deliverable version is added or the opener, that role, the PM or an administrator presses **Ready for review**; then step 1 starts again. The opener never gives the cross-review of their own request (only an administrator's own marked sample created via **Try sample** is exempt).
+5. A send-back keeps earlier signatures as voided and mentions the opener, those signers and the issue's reporter and assignee with the reason. Nobody can approve until a new file to review is added or the opener, that role, the PM or an administrator presses **Ready for review**; then step 1 starts again. The opener never gives the cross-review of their own request (only an administrator's own marked sample created via **Try sample** is exempt).
 6. For all five roles an assistant's approval is only a draft; it counts when that person confirms it in the panel. Only the PM has a deputy: an administrator names it once (**People & access → PM deputy**), and during the PM's announced leave both PM steps go to the deputy automatically, marked **Stand-in**, then return. The deputy also gets the publish task, and can record the result, re-open or withdraw. A waiting step moves at once when leave or the deputy changes, and within an hour when a leave starts or ends by date (UTC). A role with a named approver gets a receipt with the record's hash.
 7. After the last sign-off Jira gets a decision comment, issue properties and follow-up sub-tasks, including the PM's "Publish the video, then record the result". The publish step reads **Not recorded** until a person records it; a video that went out before its planned time is recorded as **Published early**.
 
 ## What is in it, and how each part was checked
 
-**Live x.y.z** means seen on a Forge demo development site, with one account, on that earlier version and with the general departments during earlier development runs. **Local** means covered by the local test suite (fake adapters, an in-memory store or a local SQL stand-in, fake DOM). Some Local rows were also walked later on the development site with the course setup (7.24.0 to 7.30.0; PM deputy cover and **Got it** with two accounts, the rest by one administrator account): the sign-off chain, **Got it**, turn notifications, PM deputy cover, send-back with voided signatures, deliverable versions, step target dates, move-earlier, agent seats with an agent draft, and the **Connect an assistant** card. No raw log was kept of these walks, so they cannot be re-checked now. Later live runs are listed under **Live checks are partial** below.
+**Live x.y.z** means seen on a Forge demo development site, with one account, on that earlier version and with the general departments during earlier development runs. **Local** means covered by the local test suite (fake adapters, an in-memory store or a local SQL stand-in, fake DOM). Some Local rows were also walked later on the development site with the course setup (7.24.0 to 7.30.0, an earlier batch; this file's appendix dates 7.24.0 and the root README.md 7.28.0, the dates of the others were not kept; PM deputy cover and **Got it** with two accounts, the rest by one administrator account): the sign-off chain, **Got it**, turn notifications, PM deputy cover, send-back with voided signatures, files to review, step target dates, move-earlier, agent seats with an agent draft, and the **Connect an assistant** card. No raw log was kept of these walks, so they cannot be re-checked now. Later live runs are listed under **Live checks are partial** below.
 
 | Part | Checked |
 |---|---|
 | **Course team setup** (default), **Who signs off** (people and assistant seats), signing in order, out-of-turn refusal, send-back with voided signatures, **Stand-in**, receipts, **Waiting on** by role | Local (`sequential.chain.test.js`, `approval.route.test.js`) |
-| **Agent seats** (`take-seat-action`, `leave-seat-action`, `get-seats-action`), **deliverable version** that voids signatures when changed, **step target dates** (a pace pill on each release in **All releases**) and a **previewed, confirmed move earlier** | Local (`agent.seats.test.js`, `deliverable.version.test.js`, `pm.milestones.test.js`) |
+| **Agent seats** (`take-seat-action`, `leave-seat-action`, `get-seats-action`), **file to review** (a "deliverable version" in the code) that voids signatures when changed, **step target dates** (a pace pill on each release in **All releases**) and a **previewed, confirmed move earlier** | Local (`agent.seats.test.js`, `deliverable.version.test.js`, `pm.milestones.test.js`) |
 | **Turn notifications** and **Got it**; the chain status agents read | Local (`sequential.chain.test.js`, `course.sample.test.js`) |
 | **Publish record**: never marked until a person records the release result | Local (`sequential.chain.test.js`) |
 | **Try sample** for a course video | Local (`course.sample.test.js`) |
@@ -54,7 +54,7 @@ Twelve parts were also checked live on earlier releases (4.6.0 to 7.11.0); they 
 
 ## Requirements
 
-- A Jira Cloud site. **Installing needs an organization administrator**, because the app asks for Teamwork Graph read permissions.
+- A Jira Cloud site. **Installing needs an organization administrator**, because the app asks for Teamwork Graph read permissions (the comment at `manifest.yml:1436` says so; this was not tried on a second site).
 - A Jira site administrator is automatically a Concordia administrator, who can assign departments or use demo mode.
 - **Rovo** agents work only on plans that include Rovo, or on a Forge demo site. The panel flow does not need Rovo.
 - **MCP tools** work only after an administrator turns them on in Atlassian Administration, on this app's Tools page.
@@ -73,7 +73,7 @@ Twelve parts were also checked live on earlier releases (4.6.0 to 7.11.0); they 
 
 ## Install and first run
 
-Install with the installation link in the submission, on a Jira Cloud site where you are the organization administrator. The link installs production 2.6.0 (four Rovo agents, 31 MCP tools, no meetings); the counts below and meetings are the newer code in this repository, not yet deployed. You approve the permissions on the consent screen, and the database tables are created on install. To run your own copy instead, see "Build and deploy".
+Install with the installation link in the submission, on a Jira Cloud site where you are the organization administrator. The link installs production 3.3.0 (five Rovo agents, 34 MCP tools, meetings), built from commit d889db5; the development site runs the older 8.0.0. You approve the permissions on the consent screen, and the database tables are created on install. To run your own copy instead, see "Build and deploy".
 
 1. An organization administrator opens the installation link, chooses the Jira site and approves the permissions. The database tables are created on install.
 2. Open a Jira issue and the **Concordia** panel. If it is not shown, press the Apps icon on the issue toolbar and choose Concordia.
@@ -116,12 +116,12 @@ Tool rules for third-party agents: [`../skills/concordia-mcp/SKILL.md`](../skill
 
 ## Tests, build and deploy
 
-A JavaScript runtime matching the manifest's `nodejs22.x` (version 22.13 or later; the tests use its built-in `node:sqlite` module). The test log of the current batch ran on Node 26.13.0; no run on Node 22 is recorded.
+A JavaScript runtime matching the manifest's `nodejs22.x` (version 22.13 or later; the tests use its built-in `node:sqlite` module). The local test log of the current batch ran on Node 26.13.0. The CI on the public repository (`.github/workflows/test.yml`) ran on Node 22.24.0 on 2026-12-18 and passed, but on the code before the last fixes and the dependency upgrade (its chain had 144 scripts then); the current code and dependencies have not run on Node 22 yet.
 
 ```bash
 cd forge-app
 npm ci
-npm test                  # 144 test scripts in sequence; no Jira site or login needed
+npm test                  # 153 test scripts in sequence; no Jira site or login needed
 npm run build:ui          # bundle the panel into static/ui/build/
 npm run verify:ui-build
 npm run preview           # local panel: made-up course team and sub-task statuses (COURSE_TEAM=0 for the general setup)
@@ -132,7 +132,7 @@ Four more chaos scripts run separately (`npm run test:chaos:d1_d6`, `d2`, `d3_d5
 ```bash
 forge register            # your own app id in manifest.yml
 npm run build:ui          # before every deploy
-forge deploy -e development
+forge deploy -e development   # the first deploy that adds the llm module is a major version upgrade: Forge stops with MAJOR_VERSION_RULE until you run it again with --approve MAJOR_VERSION_RULE
 forge install -e development --product jira --site <your-site>.atlassian.net
 forge install -e development --upgrade    # after a deploy that adds a permission
 ```
@@ -167,7 +167,7 @@ scripts/         UI build and verify, local preview, public export
 - **Separation of duties.** In the course setup one person signs the steps of one role only (the PM's two steps count as one role), even when they hold other roles or cover for the PM; in the general setup one person holding several roles can approve for each (in the panel only, for roles that confirm in person) and the decision comment records it. In the course setup, escalated requests can only be re-opened or rejected (decision-maker overrides cannot approve over the five-role chain). The opener never gives the cross-review of their own video in the course setup (the app cannot list a Jira group's members, so it does not guess that nobody else holds the role); only a sample created via **Try sample** is exempt, and a sample never counts for the release gate. The release gate also needs the newest request on the issue (samples left out, and requests their own opener withdrew before anybody else worked on them) to be the committed one, with its record complete; a newer request that was sent back, expired, or was withdrawn after somebody else worked on it keeps the gate closed.
 - **Screening and audit.** The filter that refuses secrets and instruction-like text and masks e-mail addresses, Taiwan IDs and phone numbers (also in comments handed to assistants) is pattern-based and will not catch paraphrased prompts. An approval, a send-back, a withdrawal and a decision on an escalated request are refused when their record entry cannot be written; for other actions a failed write logs `ERROR`, does not block the action, and marks the record incomplete, which the record check shows and which keeps the release gate closed; per-proposal audit chains are checked against anchors in the database and on the Jira issue (someone able to change all three together would not be detected), while admin and role-grant changes go to a separate `_global` chain that is not read or verified in the panel.
 - **Preview platform features** (`rovo:mcp`, `rovo:skill`, workflow validators, Teamwork Graph) may change. Validators apply to company-managed projects and block the transition if they cannot check.
-- **Concurrency, caps and recalculation locks.** Binding or changing a deliverable version clears or voids earlier signatures inside the proposal version lock, and concurrent sign-off calls re-verify the bound version and arbitration. Per-proposal caps apply to questions (5 open per dept, 25 total), team changes (3 applied, 12 total attempts), manual reminders (20 total, 4h per-role cooldown), non-sample assistant suggestions (80 total), and evidence links (100 atomic counter). If storage fails mid-way through changing the deliverable version or moving a release earlier, the request stays locked in recalculation until the hourly job recovers it.
+- **Concurrency, caps and recalculation locks.** Binding or changing a deliverable version clears or voids earlier signatures inside the proposal version lock, and concurrent sign-off calls re-verify the bound version and arbitration. Two people signing the same role at the same moment could both be stored (6 approvals for 5 roles); the guard is in `signoff.js`, in this code and in production 3.3.0, and is not in the earlier production 2.6.0 or development 8.0.0. Per-proposal caps apply to questions (5 open per dept, 25 total), team changes (3 applied, 12 total attempts), manual reminders (20 total, 4h per-role cooldown), non-sample assistant suggestions (80 total), and evidence links (100 atomic counter). If storage fails mid-way through changing the file to review or moving a release earlier, the request stays locked in recalculation until the hourly job recovers it.
 
 ## License
 
@@ -175,7 +175,7 @@ MIT, see `LICENSE`. The MCP skill file `../skills/concordia-mcp/SKILL.md` carrie
 
 ## Appendix: dates of the live runs in Limits (history)
 
-The current batch is 2026-12-18: the code in this repository and its test scripts. The live runs below ran on earlier releases; none of them ran on the current code, which the test scripts cover until it is installed.
+The current batch is 2026-12-18: the code in this repository and its test scripts. The live runs below ran on earlier releases; none of them ran on the current code, which the test scripts cover until it is installed. No raw log of the dated runs in this list is part of this repository; earlier notes and screenshots are kept in a review evidence pack outside it and were not matched to these rows one by one.
 
 - 2026-12-05: `app.rovo` added to the manifest with Forge CLI 16.0.0 (`forge lint` in CLI 15.0.0 refused it); solo walkthrough by hand on production 2.0.0.
 - 2026-12-07: on a Forge demo site, **Try sample** and the Coordination agent in Rovo chat; the first MCP client, a command-line one, on production.
@@ -184,7 +184,7 @@ The current batch is 2026-12-18: the code in this repository and its test script
 
 ### Earlier live checks on releases 4.6.0 to 7.11.0 (history)
 
-The first of these, 4.6.0 and 4.7.0, ran on 2026-11-08; all of them ran before 2026-12-02, when 7.24.0, a later release, was deployed. The exact date of each later row was not kept.
+The first of these, 4.6.0 and 4.7.0, ran on 2026-11-08; all of them ran before 2026-12-02, when 7.24.0, a later release, was deployed. The file names of notes and screenshots kept outside this repository date 7.2.0 to 7.7.0 to 2026-11-09 and 7.8.0 to 7.11.0 to 2026-11-16; they were not matched to each row. No raw log of these runs is part of this repository; the notes and screenshots are kept in the evidence pack outside it.
 
 These ran on earlier releases, on a Forge demo development site with one account and the general departments. They do not cover what changed since. Rows naming Rovo review cards or the Legal agent used the general-setup agents, which this release no longer ships.
 

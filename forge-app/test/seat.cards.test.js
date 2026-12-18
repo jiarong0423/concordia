@@ -49,7 +49,7 @@ const others = [{ role: 'peer_fa', name: 'Peer' }, { role: 'pm_review', name: 'P
 assert.match(note('director', 'assistant', { others, waiting: ['Peer', 'PM'] }).next, /waiting for Peer, PM in person/, 'the chair is told whom it waits for: the people in person');
 assert.match(note('director', 'assistant', { others, waiting: [], turns: [{ role: 'peer_fa', via: 'person', round: 2 }] }).next, /Nobody is waited for in round 2: write the board .* now/, 'not for an assistant, which may stay silent (red-team round 3, P2)');
 assert.match(note('director', 'assistant', { others, waiting: [], turns: [] }).next, /Nobody has spoken in round 2 yet/);
-// The convener's own seat and an unsent assistant in a seat in person are told to say nothing, before any wait for people (red-team round 3, P2).
+// The convener's own seat and an unsent assistant in a seat in person are told to say nothing, before any wait for people.
 assert.match(seatBrief({ role: 'pm_review', name: 'PM', via: 'assistant', meeting: { ...meeting, waiting: ['Peer'] }, own: true }).next, /the convener's own seat: .* Say nothing for it/);
 assert.match(seatBrief({ role: 'pm_review', name: 'PM', via: 'assistant', meeting: { ...meeting, waiting: [] }, own: true }).next, /the convener's own seat/, 'no assistant speaks there');
 assert.match(seatBrief({ role: 'peer_fa', name: 'Peer', via: 'assistant', meeting: { ...meeting, waiting: ['PM'] }, inPerson: true }).next, /This seat is in person/, 'an unsent assistant is not told to speak once the people have');

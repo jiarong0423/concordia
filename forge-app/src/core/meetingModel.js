@@ -25,7 +25,7 @@ export const OUTCOME_MAX = 400;
 export const STANCES = Object.freeze(['ready', 'pass', 'condition', 'concern']);
 export const STAYS_OPEN = new Set(['condition', 'concern']);
 /**
- * Two kinds of meeting (owner ruling 2026-12-17). Plan: the seats work towards one direction, and the last word of each seat is
+ * Two kinds of meeting. Plan: the seats work towards one direction, and the last word of each seat is
  * counted. Debate: each seat is for, against or passes, and the others answer under it how it could be done. A meeting
  * from before kinds is a plan. The count is information for the convener: it approves nothing.
  */
@@ -49,7 +49,7 @@ export const roundOf = (doc) => Math.min(doc.round ?? 1, ROUNDS.length);
 export const inSetup = (doc) => doc.round === 0;
 export const roundsOver = (doc) => (doc.round ?? 1) > ROUNDS.length;
 /**
- * Where a meeting stands, in the owner's flow (2026-12-18): briefing (the convener gives the topic, the chair may propose the kind),
+ * Where a meeting stands, in the product's flow: briefing (the convener gives the topic, the chair may propose the kind),
  * locked (the kind is set; each seat's person comes or hands their assistant a note, until the convener starts round 1), discussing
  * (the rounds), voting (the rounds are over: each seat's last word is counted, the chair has no vote, and the convener decides) and
  * closed. Every seat reads it each time it sits down, because an assistant comes with no memory of its own.
@@ -57,7 +57,7 @@ export const roundsOver = (doc) => (doc.round ?? 1) > ROUNDS.length;
 export const PHASES = Object.freeze(['briefing', 'locked', 'discussing', 'voting', 'closed']);
 export const phaseOf = (doc, now = null) => (doc.status !== 'open' ? 'closed' : inSetup(doc) ? (doc.kind || doc.proposal ? 'locked' : 'briefing') : roundsOver(doc) || overTime(doc, now) ? 'voting' : 'discussing');
 /**
- * Every meeting has one chair, a seat of its own (owner rulings 2026-12-17 and 2026-12-18): AI, called up by the convener, it keeps
+ * Every meeting has one chair, a seat of its own: AI, called up by the convener, it keeps
  * order and writes the board, and gives no view and no vote. It does not go round. A row from before this rule may name a role, or
  * no chair.
  */
@@ -76,29 +76,29 @@ const whyAside = (doc, i) => { const t = doc.turns[i]; return t.aside ? doc.boar
 export const heard = (doc) => doc.turns.filter((t) => !isPlayed(t));
 /** The convener invites the roles that speak in person; every other seat is held by AI. A row from before invitations invited every role. */
 export const invitedIn = (doc, role) => !Array.isArray(doc.invited) || doc.invited.includes(role);
-/** The chair gives no view and no vote (owner ruling 2026-12-17): it sits in a seat held by AI, or in a seat of its own. A row from
+/** The chair gives no view and no vote: it sits in a seat held by AI, or in a seat of its own. A row from
  * before that rule chaired from a role the convener invited, whose person still spoke and counted. */
 export const silentChair = (doc, role) => role === doc.chair && (doc.chair === AI_CHAIR || !invitedIn(doc, role));
-/** The convener's own seats are in person, always (owner ruling 2026-12-17): no assistant speaks there or is sent there. A row from
+/** The convener's own seats are in person, always: no assistant speaks there or is sent there. A row from
  * before that rule names none. */
 export const convenerSeat = (doc, role) => (doc.own ?? []).includes(role);
 /** A direction rests on at least one person's own word: what AI said in a seat is information only. */
 export const personSpoke = (doc) => doc.turns.some((t) => t.via === 'person' && !t.aside);
 /**
- * People speak first (owner ruling 2026-12-17): in each round the seats held by AI, and assistants sent by a person, wait until every
+ * People speak first: in each round the seats held by AI, and assistants sent by a person, wait until every
  * seat invited in person has spoken in that round, unless the convener went on without them. A seat whose person sent their assistant
  * is not waited for; nor is a role whose paired role (`pairs`, set on opening) was answered in person by someone this round. A meeting
  * the convener opened to be filled in by their own assistant (`fillIn`, a dry run) has gone on without them from the start.
  */
-/** How long a round waits for the people in person: the convener sets 1 to 3 minutes when they start the meeting (owner ruling 2026-12-17). */
+/** How long a round waits for the people in person: the convener sets 1 to 3 minutes when they start the meeting. */
 export const SPEAK_MIN_MAX = 3;
 /** The round's speaking time is over: from then on it waits for nobody, and the chair may write its board. */
 export const timeUp = (doc, now) => (inTurns(doc) ? !turnOf(doc, now) : Boolean(doc.speakMin && doc.roundAt && Number.isFinite(now) && now - doc.roundAt >= doc.speakMin * 60_000));
 /**
- * Time (owner ruling 2026-12-18): the whole meeting has 15 to 20 minutes and each speaker, in person or an assistant sent with a
+ * Time: the whole meeting has 15 to 20 minutes and each speaker, in person or an assistant sent with a
  * handover, 1 to 3 minutes in turn, in the order of the seats. The server keeps the time, not a model. Two minutes before the end
  * the panel warns; the convener may add EXTEND_MIN once, skip the speaker whose turn it is, or end the meeting early.
- * A meeting without `totalMin` is from before this ruling: everybody speaks in the same round window, as before.
+ * A meeting without `totalMin` was made before the time limit existed: everybody speaks in the same round window, as before.
  */
 export const TOTAL_MIN_MIN = 15;
 export const TOTAL_MIN_MAX = 20;
@@ -203,7 +203,7 @@ export function minutesOf(doc) {
     ...(version ? { version } : {}),
     positions,
     stillOpen: positions.filter((x) => STAYS_OPEN.has(x.stance)).map(({ role, stance, text, fix, rule, setAside }) => ({ role, stance, text, ...(setAside ? { setAside } : {}), ...(fix ? { fix } : {}), ...(rule ? { rule } : {}) })),
-    // Kept as it was when the checksum was first taken (ledger R1-10, red-team RUL-R1C-1): the chair is left out of "no word"
+    // Kept as it was when the checksum was first taken: the chair is left out of "no word"
     // only where minutes are shown, never here, or minutes closed before would no longer match their checksum.
     noWord: doc.roles.filter((r) => !last.has(r)),
     ...(doc.turns.some(isPlayed) ? { simulated: [...positionsOf(doc, doc.turns.filter(isPlayed)).values()].filter((t) => !last.has(t.role)).map(line) } : {}),
@@ -273,7 +273,7 @@ export function meetingView(doc, p, version = null, now = null) {
     invited: Array.isArray(doc.invited) ? doc.invited : doc.roles,
     own: doc.own ?? [],
     personSpoke: personSpoke(doc),
-    // Who sent a delegate for a seat, and whether the app's own AI speaks it (owner ruling 2026-12-18); the note itself stays private.
+    // Who sent a delegate for a seat, and whether the app's own AI speaks it; the note itself stays private.
     sent: Object.fromEntries(Object.entries(doc.delegated ?? {}).map(([r, d]) => [r, { by: d.by, app: Boolean(d.app), builtin: Boolean(d.builtin) }])),
     toName: status === 'open' ? mustName(doc) : [],
     minutes,

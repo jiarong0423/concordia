@@ -61,7 +61,7 @@ export function checkBoard(board, { must, last, open = [] }) {
   const missing = must.filter((x) => !named.has(x));
   const settled = open.filter((x) => board.agreed.some((l) => l.from.includes(x)));
   if (settled.length) throw refused(`${settled.map((x) => `#${x}`).join(', ')} ${settled.length > 1 ? 'are conditions or concerns that still stand' : 'is a condition or concern that still stands'}: put it under disputed or open, never agreed, until its role says ready`);
-  // Marks may add to a standing condition or concern, never replace it (red team 2026-12-18: buried under off-topic marks).
+  // Marks may add to a standing condition or concern, never replace it.
   const buried = open.filter((x) => !board.disputed.some((l) => l.from.includes(x)) && !board.open.some((l) => l.from.includes(x)));
   if (buried.length) throw refused(`${buried.map((x) => `#${x}`).join(', ')} still ${buried.length > 1 ? 'stand' : 'stands'}: put ${buried.length > 1 ? 'them' : 'it'} under disputed or open; a mark may be added, but does not replace it`);
   if (missing.length) throw refused(`the board leaves out ${missing.map((x) => `#${x}`).join(', ')}: name every statement of this round, and every condition or concern that still stands`);

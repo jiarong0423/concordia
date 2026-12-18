@@ -12,7 +12,7 @@ export function teamProfile(name) {
   if (name && !PROFILES.includes(name)) console.warn(`WARN unknown CONCORDIA_PROFILE "${name}": using the course team`);
   if (name === 'general') return { name: 'general', departments: DEFAULT_DEPARTMENTS, registry: createRegistry(DEFAULT_DEPARTMENTS), config: {} };
   // Five people sign one after another, so each plan stays open at least a day instead of the 15-minute demo window.
-  // chainWindows: with no earlier date asked for, a chain is planned three windows out (J02, 2026-12-04: one day for all
+  // chainWindows: with no earlier date asked for, a chain is planned three windows out (2026-12-04: one day for all
   // five sent a request to "needs a person" while it was still moving). It stays open until the release work has to start.
   // autoCover: while the PM is on announced leave, the PM's deputy takes both PM steps without anyone switching it.
   // `checks` keeps every known key so stored requirements still resolve; `offeredChecks` is what a person or assistant can pick.

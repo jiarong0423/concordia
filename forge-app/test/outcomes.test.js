@@ -273,7 +273,7 @@ async function run(impl, makeRepo, counter = null) {
   assert.deepEqual([h.outcome.result.result, h.outcome.result.note, h.outcome.result.byName, h.outcome.canRecord], ['as_planned', '', 'Eli', true]);
   const report = await must(ui('getAuditReport', { proposalId: second }, 'eli'));
   assert.equal(report.chain.valid, true);
-  const recorded = report.entries.map((e) => e.what).filter((x) => x.startsWith('Recorded the release result') && !/was refused/.test(x));
+  const recorded = report.entries.map((e) => e.what).filter((x) => x.startsWith('Recorded the release result') && !/not accepted/.test(x));
   assert.deepEqual(recorded.length, 3, recorded.join('\n'));
   assert.match(recorded[0], /^Recorded the release result — released late: Shipped late, mail \[REDACTED:pii\]$/);
   assert.equal(recorded[1], 'Recorded the release result — rolled back: Rolled back after errors');

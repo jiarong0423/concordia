@@ -24,13 +24,13 @@ export function str(obj, key, { required = true, max = 500, pattern, free = fals
   }
   if (typeof v !== 'string') fail(`\`${key}\` must be a string`);
   const t = v.trim();
-  // Spaces alone are no answer: a required reason of "   " was accepted (final review judge P2).
+  // Spaces alone are no answer: a required reason of "   " was accepted.
   if (!t && required) fail(`\`${key}\` is required`);
   if (t.length > max) fail(`\`${key}\` exceeds ${max} characters`);
   if (pattern && !pattern.test(t)) fail(`\`${key}\` has an invalid format`);
   if (!free) return t;
   // Only a summary keeps its line breaks: in any other field a line break could fake a separate Concordia paragraph in the
-  // app's own Jira comment (red team 2026-11-09).
+  // app's own Jira comment.
   const admitted = admitFreeText(key === 'summary' ? t : t.replace(/[\r\n\v\f\u0085\u2028\u2029]+/g, ' '), key).text;
   if (admitted.length > max) fail(`\`${key}\` is too long once personal data is masked (max ${max} characters)`);
   return admitted;
@@ -144,7 +144,7 @@ export function parseCreateProposal(raw, depts = DEPTS) {
   const title = str(raw, 'title', { max: 200, free: true });
   const summary = str(raw, 'summary', { required: false, max: 2000, free: true }) ?? '';
   // Title and summary are shown one after the other, so they are also checked as one text: an instruction split across
-  // the two fields is refused like one written in either (r5 red team E09). Personal data was already masked per field.
+  // the two fields is refused like one written in either. Personal data was already masked per field.
   if (summary) admitFreeText(`${title} ${summary}`, 'title and summary');
   return {
     issueKey: str(raw, 'issueKey', { max: 20, pattern: ISSUE_KEY }),
@@ -286,7 +286,7 @@ export const parseDelegate = parseSetDelegate;
 export function parseEvidence(raw) {
   const url = str(raw, 'url', { max: 500 });
   // The web-address parser silently drops tabs and line breaks, so `AKIA<TAB>…` would pass the gate in pieces and be
-  // stored joined (red team r4-1 E04): refuse any blank or control character, then gate what is actually stored.
+  // stored joined: refuse any blank or control character, then gate what is actually stored.
   let u;
   try { u = new URL(url); } catch { fail('`url` must be a full web address'); }
   if (/[\s\p{Cc}\p{Cf}]/u.test(url)) fail('`url` must not contain spaces, tabs, line breaks or hidden characters');

@@ -77,7 +77,7 @@ const legalRef = commentRef(LEGAL_COMMENT, '2026-11-02');
     assert.match(a, /comments/i);
   }
   assert.ok(agent('coordination-agent').includes('- suggest-conditions-action'));
-  // Red team R1 L07: department agents also go through suggest-conditions (verified and scored); save-draft never carries a quote.
+  // review: department agents also go through suggest-conditions (verified and scored); save-draft never carries a quote.
   for (const k of ['instructor-agent', 'pm-agent', 'signoff-agent']) {
     assert.ok(agent(k).includes('- suggest-conditions-action'), `${k} suggests through the verified path`);
     assert.match(agent(k), /save-draft-action only for conditions the person tells you directly, never with a quote/);
@@ -103,7 +103,7 @@ let sugId;
   ok('B1: a suggestion with an exact quote is accepted and stored apart from submissions and drafts');
 }
 {
-  // A made-up quote pauses Legal's AI suggestions (B5); Lena turns them back on before the next attempt.
+  // A made-up quote pauses Legal's AI suggestions; Lena turns them back on before the next attempt.
   const reject = async (inputs, reason, who = 'mia', site = SITE) => {
     const r = await act('suggest-conditions-action', { proposalId: pid, dept: 'legal', kind: 'review_requirement', minReviewHours: 24, ...inputs }, who, site);
     assert.equal(r.error?.code, 'E_QUOTE_UNVERIFIED', `${reason}: ${JSON.stringify(r)}`);

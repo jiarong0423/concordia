@@ -20,7 +20,7 @@ export const MAX_UNANCHORED = 50;
 export const unanchoredOf = (was, hash) => { const all = [...(was?.unanchored ?? []), ...(hash ? [hash] : [])]; return all.length ? { unanchored: all.slice(0, MAX_UNANCHORED) } : {}; };
 /**
  * A gap made only of missed pointers is closed once every entry they were for is still in the record (the hashes of the chain
- * are checked besides): one short write failure used to hold the release gate shut for good (review 2026-12-15, R6).
+ * are checked besides): one short write failure used to hold the release gate shut for good.
  */
 export const gapExplained = (gap, events) => {
   const lost = new Set(gap?.unanchored ?? []);
@@ -128,9 +128,11 @@ export class Audit {
     const nm = (d) => this._reg.get(d)?.name ?? d;
     // Department keys become names, only where Concordia wrote them: what people wrote (a reason, a question, a title) stays.
     const dd = (txt) => txt.replace(new RegExp(`\\b(${this._reg.keys.join('|')})\\b`, 'g'), (d) => nm(d));
-    // A stored team change ("add support; move pen_test from security to qa — why") with names; the reason stays as written.
+    // A storeview change ("add support; move pen_test from security to qa — why") with names; the reason stays as written.
     const teamWords = (stored) => { const [head, ...why] = String(stored).replace(/^rev \d+: /, '').split(' — '); return `${dd(head.replace(/\bmove (\w+) from\b/g, (_, c) => `move ${checkName(c)} from`))}${why.length ? ` — ${why.join(' — ')}` : ''}`; };
-    const TOOL = { create_proposal: 'Opened the request', ready_for_review: 'Answered the send-back', submit_constraints: 'Sent requirements', submit_release_window: 'Submitted timing', submit_required_checks: 'Submitted required checks', submit_review_requirement: 'Submitted a review requirement', submit_draft: 'Sent a kept draft', sign_off: 'Answered the plan', draft_signoff: 'Drafted an approval', ask_department: 'Asked a question', answer_request: 'Answered a question', request_escalation: 'Asked a person to decide', resolve_escalation: 'A person decided', propose_scope: 'Proposed a team change', scope_propose: 'Team change waiting for answers', ack_scope: 'Answered a team change', attach_evidence: 'Attached evidence', run_arbitration: 'Asked for a plan', suggest_conditions: 'Suggested requirements', sod_warning: 'One person, two steps', ai_score: 'AI record updated', deadline_passed: 'Due date already passed', scope_ack: 'Answered a team change', scope_recovered: 'Team-change question recovered', replanned: 'Plan recalculated', replan_deferred: 'Recalculation postponed', confirm_wait: 'Waiting for a person', adopt_suggestion: 'Used a suggestion as a draft', dismiss_suggestion: 'Dismissed a suggestion', seed_sample_suggestions: 'Added the sample suggestions', send_reminder: 'Sent a reminder', keep_requirements: 'Kept the requirements on file', settle_open_point: 'Marked a point raised in a comment', record_result: 'Recorded the release result', approval_sent: 'Sent for approval', approval_receipt: 'Approval receipt', turn_dispatched: 'Told the role whose turn it is', acknowledge_turn: 'Marked the turn as received', set_role_progress: 'Entered progress', leave_noted: 'Noted leave', leave_removed: 'Removed leave', deputy_named: 'Named the PM deputy', deputy_removed: 'Removed the PM deputy', proxy_signature: 'Signed for someone else', proxy_send_back: 'Sent back for someone else', take_seat: 'Agent took a seat', open_meeting: 'Opened a meeting', speak_in_meeting: 'Spoke in a meeting', chair_meeting: 'Ended a round of a meeting', close_meeting: 'Closed a meeting', finish_step: 'Ticked off a step', set_review_rules: 'Changed the review rules', leave_seat: 'Agent left a seat', agent_seat_vacated: 'Agent seat cleared', set_deliverable_version: 'Updated deliverable version', set_step_milestones: 'Set step target dates', reschedule_earlier: 'Moved release earlier', signed_version: 'Approved deliverable version' };
+    // A refused call is shown in words; the code stays in the stored entry.
+    const REFUSED_WORDS = { E_STATE_INVALID: 'not possible at this step', E_VERSION_CONFLICT: 'the page was out of date', E_SCHEMA: 'what was entered was not valid', E_FORBIDDEN: 'this person may not do it', E_NOT_FOUND: 'it was not found' };
+    const TOOL = { create_proposal: 'Opened the request', ready_for_review: 'Answered the send-back', submit_constraints: 'Sent requirements', submit_release_window: 'Submitted timing', submit_required_checks: 'Submitted required checks', submit_review_requirement: 'Submitted a review requirement', submit_draft: 'Sent a kept draft', sign_off: 'Answered the plan', draft_signoff: 'Drafted an approval', ask_department: 'Asked a question', answer_request: 'Answered a question', request_escalation: 'Asked a person to decide', resolve_escalation: 'A person decided', propose_scope: 'Proposed a team change', scope_propose: 'Team change waiting for answers', ack_scope: 'Answered a team change', attach_evidence: 'Attached evidence', run_arbitration: 'Asked for a plan', suggest_conditions: 'Suggested requirements', sod_warning: 'One person, two steps', ai_score: 'AI record updated', deadline_passed: 'Due date already passed', scope_ack: 'Answered a team change', scope_recovered: 'Team-change question recovered', replanned: 'Plan recalculated', replan_deferred: 'Recalculation postponed', confirm_wait: 'Waiting for a person', adopt_suggestion: 'Used a suggestion as a draft', dismiss_suggestion: 'Dismissed a suggestion', seed_sample_suggestions: 'Added the sample suggestions', send_reminder: 'Sent a reminder', keep_requirements: 'Kept the requirements on file', settle_open_point: 'Marked a point raised in a comment', record_result: 'Recorded the release result', approval_sent: 'Sent for approval', approval_receipt: 'Approval receipt', turn_dispatched: 'Told the role whose turn it is', acknowledge_turn: 'Marked the turn as received', set_role_progress: 'Entered progress', leave_noted: 'Noted leave', leave_removed: 'Removed leave', deputy_named: 'Named the PM deputy', deputy_removed: 'Removed the PM deputy', proxy_signature: 'Signed for someone else', proxy_send_back: 'Sent back for someone else', take_seat: 'Agent took a seat', open_meeting: 'Opened a meeting', speak_in_meeting: 'Spoke in a meeting', chair_meeting: 'Ended a round of a meeting', run_chair: 'The chair prepared the meeting', steer_meeting: 'Changed how the meeting runs', send_my_assistant: 'Sent someone in for a seat', get_meeting: 'Looked at a meeting', close_meeting: 'Closed a meeting', finish_step: 'Ticked off a step', set_review_rules: 'Changed the review rules', leave_seat: 'Agent left a seat', agent_seat_vacated: 'Agent seat cleared', set_deliverable_version: 'Updated deliverable version', set_step_milestones: 'Set step target dates', reschedule_earlier: 'Moved release earlier', signed_version: 'Approved deliverable version' };
     const rows = (keys) => String(keys).split(',').map((k) => this._policy.knownSupply(k)?.label ?? nm(k)).join(', ');
     return recordRows(events).map(({ event: e, sentBy, fromDraft }) => {
       let what;
@@ -184,8 +186,8 @@ export class Audit {
           .replace(/ · (L[0-2](?:→L[0-2])?) · used (\d+)\/(\d+)/, ' · level $1 · used $2 of $3')}`;
       } else if (okPart === 'ok') what = `${label}${note ? ` — ${note}` : ''}`;
       // A failed call is stored as its error code (E_…). Anything else is an event Concordia recorded in its own words
-      // (score changes, re-planning, scope steps): shown as it happened, never as a refusal (audit 2026-12-01, B1).
-      else if (/^E[A-Z0-9_]*$/.test(okPart)) what = `${label} was refused (${okPart})`;
+      // (score changes, re-planning, scope steps): shown as it happened, never as a refusal.
+      else if (/^E[A-Z0-9_]*$/.test(okPart)) what = `${label}: not accepted (${REFUSED_WORDS[okPart] ?? 'it was not possible'})`;
       else what = `${label} — ${e.result}`;
       if (note && (okPart === 'ok' || /^E[A-Z0-9_]*$/.test(okPart))) {
         // Only the structured part of the note is reworded.
@@ -195,7 +197,7 @@ export class Audit {
         let x;
         if (okPart === 'ok' && e.tool === 'sign_off' && (x = note.match(/^([a-z][a-z0-9_]*) (ack|reject)(?:: ([\s\S]*?))?( \(draft\))?$/))) {
           const [, d, answer, reason, draft] = x;
-          const head = draft ? `Drafted ${answer === 'ack' ? 'an approval' : 'a rejection'}` : answer === 'ack' ? 'Approved the plan' : 'Rejected the plan';
+          const head = draft ? `Drafted ${answer === 'ack' ? 'an approval' : 'a rejection'}` : answer === 'ack' ? 'Approved the plan' : 'Sent the plan back';
           what = `${head} — ${nm(d)}${reason ? `: ${reason}` : ''}${draft ? ' (a person still confirms)' : ''}`;
         } else if (okPart === 'ok' && e.tool === 'resolve_escalation' && (x = note.match(/^(approve|reopen|reject)(?=:|$)/))) {
           what = `${prefix}${{ approve: 'approved over the plan', reopen: 're-opened', reject: 'rejected' }[x[1]]}${note.slice(x[1].length)}`;
@@ -237,7 +239,7 @@ export class Audit {
     const ev = evidence.map((e) => ({ check: e.check, dept: e.dept, url: e.url, note: e.note, addedBy: names[e.addedBy] ?? e.addedBy, addedAt: iso(e.addedAt) }));
     const text = [
       `# Concordia decision record — ${p.title}`,
-      `Issue: ${p.issueKey}   Proposal: ${p.id}   Status: ${RECORD_STATE[p.state] ?? p.state}   Round: ${p.round}`,
+      `Issue: ${p.issueKey}   Request: ${p.id}   Status: ${RECORD_STATE[p.state] ?? p.state}   Round: ${p.round}`,
       `Audit chain: ${chain.valid ? 'intact' : `NOT INTACT (${chain.reason ?? `broken at entry ${chain.brokenAt + 1}`})`}, ${chain.length} entries, head ${chain.head}`,
       '',
       '## Timeline',
@@ -259,7 +261,7 @@ export class Audit {
    * `_run` then does not write it a second time.
    */
   async _auditFirst(proposalId, caller, tool, raw, version) {
-    // Strict: an action whose own record entry cannot be written does not happen (red team R4 G01: five approvals and
+    // Strict: an action whose own record entry cannot be written does not happen (five approvals and
     // a commit with no entry at all, and the chain check still said valid).
     await this._auditWrite(proposalId, caller, tool, auditResult(tool, raw, null), version);
     if (raw && typeof raw === 'object') this._auditedEarly.add(raw);
@@ -280,7 +282,7 @@ export class Audit {
   async _markGap(proposalId, tool, lost = null) {
     try {
       // A mark that cannot be read is not overwritten as if there were none: the new one says an earlier one may be lost,
-      // which no withdrawal can explain away (final review F2: a read failure replaced an earlier mark).
+      // which no withdrawal can explain away (a read failure replaced an earlier mark).
       let gap = null;
       let unread = false;
       try { gap = await this._repo.getSetting(auditGapKey(proposalId)); } catch { unread = true; }
@@ -289,9 +291,9 @@ export class Audit {
       await this._repo.setSetting(auditGapKey(proposalId), { count: (base.count ?? 0) + 1, first: base.first, last: this._clock(), tools: tools.slice(0, 20), ...unanchoredOf(base, lost) }, 'system', this._clock());
     } catch (e2) {
       console.error(`ERROR audit gap could not be marked for ${proposalId}: ${e2?.message ?? e2}`);
-      // The database is down: the mark goes to the key-value store instead, which the release gate also reads (r5 fault
-      // team). A gap that hides no work has its own key, so it can never replace one that may hide work (final review F2).
-      // An earlier mark under the same key is added to, not replaced (final review judge P2), and the proposal is listed in
+      // The database is down: the mark goes to the key-value store instead, which the release gate also reads (fault
+      // test). A gap that hides no work has its own key, so it can never replace one that may hide work.
+      // An earlier mark under the same key is added to, not replaced, and the proposal is listed in
       // one index key so the board can show the mark with a single read.
       if (this._hot) {
         const key = `${GAP_HIDES_NO_WORK.has(tool) ? 'gapx' : 'gap'}:${shortId(proposalId)}`;
@@ -302,7 +304,7 @@ export class Audit {
         await this._markChanged('gap'); // cached boards are read again, so the badge shows the mark
       }
       // The third place: the Jira issue itself, so a mark survives the database and the key-value store failing together
-      // (red team dimension 5, key-value axis: 72 cells left no trace). The issue key is the one this instance remembered when
+      //. The issue key is the one this instance remembered when
       // it loaded the proposal, because the database cannot be asked now.
       const issueKey = this._issueOf?.get(proposalId);
       if (issueKey && this._jira.gapMark) {
@@ -321,7 +323,7 @@ export class Audit {
 
   /**
    * Adds the key-value store's gap marks to the board's batched settings, so the panel's record badge shows a mark the
-   * database could not take (final review judge P2). One read of the index; the marks only for proposals listed in it.
+   * database could not take. One read of the index; the marks only for proposals listed in it.
    * Display only: a key-value read that fails is logged and the badge shows what the database holds. The release gate
    * reads every mark itself, strictly, and closes on a failed read.
    */
@@ -341,7 +343,7 @@ export class Audit {
 
   /**
    * Every gap mark of a proposal, from the database and the key-value store together. Strict: a read that fails throws,
-   * so the caller closes rather than reading "no gap" (final review: the key-value read failed open).
+   * so the caller closes rather than reading "no gap" (the key-value read failed open).
    */
   async _readGap(proposalId, issueKey = null, { jiraStrict = true } = {}) {
     const marks = [await this._repo.getSetting(auditGapKey(proposalId))];
@@ -407,7 +409,7 @@ export class Audit {
       await this._repo.setSetting(`anchor:${proposalId ?? '_global'}`, a, 'system', at);
     } catch (e) {
       // The anchor now lags: entries after it could be cut off unseen. The record is marked incomplete instead, so the
-      // chain check and the release gate say so (r5 red team W08).
+      // chain check and the release gate say so.
       console.error(`ERROR local audit anchor failed: ${e?.message ?? e}`);
       if (proposalId) await this._markGap(proposalId, ANCHOR_LOST, done.hash);
     }
@@ -430,8 +432,7 @@ export class Audit {
   /** Chain check including anchors. `external` adds the anchor stored on the Jira issue (one extra Jira call; audit view only). */
   async _chainStatus(proposalId, events, { anchors, issueKey = null, gate = false } = {}) {
     const list = [];
-    // An anchor that cannot be read proves nothing: the record is shown as not checked rather than whole (r5 red team
-    // T23, T24, T27: a failed anchor or board settings read showed a cut-off record as complete).
+    // An anchor that cannot be read proves nothing: the record is shown as not checked rather than whole (a failed anchor or board settings read showed a cut-off record as complete).
     const unchecked = (why) => ({ ...verifyWithAnchors(events, list), valid: false, reason: why });
     if (anchors?.[UNREAD]) return unchecked('the record could not be checked just now (its anchor could not be read); try again');
     try {
@@ -449,7 +450,7 @@ export class Audit {
         console.error(`ERROR external anchor read failed: ${e?.message ?? e}`);
       }
     }
-    // Entries that could not be written leave no hole the hashes can show: the gap marker says so (red team R4 G01-G03).
+    // Entries that could not be written leave no hole the hashes can show: the gap marker says so.
     let gap = null;
     if (proposalId) {
       // The board passes its batched settings (anchors and gap markers in one read); the release gate reads the store itself.

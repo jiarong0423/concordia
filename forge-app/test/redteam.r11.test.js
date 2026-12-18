@@ -320,7 +320,7 @@ async function site({ start = '2026-12-04T08:00:00Z', siteAdmins = ['boss'], hot
   done('5 an open panel reads again when the clock alone changed what it shows');
 }
 
-// what the open panel and a warm instance do when only the clock moves (red team R12)
+// what the open panel and a warm instance do when only the clock moves
 {
   const realNow = Date.now.bind(Date);
   let offset = 0;

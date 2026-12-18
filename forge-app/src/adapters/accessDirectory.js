@@ -107,7 +107,7 @@ export function createAccessDirectory({
       ]);
       try {
         // A department whose approval must come from a person (Legal) reaches a stand-in only when an administrator set the
-        // stand-in. Worked out on every call: the delegator may have joined Legal after handing over (red team 2026-11-09).
+        // stand-in. Worked out on every call: the delegator may have joined Legal after handing over.
         const sets = await Promise.all(rows.map(async (d) => {
           const depts = await ownDepts(d.fromAccount);
           return { depts, byAdmin: [...depts].some((x) => registry.humanConfirm?.(x)) && (await dir.setByAdmin(d)) };
@@ -192,7 +192,7 @@ export function createAccessDirectory({
       }
       return [...out];
     },
-    /** Strict member lookup that propagates storage errors instead of returning empty (S5 fail-closed cross-review). */
+    /** Strict member lookup that propagates storage errors instead of returning empty (fail-closed). */
     async strictMembersOf(dept) {
       const out = new Set(await (groups.strictMembersOf ? groups.strictMembersOf(dept) : groups.membersOf(dept)));
       for (const m of await repo.listMembers({ dept })) out.add(m.accountId);

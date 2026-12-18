@@ -6,6 +6,8 @@
  *   node --no-warnings scripts/away-compare.mjs        (npm run away)
  * The speed and the days away are assumptions of this script, not measurements of a team.
  */
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { buildPreview } from './preview-server.mjs';
 
 
@@ -54,7 +56,8 @@ export async function walk({ deputy, daysAway, pace = 2, sql = false }) {
   return { state: 'STILL WAITING', hours: (now - start) / HOUR, signed };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Compared as paths: the URL form encodes a space in the folder name, so `file://${argv[1]}` never matched there.
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const sql = process.argv.includes('--sql');
   const say = (s) => process.stdout.write(`${s}\n`);
   for (const level of ['log', 'info', 'warn']) console[level] = () => {}; // the app's own log lines

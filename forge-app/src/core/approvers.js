@@ -1,5 +1,5 @@
 /**
- * Named approvers (2026-12-01; the route spec is an internal note). An administrator may name who approves for a
+ * Named approvers (added 2026-12-01). An administrator may name who approves for a
  * department; then only that person, or their active stand-in, can make an approval count, and only in the panel.
  * Pure helpers: the settings keys, who may approve, and the approval receipt as read from the audit chain. A department
  * with nobody named behaves exactly as before.

@@ -254,7 +254,7 @@ for (const kind of ['memory', 'sql']) {
     assert.equal(first.status, 'your_turn');
     assert.ok(first.signedBy == null && first.signedAt == null && first.receiptHash == null, `a voided approval leaves no signer or receipt on the card: ${JSON.stringify(first)}`);
     const restart = mentions.slice(before).find((m) => /Your turn on/.test(m.text));
-    assert.match(restart.text, /The chain restarted: Deliverable updated from v1 to v2/);
+    assert.match(restart.text, /The chain restarted: File updated from v1 to v2/);
     assert.doesNotMatch(restart.text, /version_update|reschedule_earlier/);
     assert.equal((await ui('signOff', { proposalId: pid5, solutionId: cur.arbitration.chosen.id, dept: 'peer_fa', decision: 'ack', expectedVersion: cur.version }, 'fa_peer')).error, undefined);
     const next = mentions.slice(before).filter((m) => /Your turn on/.test(m.text)).at(-1);

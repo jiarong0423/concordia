@@ -1,5 +1,5 @@
 /**
- * Meeting rules v2 (owner rulings 2026-12-18), on both stores, with a fake model (no call leaves the test, nothing is billed):
+ * Meeting rules v2, on both stores, with a fake model (no call leaves the test, nothing is billed):
  * the PM's summary and the seats' claim labels; turns in the order of the seats, the convener first, 1 to 3 minutes each;
  * the whole meeting 15 to 20 minutes, extended once; the built-in delegate speaks only when its person sent it; the AI chair
  * waits for Rovo first, then the Forge LLM writes, within $2 a day; a failure or a spent budget leaves it to the convener.
@@ -139,7 +139,7 @@ await quietly(async () => {
   assert.equal(model.calls.length, 0);
   ok('CONCORDIA_AI_CHAIR=off: no model call; the convener calls up the chair');
 });
-// Owner rulings 2026-12-18 (after outside practice): one person one voice a round, whatever seats they hold; the convener or the
+// one person one voice a round, whatever seats they hold; the convener or the
 // PM closes a meeting, a site administrator only once its time is over.
 const turnNow = async (w, id) => (await w.act('get-meeting-action', { proposalId: id }, 'pm_lead')).meeting.turn?.role ?? null;
 const skipTo = async (w, id, role, by) => {

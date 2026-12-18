@@ -54,24 +54,24 @@ export function cloudIdOf(site) {
 }
 
 // Goal and team names come from other people's content: the same gate as a Jira summary (secrets or instructions → withheld).
-/** The same normalisation as clean, without the cut: used to tell whether a comment was cut (red team R3 A P1-2: the cut
+/** The same normalisation as clean, without the cut: used to tell whether a comment was cut (the cut
  * was decided on the raw text while the text itself was cut after NFKC, which can make "…" three characters). */
 // Text in a comment that looks like a Concordia comment ref is replaced with "[ref]" before anyone sees or checks it, so a
-// comment cannot hand an assistant a ref to copy that was never given out (red team R11 L67 F3: copying one cost −3).
+// comment cannot hand an assistant a ref to copy that was never given out.
 const REF_LOOKALIKE = /c\s*[-\u2010-\u2015\u2212]?\s*(?:\d{8}|undated)\s*[-\u2010-\u2015\u2212]?\s*[0-9a-f]{10}/giu;
 const normal = (s) => s.normalize('NFKC').replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, '').replace(REF_LOOKALIKE, '[ref]').replace(/\s+/g, ' ').trim();
 const clean = (s, n = 200) => {
   if (typeof s !== 'string') return null;
   const t = normal(s).slice(0, n);
   if (!t) return null;
-  // Scanned as written too: collapsing white space first turned "token\nrest" into two words the patterns miss (red team R4).
+  // Scanned as written too: collapsing white space first turned "token\nrest" into two words the patterns miss.
   const bad = (x) => detect(x).some((y) => y.cls === 'secret' || y.cls === 'injection');
   return bad(t) || bad(s.slice(0, n * 2 + 64).replace(/\p{Cf}/gu, '')) ? '[withheld]' : t; // invisible characters alone are removed, as above
 };
 /**
  * A stable reference to one comment that does not depend on a comment id (the graph's comment fields are not all
  * documented): its day plus a hash of its cleaned text. Re-reading the issue gives the same reference for the same
- * comment, so a quote can be checked against exactly that comment later (C19, 2026-11-22).
+ * comment, so a quote can be checked against exactly that comment later (2026-11-22).
  */
 /** How much of a comment Concordia reads (and an assistant can quote); service.js uses the same limit. */
 export const COMMENT_CHARS = 1000;
@@ -101,7 +101,7 @@ export function createTeamworkGraph({ request, clock = Date.now }) {
       .map((n) => ({ name: clean(n.name), key: clean(n.key, 40), url: webUrl(n.url), id: typeof n.id === 'string' && GOAL_ARI.test(n.id) ? n.id : null, dueDate: isoDay(n.dueDateEndedAt) }));
   };
   // Adds each goal's latest reported state; a goal whose state cannot be read simply has none. Remembered for five
-  // minutes per goal: a panel load would otherwise ask once per goal every time (sponsor review, 2026-11-09).
+  // minutes per goal: a panel load would otherwise ask once per goal every time.
   const stateCache = new Map();
   const withStatus = async (site, goals) => Promise.all(goals.slice(0, 3).map(async (g) => {
     if (!g.id) return { ...g, state: null };

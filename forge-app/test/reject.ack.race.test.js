@@ -1,5 +1,5 @@
 /**
- * Reject and approve at the same moment (found in review, 2026-11-09). Engineering rejects with revised conditions while
+ * Reject and approve at the same moment. Engineering rejects with revised conditions while
  * Security approves the same plan. Whichever call reopens the proposal, Security's conditions must stay as filed and
  * Engineering's revision must be on file; the proposal must not get stuck in COLLECTING with blank conditions.
  */

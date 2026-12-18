@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { buildPreview } from '../scripts/preview-server.mjs';
 
 const script = fileURLToPath(new URL('../scripts/fuzz-attack.mjs', import.meta.url));
-for (const args of [['60', '1', 'memory'], ['1', '68', 'memory'], ['1', '122', 'memory'], ['1', '149', 'memory'], ['1', '172', 'memory'], ['1', '394', 'memory'], ['1', '637803485', 'memory'], ['1', '637803935', 'memory'], ['1', '637805915', 'memory'], ['1', '1315262529', 'memory'], ['20', '61', 'sql']]) {
+for (const args of [['60', '1', 'memory'], ['1', '68', 'memory'], ['1', '122', 'memory'], ['1', '149', 'memory'], ['1', '172', 'memory'], ['1', '394', 'memory'], ['1', '637803485', 'memory'], ['1', '637803935', 'memory'], ['1', '637805915', 'memory'], ['1', '1315262529', 'memory'], ['1', '221', 'memory'], ['20', '61', 'sql']]) {
   const out = execFileSync(process.execPath, ['--no-warnings', script, ...args], { encoding: 'utf8' });
   assert.match(out, /all rules held/, out);
   console.log(`  ok ${out.split('\n')[0]}`);
@@ -20,7 +20,7 @@ const odd = JSON.parse('{"toString":"x"}');
 for (const [call, payload, who] of [
   ['setRoleDuty', { role: 'pm_review', from: odd, to: '2099-01-01' }, 'pm_lead'], ['setRoleDuty', { role: 'pm_review', from: '2099-01-01', to: odd }, 'pm_lead'],
   ['setRoleProgress', { proposalId, role: 'pm_review', progress: odd }, 'pm_lead'], ['previewRescheduleEarlier', { proposalId, earlierHours: odd }, 'pm_lead'],
-  ['setDeliverableVersion', { proposalId, label: 'cut-v1', expectedVersion: odd }, 'pm_lead'], ['setDeliverableVersion', { proposalId, label: 'cut-v1', url: odd, expectedVersion: version }, 'pm_lead'],
+  ['setDeliverableVersion', { proposalId, label: '課程1-1', expectedVersion: odd }, 'pm_lead'], ['setDeliverableVersion', { proposalId, label: '課程1-1', url: odd, expectedVersion: version }, 'pm_lead'],
 ]) {
   const x = await pv.ui(call, payload, who);
   assert.equal(x.error?.code, 'E_SCHEMA', `${call} ${JSON.stringify(payload)}: ${JSON.stringify(x).slice(0, 200)}`);

@@ -1,5 +1,5 @@
 /**
- * G56: the state change and the arbitration record are separate writes. If the record cannot be saved,
+ * the state change and the arbitration record are separate writes. If the record cannot be saved,
  * the proposal must not stay in PENDING_SIGNOFF with nothing to sign: a transient failure is retried, a
  * lasting one is repaired by the sweeper (and a plan that cannot be rebuilt is escalated).
  */

@@ -35,8 +35,8 @@ export const DEFAULT_CONFIG = Object.freeze({
   /** When a department gives a hard latest date beyond the default horizon, plans may go up to it, but never past this. */
   maxHorizonHours: 60 * 24,
   /**
-   * How many releases each department can work on at once, across all of the site's decisions (W1). Empty = unlimited,
-   * which keeps every decision independent (the behaviour before W1). Example: { legal: 1, marketing: 1 }.
+   * How many releases each department can work on at once, across all of the site's decisions. Empty = unlimited,
+   * which keeps every decision independent (the earlier behaviour). Example: { legal: 1, marketing: 1 }.
    */
   departmentCapacity: {},
   /** Departments, their weights and human-confirmation needs come from the registry (departments.js). */
@@ -51,7 +51,7 @@ export const DEFAULT_CONFIG = Object.freeze({
 export const MINUTE = 60_000;
 // A yes/no input from the panel, Rovo or MCP: tool gateways may send a boolean or the string "true"; both mean yes.
 export const flagOn = (v) => v === true || v === 'true';
-/** A field as text. An object is refused: String({ toString: 'x' }) throws, and the caller saw "internal error" (attack matrix 2026-12-16). */
+/** A field as text. An object is refused: String({ toString: 'x' }) throws, and the caller saw "internal error" (2026-12-16). */
 export const asText = (v, field) => {
   if (v === undefined || v === null) return '';
   if (typeof v === 'object' || typeof v === 'function') throw new ConcordiaError(Codes.SCHEMA, `\`${field}\` must be text`);
@@ -98,12 +98,12 @@ export const SIGNED_VERSION_TOOL = 'signed_version';
 /** PM step milestones (objective target dates per step): `ms:<issue key>:<proposal hash>` (under 64 characters). */
 export const MS_PREFIX = 'ms:';
 export const msPrefix = (issueKey) => `${MS_PREFIX}${issueKey}:`;
-// J14: what a role of a sign-off chain last sent (checks and review hours), offered as the next form's starting point.
+// what a role of a sign-off chain last sent (checks and review hours), offered as the next form's starting point.
 export const LASTREQ_PREFIX = 'lastreq:';
 export const lastReqKey = (dept) => `${LASTREQ_PREFIX}${dept}`;
 export const milestoneKey = (p) => `${msPrefix(p.issueKey)}${shortId(p.id)}`;
-/** AI suggestions from comments (C19): where they are kept, and their limits. */
-// Keys must fit settings.k VARCHAR(64) (sqlSchema.js v021; red team R2 P0: the first keys were 96-111 characters).
+/** AI suggestions from comments: where they are kept, and their limits. */
+// Keys must fit settings.k VARCHAR(64).
 // Worst case: 'aisg:' 5 + issue key 18 + ':' + proposal hash 12 + ':' + suggestion id 20 = 57; trust keys at most 62.
 // test/ai.trust.test.js checks every key builder against 64 with the longest allowed issue key and department.
 export const SETTINGS_KEY_MAX = 64;
@@ -152,20 +152,20 @@ export const resultKey = (proposalId) => `result:${shortId(proposalId)}`;
 /** Marks on open points from comments; a point is identified by its sentence, so an edited comment raises it again. */
 export const openPointKey = (proposalId, pointId) => `openpt:${shortId(proposalId)}:${pointId}`;
 export const suggestionsIn = (m, proposalId) => [...m.entries()].filter(([k, x]) => k.startsWith(SUGGEST_PREFIX) && x && typeof x === 'object' && x.proposalId === proposalId).map(([, x]) => x).sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
-// Typographic variants count as the same text (design decision 2026-11-22, red team R6 L49: a curly apostrophe copied as a
-// straight one was judged made up); invisible characters are dropped (L44).
+// Typographic variants count as the same text (a curly apostrophe copied as a
+// straight one was judged made up); invisible characters are dropped.
 export const TYPOGRAPHIC = Object.freeze({ '‘': "'", '’': "'", '‚': "'", '‛': "'", '′': "'", 'ʼ': "'", '＇': "'", '“': '"', '”': '"', '„': '"', '‟': '"', '″': '"', '‐': '-', '‑': '-', '‒': '-', '–': '-', '—': '-', '―': '-', '−': '-' });
 export const normText = (t) => String(t ?? '').normalize('NFKC').replace(/[­͏؜ᅟᅠ឴឵᠋-᠏​-‏‪-‮⁠-⁯ㅤ︀-️﻿ﾠ]/g, '').replace(/[‘’‚‛′ʼ＇“”„‟″‐-―−]/g, (c) => TYPOGRAPHIC[c]).replace(/\s+/g, ' ').trim();
 export const splitList = (v) => String(v ?? '').split(',').map((x) => x.trim()).filter(Boolean);
 // Sentences end at . ! ? ; followed by a space, and with no space needed at 。 । ॥ ؟ ۔ or at ! ? ; right after a Chinese or
-// Japanese character (NFKC turns ！？； into ! ? ;, so the split runs on the normalized text; red team R11 L67). Closing
-// brackets and quotes after the end stay with the sentence (「…。」). A quote must be one or more whole consecutive sentences
-// (red team R1 L02: a fragment could drop a "not"); at most 5 sentences, longer quotes are not conditions.
+// Japanese character. Closing
+// brackets and quotes after the end stay with the sentence (). A quote must be one or more whole consecutive sentences
+//; at most 5 sentences, longer quotes are not conditions.
 export const SENTENCE_CLOSERS = '」』)\\]"\'';
 export const SENTENCE_BREAK = new RegExp(`(?<=[.!?;。।॥؟۔][${SENTENCE_CLOSERS}]*)\\s+|(?<=(?:[。।॥؟۔]|[\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}][!?;])[${SENTENCE_CLOSERS}]*)(?![${SENTENCE_CLOSERS}\\s])`, 'gu');
 export const MAX_QUOTE_SENTENCES = 5;
-// A full stop after these is not the end of a sentence (red team R2 L16: "e.g." split a sentence in two). A single capital
-// letter is kept for initials ("J. Smith"); "plan B. Next" is then one sentence (accepted, R10 P2).
+// A full stop after these is not the end of a sentence. A single capital
+// letter is kept for initials ("J. Smith"); "plan B. Next" is then one sentence.
 export const ABBREVIATIONS = /\b(?:e\.g|i\.e|etc|vs|approx|incl|no|mr|ms|dr|jr|sr|st|inc|ltd|co|[A-Z])\.$/i;
 export const stripEnd = (s) => s.replace(/[\s.!?;,。！？；，।॥؟۔]+$/u, '');
 /** Consecutive sentences joined with single spaces, none after a full-width or other no-space end. */
@@ -194,7 +194,7 @@ export function sentencesOf(text, truncated = false) {
   return sentenceSpansOf(text, truncated).spans.map((x) => x.text);
 }
 // Each run of whole sentences is compared as it stands in the comment (any spacing between them) and joined with single
-// spaces (red team R11 L67: a copy with the comment's own space after 。 was refused).
+// spaces.
 export function spans(text, test, truncated = false) {
   const { t, spans: ss } = sentenceSpansOf(text, truncated);
   for (let i = 0; i < ss.length; i += 1) {
@@ -204,24 +204,24 @@ export function spans(text, test, truncated = false) {
   }
   return false;
 }
-/** §1B no. 7 score table (2026-11-22) and level thresholds; recorded in the internal project state notes. */
+/** Score table (2026-11-22) and level thresholds; recorded in the internal project state notes. */
 export const TRUST = Object.freeze({ verified: 1, adopted: 2, modified: 1, dismissed: -1, fabricated: -3, wrong: -2 });
 export const TRUST_PREFIX = 'aitrust:';
 /**
  * What a suggestion counts as in a scope: each of its sentences (comment ref + sentence hash). A suggestion counts only if
- * at least one of its sentences has not counted before (red team R4 L37: one 10-sentence comment gave 40 multi-sentence
+ * at least one of its sentences has not counted before (one 10-sentence comment gave 40 multi-sentence
  * quotes). Sample suggestions have no ref, so they fall back to the quote hash.
  */
-// Design decision 2026-11-22 (red team R6 diagnosis L44): a proposal counts at most once per scope, whatever the text, so a
+// Design decision 2026-11-22: a proposal counts at most once per scope, whatever the text, so a
 // level needs that many different decisions (L1 10, L2 30) and no text variant can farm it. Sentences are kept as well.
-// The sentences count too (red team R7 L51: one person repeating the same sentence over proposals they opened themselves).
+// The sentences count too.
 export const evidenceOf = (x) => {
   const out = [...(x?.proposalId ? [`p${shortId(x.proposalId).slice(0, 10)}`] : []), ...(Array.isArray(x?.sentences) ? x.sentences : x?.quoteHash ? [`q${x.quoteHash.slice(0, 10)}`] : [])];
   return out.length ? out : null;
 };
-/** Refs Concordia handed to assistants for an issue (get-context): a ref never handed out is made up (red team R4 L38). */
+/** Refs Concordia handed to assistants for an issue (get-context): a ref never handed out is made up. */
 // One settings row per handed-out ref (`airef:<issue>:<ref>`, at most 46 characters): nothing is overwritten or pushed out,
-// and two reads at once cannot lose one (red team R5 L40).
+// and two reads at once cannot lose one.
 export const ISSUED_REFS_PREFIX = 'airef:';
 /** `airef:any:<ref>` (31 characters): the ref was handed out for some issue. Jira issue keys are upper case, so never "any". */
 export const ISSUED_ANY = 'any';
@@ -285,7 +285,7 @@ export function recordedSignings(events, finals, arbitrationId = null) {
   return { versions, proxies };
 }
 export function auditResult(tool, raw, result) {
-  // The record is never edited later, so personal data is masked here the same way it is in the stored text (red team 2026-11-09).
+  // The record is never edited later, so personal data is masked here the same way it is in the stored text.
   const cut = (v, n) => {
     const t = String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 4000);
     let masked;
@@ -302,7 +302,7 @@ export function auditResult(tool, raw, result) {
     } else if (tool === 'sign_off') {
       // The role and decision as the parser reads them, and a reason that cannot end like a draft: the gate and the report
       // tell a draft by the " (draft)" ending, so a signer's own words must not make a real approval look like one
-      // (Fable attack test 2026-12-15, A2: "looks fine (draft)" closed the gate for good and showed as a draft).
+      // ("looks fine (draft)" closed the gate for good and showed as a draft).
       const reason = raw?.reason ? cut(raw.reason, 160).replace(/\(draft\)$/i, '(draft).') : '';
       note = `${cut(String(raw?.dept ?? '').trim().toLowerCase(), 20)} ${cut(String(raw?.decision ?? '').trim().toLowerCase(), 10)}${reason ? `: ${reason}` : ''}${result?.drafted ? ' (draft)' : ''}`;
     }

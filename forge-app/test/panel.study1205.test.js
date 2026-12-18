@@ -56,7 +56,7 @@ await t('L1', 'the relay head is one conclusion sentence with a status dot besid
 await t('L2a', 'with no deliverable version, Next says to set it first, then who approves', async () => {
   const next = byClass('p', /\brl-next\b/)[0];
   assert.ok(next, 'Next line under the relay');
-  assert.match(txt(next), /^Next set the deliverable version, then you approve /);
+  assert.match(txt(next), /^Next choose the file to review, then you approve /);
   const words = byClass('li', /\brl-node\b/).map((li) => (all(li, 'em')[0] ? txt(all(li, 'em')[0]) : null));
   assert.equal(words[0], 'Your turn');
   assert.ok(words.slice(1, 5).every((w) => w === 'Waiting'), `later steps say Waiting: ${words.join(' | ')}`);
@@ -78,11 +78,11 @@ await t('T1', 'Now holds its parts as inner tabs: one list, its own panel shown,
     assert.equal(page.calls.length, before, 'switching asks the backend nothing');
     assert.deepEqual(innerPanels().filter((d) => !d.hidden).map((d) => d.attrs.id), [tab.attrs['aria-controls']]);
   }
-  // "Add the deliverable" on the approval card opens the version form, which sits in Who signs off.
-  const add = page.buttons().find((b) => b.textContent.trim() === 'Add the deliverable');
+  // "Choose the file to review" on the approval card opens the version form, which sits in Who signs off.
+  const add = page.buttons().find((b) => b.textContent.trim() === 'Choose the file to review');
   assert.ok(add, 'no version yet, so the card offers to add it');
   {
-    await page.click('Add the deliverable');
+    await page.click('Choose the file to review');
     const shown = innerPanels().find((d) => !d.hidden);
     assert.ok(all(shown, 'details').some((d) => /^verfold-/.test(d.attrs.id ?? '')), 'the part holding the version form is shown');
   }
@@ -90,7 +90,7 @@ await t('T1', 'Now holds its parts as inner tabs: one list, its own panel shown,
 
 await t('L2b', 'a signed step shows Signed with its time; Next moves on and drops the version once it is set', async () => {
   let p = await board();
-  await must('setDeliverableVersion', { proposalId: p.proposalId, label: 'cut-v1', expectedVersion: p.version });
+  await must('setDeliverableVersion', { proposalId: p.proposalId, label: '課程1-1', expectedVersion: p.version });
   p = await board();
   await must('signOff', { proposalId: p.proposalId, solutionId: p.arbitration.chosen.id, dept: 'peer_fa', decision: 'ack', expectedVersion: p.version });
   await reload();

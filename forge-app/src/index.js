@@ -36,7 +36,7 @@ function buildApp() {
     teamworkGraph: createForgeTeamworkGraph(),
     // Status of the sub-tasks Concordia created, read as the person asking.
     subtasks: createSubtaskReader({ request: forgeUserRequest() }),
-    // Forge LLMs (manifest `llm` module): the AI chair writes its board by itself; the owner's budget is in service/autoChair.js.
+    // Forge LLMs (manifest `llm` module): the AI chair writes its board by itself; the daily budget is in service/autoChair.js.
     llm: createForgeLlm(),
     env: { CONCORDIA_AI_CHAIR: process.env.CONCORDIA_AI_CHAIR },
     departments: profile.departments,

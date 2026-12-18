@@ -12,7 +12,7 @@ import { defaultDeptName } from '../core/departments.js';
  * Atlassian document. `{{mention:<accountId>}}` placeholders become inline @mentions (Jira shows the display name and
  * notifies the person) ONLY for account ids the caller passes in `mentions`, i.e. people Concordia itself chose to
  * mention. The same text carries user input (titles, reasons, notes): a placeholder typed by a user for anyone else
- * stays plain text and notifies nobody (red-team finding 2026-11-09). `mentions` not already mentioned inline are
+ * stays plain text and notifies nobody. `mentions` not already mentioned inline are
  * added in a last paragraph.
  */
 const lineContent = (line, seen, allowed) => {
@@ -80,7 +80,7 @@ export function createJiraAdapter({ request }) {
     },
     /**
      * The mark that a proposal's record has a gap, kept on the Jira issue when both Concordia's database and its key-value
-     * store refused it (the third place; owner 2026-12-15). Holds a count, tool names, a time and entry hashes; nothing about a person.
+     * store refused it (the third place). Holds a count, tool names, a time and entry hashes; nothing about a person.
      */
     async gapMark(issueKey, proposalId, mark) {
       await call('PUT', `${issuePath(issueKey)}/properties/concordia.gap.${encodeURIComponent(proposalId)}`, { count: mark.count, tools: mark.tools, at: mark.at, ...(mark.unanchored?.length ? { unanchored: mark.unanchored } : {}) });

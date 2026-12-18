@@ -121,7 +121,7 @@ for (const kind of ['memory', 'sql']) {
   assert.deepEqual(notifies.at(-1).people, ['fa_peer'], 'parallel question notifies only the target role');
 
   // Bind deliverable + attach evidence, but leave question unanswered -> still fails strict verify
-  const dv = await ui('setDeliverableVersion', { proposalId: pid, label: 'cut-v1', url: 'https://example.com/video/cut-v1' }, 'pm_lead');
+  const dv = await ui('setDeliverableVersion', { proposalId: pid, label: '課程1-1', url: 'https://example.com/video/course-1-1' }, 'pm_lead');
   assert.equal(dv.error, undefined);
   const ev = await act('attach-evidence-action', {
     proposalId: pid,

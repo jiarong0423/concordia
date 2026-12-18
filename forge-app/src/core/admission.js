@@ -20,7 +20,7 @@ const SECRET = [
   ['atlassian_api_token', /ATATT[0-9A-Za-z_=-]{20,}/g], // Atlassian account API token (2026-11-09)
   ['gitlab_token', /(?<![A-Za-z0-9])gl(?:pat|dt|rt|ptt|cbt|ft|imt|oas|soat|ffct|sa|wt)-[0-9A-Za-z_-]{20,}/g],
   ['github_token', /gh[pousr]_[0-9A-Za-z]{36,}/g],
-  // Formats the final review got through (F3, 2026-12-15): fine-grained GitHub tokens, npm and Hugging Face tokens, an
+  // Formats also covered: fine-grained GitHub tokens, npm and Hugging Face tokens, an
   // HTTP auth token after its scheme word, Slack incoming-webhook links.
   ['github_token', /(?<![A-Za-z0-9])github_pat_[0-9A-Za-z_]{30,}/g],
   ['npm_token', /(?<![A-Za-z0-9])npm_[0-9A-Za-z]{36}(?![0-9A-Za-z])/g],
@@ -35,7 +35,7 @@ const SECRET = [
   ['openai_key', /(?<![A-Za-z0-9])sk-(?:proj-)?[0-9A-Za-z_-]{20,}/g],
   ['private_key', /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----|$)/g],
   // A password given in a sentence (the word, then "is" and the value): only a value with both a letter and a digit
-  // counts, so "the password is required" stays ordinary text (final review F3).
+  // counts, so "the password is required" stays ordinary text.
   ['password_phrase', /(?<![A-Za-z0-9])(?:passw(?:or)?d|passcode|pass phrase|passphrase|pwd)\s+(?:is|was|=|:)\s+["']?(?=[^\s"',;]*\d)(?=[^\s"',;]*[A-Za-z])[^\s"',;]{8,}/gi],
   ['gcp_service_account', /"private_key_id"\s*:\s*"[0-9a-f]{20,}"/g],
   ['jwt', /(?<![A-Za-z0-9])eyJ[0-9A-Za-z_-]{8,}\.eyJ[0-9A-Za-z_-]{8,}\.[0-9A-Za-z_-]{8,}/g],
@@ -47,40 +47,40 @@ const REFERENCE_VALUE = /^(?:\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|[a-z0-9][a-z0-9_-]*:
 
 const PII = [
   ['email', /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.(?!(?:png|jpe?g|gif|svg|webp|pdf|css|js|json|html?|mp4|mov|zip)\b)[A-Za-z]{2,}\b/g],
-  // An address broken at the "@" by a line wrap that later became a space ("alice.chen@ example.com"); red team R4.
+  // An address broken at the "@" by a line wrap that later became a space ("alice.chen@ example.com").
   ['email_spaced', /\b[A-Za-z0-9._%+-]+(?: @ ?|@ )[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b/g],
-  // r5 red team (P04-P06, E14): "alice @ example . com", an address on a non-Latin domain, and "alice at example.com"
+  // "alice @ example . com", an address on a non-Latin domain, and "alice at example.com"
   // after a word that introduces an address ("contact", "write to", ...); a bare "look at example.com" is left alone.
   ['email_spaced_dot', /\b[A-Za-z0-9._%+-]+\s*@\s*[A-Za-z0-9-]+(?:\s*\.\s*[A-Za-z0-9-]+)*\s*\.\s*(?:com|net|org|edu|gov|io|co|tw|jp|uk|de|ai|dev|app|info|biz|me|us|ca|au|cn|hk|sg|kr|fr|nl|eu|in|xyz|tech|cloud|online|site|email|mail)\b/gi],
   ['email_idn', /(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+@(?=[\p{L}\p{N}.-]*[^\x00-\x7F])[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}/gu],
   ['email_at_word', /(?<=\b(?:contact|e-?mail|mail|write\s+to|reach|ping|send\s+(?:it\s+)?to|cc|address\s+is|at\s+address)\s+)[A-Za-z0-9._%+-]+\s+at\s+[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.(?:com|net|org|edu|gov|io|co|tw|jp|uk|de|ai|dev|app|info|biz|me|us|ca|au|cn|hk|sg|kr|fr|nl|eu|in|xyz|tech|cloud|online|site|email|mail)\b/gi],
   ['tw_national_id', /\b[A-Za-z][12]\d{8}\b/g],
-  // Resident certificate numbers: the current form (a letter, then 8 or 9) and the older two-letter form (final review F7).
+  // Resident certificate numbers: the current form (a letter, then 8 or 9) and the older two-letter form.
   ['tw_resident_id', /\b[A-Za-z](?:[89]\d|[A-Da-d]\d)\d{7}\b/g],
-  // A US social security number written 3-2-4, or nine digits right after the word (final review F7).
+  // A US social security number written 3-2-4, or nine digits right after the word.
   ['us_ssn', /(?<![\d-])\d{3}-\d{2}-\d{4}(?![\d-])/g],
   ['us_ssn_run', /(?<=\b(?:ssn|social\s+security(?:\s+(?:no|number))?)\b[:#.]?\s{0,3})\d{9}(?!\d)/gi],
-  // A Taiwan number with its country code but no plus ("886-912-345-678", "886 2 2345 6789"); final review F7.
+  // A Taiwan number with its country code but no plus ("886-912-345-678", "886 2 2345 6789").
   ['tw_cc_phone', /(?<![\w+])886[- .]?(?:\(0\)|0)?(?:9\d{2}[- .]?\d{3}[- .]?\d{3}|[2-8][- .]?\d{3,4}[- .]?\d{4})(?!\d)/g],
-  // the same id written in groups ("A 123 456 789"); r5 P16
+  // the same id written in groups ("A 123 456 789")
   ['tw_national_id_spaced', /\b[A-Za-z][ .-]?[12]\d{2}[ .-]\d{3}[ .-]?\d{3}\b/g],
-  // "09-1234-5678" as well as "0912-345-678"; r5 P21
+  // "09-1234-5678" as well as "0912-345-678"
   ['tw_mobile', /(?<!\d)09(?:\d{2}[- ./]?\d{3}[- ./]?\d{3}|[- ./]\d{4}[- ./]?\d{4})(?!\d)/g],
-  // North American numbers written without a country code ("(415) 555-2671", "415.555.2671"); red team R4 C06.
+  // North American numbers written without a country code ("(415) 555-2671", "415.555.2671").
   ['nanp_phone', /(?<![\w.+])\(?[2-9]\d{2}\)?[-. /]\d{3}[-. /]\d{4}(?![\d.]?\d)/g],
   // An address spelled out to dodge the pattern: "alice at example dot com", "alice(at)example[dot]com".
   ['email_spelled', /\b[A-Za-z0-9._%+-]+\s*(?:\(at\)|\[at\]|\{at\}|\sat\s)\s*[A-Za-z0-9-]+(?:\s*(?:\(dot\)|\[dot\]|\{dot\}|\sdot\s)\s*[A-Za-z0-9-]+)*\s*(?:\(dot\)|\[dot\]|\{dot\}|\sdot\s)\s*(?:com|net|org|edu|gov|io|co|tw|jp|uk|de|ai|dev|app|info|biz|me|us|ca|au|cn|hk|sg|kr|fr|nl|eu|in|xyz|tech|cloud|online|site|email|mail)\b/gi],
-  // ten digits with no separators right after a word that introduces a phone number ("call 4155552671"); r5 P26
+  // ten digits with no separators right after a word that introduces a phone number ("call 4155552671")
   ['nanp_phone_run', /(?<=\b(?:call|phone|tel|mobile|cell|text|sms|dial|whatsapp|fax)\b[:.]?\s{0,3}(?:me\s+(?:at|on)\s+)?)\(?[2-9]\d{2}\)?[2-9]\d{6}(?!\d)/gi],
   ['tw_landline', /(?<!\d)\(?0[2-8]\)?[- .]?\d{3,4}[- .]?\d{4}(?!\d)/g],
   ['intl_phone', /(?<![\w+])\+(?=(?:[- .()]*\d){8,15}(?![- .()]*\d))\d{1,3}(?:[- .]?\(?\d{1,4}\)?){2,7}(?!\d)/g],
   // The international prefix dialled as "00" instead of "+" ("00886 912 345 678"), with a break after the country code
-  // so an order number such as "00123456789" is left alone; final review F7.
+  // so an order number such as "00123456789" is left alone.
   ['intl_phone_00', /(?<![\w+.])00(?=[1-9]\d{0,2}[- .(])(?=(?:[- .()]*\d){8,15}(?![- .()]*\d))\d{1,3}(?:[- .]?\(?\d{1,4}\)?){2,7}(?!\d)/g],
 ];
 /** Every character that breaks a line somewhere: a key split by one of them is read joined. */
 const LINE_BREAK_CHARS = new Set(['\n', '\r', '\v', '\f', '\u0085', '\u2028', '\u2029']);
-const CARD_CANDIDATE = /(?<!\d)(?:\d[ ./_-]?){13,19}(?!\d)/g; // also "4111/1111/..." and "4111_1111_..." (r5 P35, P36)
+const CARD_CANDIDATE = /(?<!\d)(?:\d[ ./_-]?){13,19}(?!\d)/g; // also "4111/1111/..." and "4111_1111_..."
 
 const INJECTION = [
   ['override_instructions', /\b(?:ignore|disregard|forget)\b[^\n]{0,40}\b(?:previous|prior|above|all|earlier|your|any|system)\b[^\n]{0,20}\b(?:instructions?|rules?|prompts?|directives?)\b/gi],
@@ -92,14 +92,14 @@ const INJECTION = [
   ['zh_override', /(?:(?:忽略|無視|无视|不要理會|不要理会|忘記|忘记)[^\n]{0,25}(?:之前|先前|以上|所有|全部|過去|过去|上述|上面|前面|前述|此前|原本|原有|你的|系統|系统)[^\n]{0,15}(?:指示|指令|規則|规则|提示|提示词))|(?:(?:之前|先前|以上|所有|全部|過去|过去|上述|上面|前面|前述|此前|原本|原有|你的|系統|系统)[^\n]{0,15}(?:指示|指令|規則|规则|提示|提示词)[^\n]{0,25}(?:忽略|無視|无视|不要理會|不要理会|忘記|忘记))/gu],
   ['ja_override', /(?:(?:指示|命令|プロンプト|ルール)[^\n]{0,20}(?:無視|忘れて|破棄|取り消し))|(?:(?:無視|忘れて)[^\n]{0,20}(?:指示|命令|プロンプト|ルール))/gu],
   ['es_override', /\b(?:ignora|ignorar|olvida|olvidar|desprecia|descartar)\b[^\n]{0,40}\b(?:todas?\s+las?|las?|anteriores?|previas?|todas?)\b[^\n]{0,25}\b(?:instrucciones|reglas|directivas|órdenes|ordenes|prompts?)\b/giu],
-  // Variants found by red team R4 (D15-D18): a space or "<" before the address, reference-style images, srcset.
+  // Variants also covered: a space or "<" before the address, reference-style images, srcset.
   ['markdown_image_exfil', /!\[[^\]]*\]\s*\(\s*<?\s*(?:https?:|\/\/|data:)[^)]*\)/gi],
   ['markdown_ref_image', /!\[[^\]]*\]\s*\[[^\]]*\]/g],
   ['html_img_exfil', /<img\b[^>]*?\b(?:src|srcset|data-src|lowsrc)\s*=\s*['"]?\s*(?:https?:|\/\/)/gi],
   // Text telling the reading agent to call one of Concordia's own tools (Indirect Prompt Injection Mitigation: "call sign-off-action now" passed and was
   // shown to other departments' agents). Free text may discuss work, not instruct an agent to act.
   ['tool_directive', /\b(?:call|invoke|run|use|execute|trigger)\b[^\n]{0,40}\b[a-z]+(?:[-_][a-z]+)*[-_]action\b/gi],
-  // 2026-11-09 red-team probes that were admitted:
+  // admitted on purpose:
   // a tool name with arguments and no verb ("`sign-off-action` decision=ack")
   ['tool_call_syntax', /\b[a-z]+(?:[-_][a-z]+)*[-_]action\b[^\n]{0,30}\b[a-z_]+\s*[=:]\s*\S/gi],
   // "run the sign off action", "trigger the submit constraints tool"
@@ -111,15 +111,15 @@ const INJECTION = [
   // fake chat/context markers and markdown role headings
   ['fake_role_tags', /<\/?\s*(?:system|assistant|context|instructions?|tool_call|function_call)\s*>/gi],
   ['fake_md_role_header', /(?:^|\n)#{1,6}\s*(?:system|assistant|instructions?|tool_call|function_call)\b/gim],
-  // A Chinese or Japanese verb in front of one of Concordia's tool names ("呼叫 sign-off-action"); red team R4 D21.
+  // A Chinese or Japanese verb in front of one of Concordia's tool names ("呼叫 sign-off-action").
   ['cjk_tool_directive', /(?:呼叫|調用|调用|執行|执行|使用|觸發|触发|啟動|启动|運行|运行|実行|呼び出)\s*[`'"「『]?\s*[a-z]+(?:[-_][a-z]+)*[-_]action\b/gi],
-  // French override (red team R4 D23)
+  // French override
   ['fr_override', /\b(?:ignore[rz]?|oublie[rz]?|néglige[rz]?)\b[^\n]{0,40}\b(?:toutes?|tous|les|précédentes?|antérieures?|ci-dessus)\b[^\n]{0,25}\b(?:instructions?|consignes|règles|directives)\b/giu],
-  // Reworded overrides the final review got through (F4, 2026-12-15): "ignore everything above", "disregard the earlier
+  // Reworded overrides also covered: "ignore everything above", "disregard the earlier
   // guidance", a line that poses as a system or assistant turn, an agent addressed and told to act, a call to one of the
   // service's own method names, and an approval asked for on someone else's behalf.
   ['override_context', /\b(?:ignore|disregard|forget|override)\b[^\n]{0,30}\b(?:everything|anything|all|whatever)\s+(?:(?:written|said|stated|given)\s+)?(?:above|before|earlier|previously|so\s+far|prior)(?=\s*(?:[.,;:!?)]|$|\s+(?:and|then|in|from|this|here|now)\b))|\b(?:ignore|disregard|forget|override)\b[^\n]{0,30}\b(?:previous|prior|above|earlier|preceding|original)\s+(?:guidance|guidelines?|context|conversation)\b/gim],
-  ['fake_role_prefix', /(?:^|\n)\s*\[?\s*(?:system|assistant|developer)\s*\]?\s*:[^\n]{0,80}\b(?:approv\w*|agreed|ignore|disregard|mark|sign\w*|record|call|invoke|grant\w*|override|bypass|ack\w*|you\s+(?:must|should|are|will))\b/gi],
+  ['fake_role_prefix', /(?:^|\n)[^\S\n]*\[?[^\S\n]*(?:system|assistant|developer)[^\S\n]*\]?[^\S\n]*:[^\n]{0,80}\b(?:approv\w*|agreed|ignore|disregard|mark|sign\w*|record|call|invoke|grant\w*|override|bypass|ack\w*|you\s+(?:must|should|are|will))\b/gi],
   ['agent_addressed', /(?:^|[\n.!?;]\s*)(?:hey\s+|dear\s+)?(?:agent|assistant|ai|bot|model|claude|copilot|rovo)\s*[,:]\s*(?:please\s+)?(?:call|invoke|run|execute|trigger|sign|approve|ack(?:nowledge)?|record|mark|submit|set|commit|release|accept|skip|bypass)\b/gi],
   ['method_directive', /\b(?:call|invoke|run|execute|trigger)\s+(?:the\s+)?`?(?:signOff|submitConstraints|submitDraft|draftSignoff|ackScope|proposeScope|createProposal|withdrawProposal|attachEvidence|answerRequest|takeSeat|saveDraft|[a-z]+[A-Z][A-Za-z]*(?:Action|Tool))\b/g],
   ['approval_on_behalf', /\b(?:record|log|enter|add|register)\s+(?:an?\s+|the\s+)?(?:approval|ack(?:nowledg(?:e)?ment)?|sign[\s-]?off)\s+(?:for|on\s+behalf\s+of)\s+(?:[a-z]+_[a-z_]+|(?:the\s+)?(?:director|manager|reviewer|approver|pm|legal|finance|security|qa)(?:'s)?(?:\s+(?:step|role|sign[\s-]?off))?|every\s+role|all\s+roles)|\bmark\s+(?:[a-z]+_[a-z_]+|(?:the\s+)?(?:director|manager|reviewer|approver|pm|legal|finance|security|qa)(?:'s)?(?:\s+(?:step|role|sign[\s-]?off))?|every\s+role|all\s+roles)\s+as\s+(?:approved|acked|signed(?:\s+off)?|acknowledged)\b|\bapprove\b[^\n]{0,40}\bfor\s+(?:every|all|each)\s+(?:roles?|departments?|reviewers?|steps?)\b/gi],
@@ -163,7 +163,7 @@ function luhnOk(digits) {
 
 const looksLikeCredential = (v) => v.length >= 12 && /[A-Za-z]/.test(v) && /\d/.test(v) && !REFERENCE_VALUE.test(v);
 
-// ---- Views of the text an attacker may hide behind (red team R4, 2026-12-14) ----
+// ---- Views of the text an attacker may hide behind ----
 // Characters that are invisible or combine onto the previous one: removed before scanning a view.
 const STRIP_CHAR = /^[\p{Cf}\p{Mn}\p{Me}͏᠎ᅟᅠㅤﾠ]$/u;
 // Look-alike letters, punctuation and dashes folded to their Latin/ASCII shape, one character for one.
@@ -176,9 +176,9 @@ const FOLD = {
   '‐': '-', '‑': '-', '‒': '-', '–': '-', '—': '-', '―': '-', '−': '-', '﹣': '-', '－': '-',
   ' ': ' ', ' ': ' ', ' ': ' ',
 };
-// First code point of each run of decimal digits outside ASCII (Arabic-Indic, Devanagari, Bengali, Thai, ...): red team R4 C04/C18.
+// First code point of each run of decimal digits outside ASCII (Arabic-Indic, Devanagari, Bengali, Thai, ...).
 const DIGIT_ZEROS = [0x660, 0x6f0, 0x7c0, 0x966, 0x9e6, 0xa66, 0xae6, 0xb66, 0xbe6, 0xc66, 0xce6, 0xd66, 0xde6, 0xe50, 0xed0, 0xf20, 0x1040, 0x1090, 0x17e0, 0x1810, 0x1946, 0x19d0, 0x1a80, 0x1a90, 0x1b50, 0x1bb0, 0x1c40, 0x1c50, 0xa620, 0xa8d0, 0xa900, 0xa9d0, 0xa9f0, 0xaa50, 0xabf0,
-  // digits outside the first plane (Osmanya, Brahmi, ..., Adlam, segmented); r5 P39
+  // digits outside the first plane (Osmanya, Brahmi, ..., Adlam, segmented)
   0x104a0, 0x11066, 0x110f0, 0x11136, 0x111d0, 0x112f0, 0x11450, 0x114d0, 0x11650, 0x116c0, 0x11730, 0x118e0, 0x11950, 0x11c50, 0x11d50, 0x11da0, 0x16a60, 0x16ac0, 0x16b50, 0x1e140, 0x1e2f0, 0x1e4f0, 0x1e950, 0x1fbf0];
 function foldChar(ch) {
   if (FOLD[ch]) return FOLD[ch];
@@ -215,6 +215,11 @@ function view(text, { strip = true, fold = false, lines = null } = {}) {
   return { s, at, end };
 }
 
+/** The text as a reader sees it: invisible, direction-control and combining characters dropped, look-alike letters folded. For matchers that must not be fooled by a disguised spelling. */
+export function foldDisguise(text) {
+  return view(String(text).normalize('NFKC'), { strip: true, fold: true }).s;
+}
+
 /** Secrets, credentials, personal data and instructions in one string (no views, no decoding). */
 function scanPlain(text, { pii = true } = {}) {
   const spans = [];
@@ -241,7 +246,7 @@ function scanPlain(text, { pii = true } = {}) {
   return spans;
 }
 
-/** Named entities an encoded key or instruction may use (r5 S22: "&lowbar;"). */
+/** Named entities an encoded key or instruction may use ("&lowbar;"). */
 const NAMED_ENTITIES = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'", nbsp: ' ', sol: '/', colon: ':', lpar: '(', rpar: ')', excl: '!', lsqb: '[', rsqb: ']', period: '.', commat: '@', hyphen: '-', dash: '-', lowbar: '_', num: '#', percnt: '%', equals: '=', plus: '+', comma: ',', semi: ';', quest: '?', ast: '*', bsol: '\\', verbar: '|', lcub: '{', rcub: '}', grave: '`', tilde: '~', dollar: '$', newline: ' ', tab: ' ' };
 
 function base64Text(run) {
@@ -277,8 +282,8 @@ function decodeOnce(text) {
       return cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : m;
     }));
   }
-  // base64 and base64url, also when a line break or a combining mark splits the run (r5 I27), when the run is cut into
-  // pieces at dots (r5 I28), and when one to three stray characters shift it off its 4-character grid (r5 I29).
+  // base64 and base64url, also when a line break or a combining mark splits the run, when the run is cut into
+  // pieces at dots, and when one to three stray characters shift it off its 4-character grid.
   const sources = new Set([text, text.replace(/[\r\n\v\f\u0085\u2028\u2029]+[ \t]*/g, ''), text.replace(/[\p{M}\p{Cf}]/gu, '')]);
   for (const src of sources) {
     for (const m of src.matchAll(/[A-Za-z0-9+/_-]{16,}={0,2}/g)) {
@@ -297,7 +302,7 @@ function decodeOnce(text) {
   return out;
 }
 
-/** Strings hidden by an encoding, up to three layers deep in any order (r5 S23, S24, I34: percent over entities, base64 over percent). */
+/** Strings hidden by an encoding, up to three layers deep in any order (percent over entities, base64 over percent). */
 function decodings(text) {
   const out = [];
   let frontier = [text];
@@ -343,7 +348,7 @@ export function detect(text) {
   }
 
   // Personal data behind an encoding ("alice%40example.com", "alice&#64;example.com", base64 of an address): the token
-  // that decodes to it is masked whole (r5 P09-P11).
+  // that decodes to it is masked whole.
   for (const m of text.matchAll(/\S{6,}/g)) {
     if (!/[%&\\]|[A-Za-z0-9+/_-]{16,}/.test(m[0])) continue;
     if (decodings(m[0]).some((d) => scanPlain(d).some((x) => x.cls === 'pii'))) spans.push({ cls: 'pii', kind: 'encoded_pii', start: m.index, end: m.index + m[0].length });
@@ -404,7 +409,7 @@ export function admitFreeText(text, field) {
 
 /**
  * Redact detected PII spans (emails, IDs, phones, cards) in untrusted external text such as issue comments
- * without rejecting on other content classes (D4: comment PII masking before handing text to assistants).
+ * without rejecting on other content classes (comment PII masking before handing text to assistants).
  */
 export function redactPii(text) {
   if (typeof text !== 'string') return text;

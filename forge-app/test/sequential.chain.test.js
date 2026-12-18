@@ -222,7 +222,7 @@ for (const kind of ['memory', 'sql']) {
 
     const board = await ui('getBoard', { issueKey: 'VID-101' }, 'pm_lead');
     let pr = board.proposals.find((x) => x.proposalId === created.proposalId);
-    // J04: nothing can be signed until the work is redone or someone says it is ready
+    // nothing can be signed until the work is redone or someone says it is ready
     assert.equal(pr.signoffChain.currentDept, null);
     assert.deepEqual([pr.signoffChain.rework.by, pr.signoffChain.rework.reason], ['pm_review', 'Script needs factual correction before editing']);
     assert.equal(pr.signoffChain.steps[0].status, 'rework');
@@ -249,7 +249,7 @@ for (const kind of ['memory', 'sql']) {
     assert.match(feed, /PM Review rejected the plan/);
     assert.doesNotMatch(feed, /PM Review approved the plan/);
     const report = JSON.stringify(await ui('getAuditReport', { proposalId: created.proposalId }, 'pm_lead'));
-    assert.match(report, /Rejected the plan — PM Review: Script needs factual correction/);
+    assert.match(report, /Sent the plan back — PM Review: Script needs factual correction/);
     assert.match(report, /Told the role whose turn it is — step 1, Peer Instructor/);
     assert.match(report, /Marked the turn as received — Peer Instructor/);
     assert.doesNotMatch(report, /pm_review reject/);

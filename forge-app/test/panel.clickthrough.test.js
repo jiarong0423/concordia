@@ -143,13 +143,13 @@ let second;
   assert.deepEqual([asked.ok, asked.payload.fromDept], [true, 'engineering']);
   ok('a question to another department needs text and is sent from your department');
 
-  // seat meeting v2 (owner rulings 2026-12-18): ticked seats get the notice, 15 to 20 minutes in all, each speaker in turn,
+  // seat meeting v2: ticked seats get the notice, 15 to 20 minutes in all, each speaker in turn,
   // the convener skips or extends once, a person who cannot come sends a handover or the built-in delegate
   const labelled = (name, page = alice) => ['input', 'textarea', 'select'].flatMap((t) => all(page.root, t)).find((x) => x.attrs['aria-label'] === name);
   noCalls(await press(alice, 'Open meeting'), 'no topic');
   labelled('Meeting topic').value = 'Can we ship on Friday?';
   labelled('PM summary').value = 'Friday release: each seat says what is left.';
-  labelled('Claim label of Security').value = 'Security: token scan';
+  labelled('What this person covers: Security').value = 'Security: token scan';
   const opened = only(await press(alice, 'Open meeting'), 'openMeeting');
   assert.deepEqual([opened.ok, opened.payload.kind, opened.payload.total, opened.payload.minutes, 'fillIn' in opened.payload], [true, 'chair', '15', '2', false], 'the chair proposes the kind; 15 minutes in all, 2 each speaker; no dry run');
   assert.match(opened.payload.seats, /engineering:person/, 'the convener\'s own seat is in');
@@ -175,7 +175,7 @@ let second;
   assert.deepEqual([handed.ok, handed.payload.dept, handed.payload.progress, 'byApp' in handed.payload], [true, 'security', 'The scan runs tonight.', false], 'the handover goes in its parts, spoken by the person\'s own assistant unless ticked');
   assert.match(sec.root.textContent, /Their assistant/, 'the seat shows who sent a delegate');
   assert.equal(only(await press(sec, 'Take it back'), 'sendMyAssistant').payload.progress, undefined, 'taking it back sends nothing to say');
-  const built = only(await press(sec, 'Send the built-in delegate'), 'sendMyAssistant');
+  const built = only(await press(sec, 'Send the AI stand-in'), 'sendMyAssistant');
   assert.deepEqual([built.ok, built.payload.builtin], [true, true], 'the built-in delegate goes only on the person\'s press');
   await alice.refresh?.();
   const spoke = acts(await press(sec, 'Let the AI delegate speak for Security'));
@@ -449,7 +449,7 @@ let second;
   await Promise.all((rec.listeners.toggle ?? []).map((f) => f()));
   await new Promise((r) => setTimeout(r, 60));
   assert.ok(admin.calls.slice(before).some((c) => c.name === 'getAuditReport'), 'opening the record loads it');
-  assert.match(rec.textContent, /Checksums match for all \d+ entr/);
+  assert.match(rec.textContent, /No entry has been changed \(\d+ entr/);
   assert.match(admin.root.textContent, /Attached evidence/);
   await press2(admin, 'Copy record');
   await press2(admin, 'Copy CSV');
@@ -518,7 +518,7 @@ async function pv_state(p) { const [prop] = await p.repo.listProposalsByIssue('D
   assert.match(adm.root.textContent, /Sample: Enterprise GenAI & Pricing Launch/);
   const pid = (await solo.repo.listProposalsByIssue('DEMO-1'))[0].id;
 
-  // the sample's labelled example suggestions (C19): dismiss one, use one as the department's own draft
+  // the sample's labelled example suggestions: dismiss one, use one as the department's own draft
   assert.match(adm.root.textContent, /Found in comments/);
   const marked = all(adm.root, 'div').filter((e) => e.className === 'deptpanel').map((e) => (e.textContent.match(/Sample sentence, not from Jira/g) || []).length);
   assert.deepEqual(marked, [1, 1, 1], 'three example suggestions, each department\'s marked as a sample once');
@@ -531,7 +531,7 @@ async function pv_state(p) { const [prop] = await p.repo.listProposalsByIssue('D
   assert.equal(secDraft?.fields.checks, 'key_rotation,pen_test', 'using a suggestion makes it this department\'s draft');
   assert.match(secDraft.fields.rationale, /From the sample sentence/);
   assert.equal((await solo.repo.listConstraints(pid)).length, 0, 'nothing is sent by using a suggestion');
-  // B5: a suggestion is scored when it is sent (red team R1): sending Security's draft as suggested gives +1 +2 (14 → 17, 30 checked) → L2
+  // B5: a suggestion is scored when it is sent: sending Security's draft as suggested gives +1 +2 (14 → 17, 30 checked) → L2
   assert.doesNotMatch(adm.root.textContent, /L2 · can use all/, 'using a suggestion alone does not raise the level');
   only(await press4(adm, 'Submit checks'), 'submitRequiredChecks');
   assert.match(adm.root.textContent, /L2 · can use all/);
@@ -946,6 +946,21 @@ async function pv_state(p) { const [prop] = await p.repo.listProposalsByIssue('D
     }
   }
   ok('parts of Now: each inner tab shows only its own part and asks the backend nothing');
+}
+
+// ---------------------------------------------------------------- office-form rule: tabs folded under “More”, and the language switch
+{
+  const page = await open('admin');
+  const tabLabels = () => page.buttons().filter((b) => b.attrs.role === 'tab' && !b.hidden).map((b) => b.textContent.trim());
+  const before = tabLabels();
+  assert.ok(before.includes('Now') && before.includes('Record'), 'Now and Record are always shown');
+  assert.ok(!before.includes('Context'), 'Context waits behind More');
+  await press(page, 'More');
+  assert.ok(tabLabels().includes('Context'), 'More shows the folded tabs');
+  await press(page, 'Fewer');
+  assert.ok(!tabLabels().includes('Context'), 'Fewer folds them again');
+  assert.ok(![...seen].some((l) => l === '中文' || l === 'English'), 'there is no language button');
+  ok('office-form rule: More folds the extra tabs; there is no language button');
 }
 
 // ---------------------------------------------------------------- coverage: every button that ever appeared was pressed

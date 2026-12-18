@@ -32,7 +32,7 @@ const clean = (v) => {
   if (typeof v !== 'string') return null;
   const t = v.normalize('NFKC').replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT);
   if (!t) return null;
-  // Scanned as written too: collapsing white space first hid a token or an instruction split over lines (red team R4).
+  // Scanned as written too: collapsing white space first hid a token or an instruction split over lines.
   const bad = (x) => detect(x).some((s) => s.cls === 'secret' || s.cls === 'injection');
   return bad(t) || bad(v.slice(0, MAX_TEXT * 2 + 64).replace(/\p{Cf}/gu, '')) ? '[withheld]' : t; // invisible characters alone are removed, as above
 };
@@ -96,6 +96,13 @@ export function createIssueContext({ request }) {
       if (res.status < 200 || res.status >= 300) throw new Error(`Jira answered HTTP ${res.status}`);
       const f = (await res.json())?.fields ?? {};
       return [...new Set([f.reporter?.accountId, f.assignee?.accountId].filter((a) => /^[A-Za-z0-9:_-]{1,128}$/.test(a ?? '')))];
+    },
+    /** The issue's numeric id (it stays when the issue moves and its key changes), or null. */
+    async idOf(issueKey) {
+      const res = await request('GET', `/rest/api/3/issue/${encodeURIComponent(issueKey)}?fields=none`);
+      if (res.status < 200 || res.status >= 300) throw new Error(`Jira answered HTTP ${res.status}`);
+      const id = String((await res.json())?.id ?? '');
+      return /^\d{1,18}$/.test(id) ? id : null;
     },
     async forIssue(issueKey, { departments = [] } = {}) {
       try {

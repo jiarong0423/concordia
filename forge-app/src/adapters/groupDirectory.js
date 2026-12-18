@@ -85,7 +85,7 @@ export function createGroupDirectory({
         return [];
       }
     },
-    /** Like membersOf, but a failed lookup throws instead of answering "nobody" (red team R4 S5: that lifted a block). */
+    /** Like membersOf, but a failed lookup throws instead of answering "nobody". */
     async strictMembersOf(dept) {
       const group = Object.keys(groupMap).find((g) => groupMap[g] === dept);
       if (!group) return [];

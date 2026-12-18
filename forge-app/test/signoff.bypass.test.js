@@ -179,7 +179,7 @@ const CASES = {
   },
 
   async 'a send-back whose chain write fails is undone whole and can be sent again'(w) {
-    // r5 (red team r4-5 P1-1): the revised conditions and the held chain are stored right after the send-back, all or
+    // r5: the revised conditions and the held chain are stored right after the send-back, all or
     // nothing. Before, a failure here let the sweeper carry the send-back through with the OLD conditions.
     const id = await w.open('HRD-10');
     await w.approve(id, 'peer_fa');
@@ -610,7 +610,7 @@ const CASES = {
     assert.ok(ctx.comments.length === 1 && !ctx.comments[0].text.includes('alice.chen') && !ctx.comments[0].text.includes('0912') && ctx.comments[0].text.includes('[REDACTED:pii]'), JSON.stringify(ctx));
   },
 
-  // ---- round 4 (2026-12-14): regressions for the red-team findings fixed in this round ----------------------------------
+  // ---- round 4 (2026-12-14): regressions for the review findings fixed in this round ----------------------------------
   async 'r4: one person signs one role only, even when they hold another role'(w) {
     const keep = GROUPS.fa_peer;
     GROUPS.fa_peer = [...keep, 'concordia-director'];
@@ -651,13 +651,13 @@ const CASES = {
     const newer = await w.app.gates.committed({ issue: { key: 'R4-3' } });
     assert.equal(newer.result, false);
     assert.match(newer.errorMessage, /newer request/);
-    // r5 (red team r4-3 T19): a mark written into the store alone is no sample, so the newer request still blocks
+    // r5: a mark written into the store alone is no sample, so the newer request still blocks
     await w.repo.setSetting(sampleMark('prp_r4_newer'), { at: 1 }, 'test', 1);
     assert.equal((await w.app.gates.committed({ issue: { key: 'R4-3' } })).result, false, 'a mark with no record entry hid a newer request');
     // a sample never counts: the same newer request with its own seed entry on the record is left out again
     await w.app.service._auditWrite('prp_r4_newer', { accountId: 'system', via: 'system' }, 'seed_sample_suggestions', 'ok', 1);
     assert.equal((await w.app.gates.committed({ issue: { key: 'R4-3' } })).result, true, 'a sample request after the commit still blocks the gate');
-    // r5 (red team r4-3 F02): a sample mark that cannot be read closes the gate
+    // r5: a sample mark that cannot be read closes the gate
     const realGet = w.repo.getSetting.bind(w.repo);
     w.repo.getSetting = async (k) => { if (k === sampleMark('prp_r4_newer')) throw new Error('storage unavailable'); return realGet(k); };
     const keepE = console.error; console.error = () => {};

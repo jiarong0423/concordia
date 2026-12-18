@@ -107,7 +107,7 @@ export const forgetCallCache = () => { STORE.getStore()?.clear(); };
 
 /**
  * Whether a call has tried to change anything: `ctx.any` turns true at the first write (or side effect) tried inside `fn`, in
- * calls nested in it too. A failed call that never got that far changed nothing (review 2026-12-15, R6).
+ * calls nested in it too. A failed call that never got that far changed nothing.
  */
 const WRITES = new AsyncLocalStorage();
 export const trackWrites = (ctx, fn) => { ctx.parent = WRITES.getStore() ?? null; return WRITES.run(ctx, fn); };

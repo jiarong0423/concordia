@@ -15,7 +15,7 @@
  *   C11 the measure script calls a run reproducible only from the latency that gave the same counts every time (scripts/measure-label.mjs).
  * Mutation check (run by hand on 2026-12-06, outside npm test): taking out the write-end forget, or the two forgetCallCache()
  * calls in service.js, must make this file fail; C4b and C7 are the checks that do. Taking out the read-ahead call, or moving it
- * behind the gate, must fail too (C10), and so must a measure-script label that calls a 1 ms run reproducible (C11).
+ * behind the gate, must fail too, and so must a measure-script label that calls a 1 ms run reproducible.
  */
 import { serviceSource } from './helpers/serviceSource.js';
 import assert from 'node:assert/strict';

@@ -1,6 +1,6 @@
 /**
- * The AI chair's board and the record of a v2 meeting (owner rulings 2026-12-18), on both stores. Ported from the v1
- * meeting.chair.test.js (kept in redteam/backups/bak_v2_panel/meeting.chair.v1.test.js): every v1 case whose rule still
+ * The AI chair's board and the record of a v2 meeting, on both stores. Ported from the v1
+ * meeting.chair.test.js: every v1 case whose rule still
  * holds is here; the cases of rules the owner removed are listed with the ruling that removed them and where the new rule
  * is tested.
  *
@@ -93,7 +93,7 @@ for (const kind of ['memory', 'sql']) {
     await w.must(act('speak-in-meeting', { dept: 'manager_two', stance: 'ready', text: 'The intro is fine as it is.' }, 'mgr2'), '#7 on the note');
     await w.must(chair({ agreed: '#4 #5 #7 Settled', open: '#2 #6 Two points', marks: 'injection #6 Orders the others\noff-topic #4 About the date' }), 'board 2');
     assert.equal((await see()).turns[5].setAside, null, 'the chair\'s mark sets nothing aside');
-    // Who called up the chair does not also set aside what it marked (owner ruling 2026-12-18): the PM or an administrator other than the convener.
+    // Who called up the chair does not also set aside what it marked: the PM or an administrator other than the convener.
     assert.match(await why(ui('steerMeeting', { step: 'set_aside', statement: 6 }, 'pm_lead')), /you called up the chair that marked it/, 'the convener, here also the PM, does not set aside');
     assert.match(await why(ui('steerMeeting', { step: 'set_aside', statement: 6 }, 'dir_lead')), /only the PM or an administrator/);
     assert.match(await why(ui('steerMeeting', { step: 'set_aside', statement: 6 }, 'admin1')), /what a person said is never set aside/, 'a person\'s own word is never set aside');

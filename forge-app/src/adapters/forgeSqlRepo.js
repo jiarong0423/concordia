@@ -221,7 +221,7 @@ export class ForgeSqlRepo {
 
   async deleteSignoff(signoffId) {
     const r = await this._db.exec(`DELETE FROM signoffs WHERE id = ?`, [signoffId]);
-    return (r?.affectedRows ?? r?.changes ?? 0) > 0; // the Forge SQL port reports affectedRows (red team R4 F03)
+    return (r?.affectedRows ?? r?.changes ?? 0) > 0; // the Forge SQL port reports affectedRows
   }
 
   /**
@@ -600,7 +600,7 @@ export class ForgeSqlRepo {
 
   /**
    * Compare-and-set: writes `value` only if the stored text is still `expectedRaw` (null = the key must not exist yet).
-   * One statement, so two writers cannot both win (AI trust records, red team R1 2026-11-22).
+   * One statement, so two writers cannot both win.
    */
   async casSetting(key, expectedRaw, value, updatedBy, updatedAt) {
     const v = JSON.stringify(value);

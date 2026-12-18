@@ -54,6 +54,8 @@ const SHAPES = {
   setDelegate: ['toAccountId', 'hours'], clearDelegate: ['fromAccountId'], assignTeam: ['teamId', 'dept'], searchUsers: ['query'], saveDraft: ['dept', 'kind', 'urgency', 'checks', 'minReviewHours'], discardDraft: ['dept', 'kind'],
   submitDraft: ['dept', 'kind'], suggestConditions: ['dept', 'kind', 'checks', 'commentRef', 'quote'], adoptSuggestion: ['suggestionId'], dismissSuggestion: ['suggestionId'], setAiSuggestions: ['dept', 'kind', 'enabled'],
   attachEvidence: ['dept', 'check', 'url', 'note'], takeSeat: ['dept', 'agentLabel'], leaveSeat: ['dept'], setDeliverableVersion: ['label', 'url'], setStepMilestones: ['clear'], rescheduleEarlier: ['earlierHours'],
+  openMeeting: ['topic', 'seats', 'kind', 'minutes', 'total'], steerMeeting: ['meeting', 'step', 'minutes', 'total', 'kind'], speakInMeeting: ['meeting', 'dept', 'stance', 'text', 'round'], sendMyAssistant: ['dept', 'progress', 'direction', 'ability', 'say'],
+  closeMeeting: ['meeting', 'outcome', 'cancel'], finishStep: ['meeting', 'step'], getMeeting: ['meeting'], setReviewRules: ['rules'], chairMeeting: ['meeting', 'step', 'text'], runChair: ['meeting'],
   previewRescheduleEarlier: ['earlierHours'], keepRequirements: ['dept'], settleOpenPoint: ['pointId', 'how'], acknowledgeTurn: ['dept'], createProposal: ['issueKey', 'title', 'summary', 'requiredDepts'], whatIf: ['dept', 'kind', 'urgency'], listPending: ['dept'],
 };
 const NO_PROPOSAL = new Set(['addMember', 'removeMember', 'addApprover', 'removeApprover', 'addAdmin', 'removeAdmin', 'addWatcher', 'removeWatcher', 'setPmDeputy', 'setRoleDuty', 'setClock', 'setDelegate', 'clearDelegate', 'assignTeam', 'searchUsers', 'createProposal', 'assignMeAll', 'leaveAllRoles', 'listMembers', 'getUsage', 'whoAmI']);
@@ -80,7 +82,7 @@ async function world(seed, storage) {
       const p = await pv.repo.getProposal(id);
       await must(fn, { proposalId: id, expectedVersion: p.version, dept, ...extra }, PEOPLE.find((x) => HOLDS[x].includes(dept)), issue);
     }
-    await must('setDeliverableVersion', { proposalId: id, label: 'cut-v1', expectedVersion: (await pv.repo.getProposal(id)).version }, 'pat_acct', issue);
+    await must('setDeliverableVersion', { proposalId: id, label: '課程1-1', expectedVersion: (await pv.repo.getProposal(id)).version }, 'pat_acct', issue);
   }
   shut = true;
   return w;
@@ -154,7 +156,8 @@ function payloadFor(w, call, who, s) {
     urgency: () => r.pick(['normal', 'hotfix', 'low']), checks: () => r.pick(['content_review', 'final_cut_review', 'subtitle_proofread']), check: () => r.pick(['content_review', 'final_cut_review']), minReviewHours: () => 2, preferredReviewHours: () => 4,
     requireVerified: () => r.chance(0.5), fromDept: () => dept, toDept: () => r.pick(CHAIN), question: () => 'Is the cut final?', answer: () => 'Yes, it is final.', requestId: () => known(w, /^req_/), suggestionId: () => known(w, /^(sg|sug|aisg)/), pointId: () => known(w, /^(op|pt)/),
     how: () => r.pick(['settled', 'answered']), result: () => r.pick(['as_planned', 'published_early', 'not_published']), note: () => 'Done.', message: () => 'Please look at this today.', accountId: () => r.pick(r.chance(0.5) ? [who] : PEOPLE), toAccountId: () => r.pick(PEOPLE), fromAccountId: () => r.pick(PEOPLE),
-    hours: () => 8, from: () => day(w.now()), to: () => day(w.now() + r.int(0, 2) * DAY), progress: () => r.pick([10, 60, 100]), preset: () => r.pick(['demo', 'fast', 'standard']), teamId: () => 'team-1', query: () => r.pick(['pat', 'da']), kind: () => r.pick(['release_window', 'required_checks', 'review_requirement']),
+    meeting: () => r.pick(['1', '1', '2', 1]), step: () => r.pick(['start', 'go_on', 'skip', 'extend', 'set_aside', '1', 1, 2]), topic: () => 'Where does the cut stand', seats: () => { const mine = own.length ? r.pick(own) : dept; const others = CHAIN.filter((d) => d !== mine && !own.includes(d)); return [`${mine}:person`, ...(r.chance(0.5) && others.length ? [`${r.pick(others)}:person`] : [])].join(','); }, stance: () => r.pick(['ready', 'concern', 'ready']), text: () => 'My view is that the cut is nearly ready.', round: () => r.pick([1, 1, 2]), outcome: () => 'Go on with the cut.', cancel: () => r.chance(0.5), rules: () => 'Every chart shows its data date.', progress: () => 'On track.', direction: () => 'Ship Friday.', ability: () => 'Reads only.', say: () => 'Nothing to add.', minutes: () => r.pick(['1', '3', 3]), total: () => r.pick(['15', '20']),
+    hours: () => 8, from: () => day(w.now()), to: () => day(w.now() + r.int(0, 2) * DAY), progress: () => r.pick([10, 60, 100]), preset: () => r.pick(['demo', 'fast', 'standard']), teamId: () => 'team-1', query: () => r.pick(['pat', 'da']), kind: () => r.pick(call === 'openMeeting' || call === 'steerMeeting' ? ['plan', 'debate', 'chair'] : ['release_window', 'required_checks', 'review_requirement']),
     commentRef: () => '10001', quote: () => 'Please check it.', enabled: () => r.chance(0.5), url: () => 'https://example.com/cut', agentLabel: () => 'review-helper', label: () => `cut-v${r.int(2, 9)}`, clear: () => true, earlierHours: () => 2, title: () => 'Another video', summary: () => 'One more.', requiredDepts: () => CHAIN.join(','), handover: () => r.pick(['content_review:peer_fa>pm_review', 'subtitle_proofread:pm_final>peer_fa', 'final_cut_review:pm_final>director']),
   };
   const out = {};
@@ -212,6 +215,7 @@ async function judge(w, before, calls) {
     else if (c.t === '_delegations') { if (!did(row.fromAccount) && !byAdmin()) bad(`a stand-in was set for ${row.fromAccount} by somebody else`); }
     else if (c.t === '_settings') {
       if (/^(dep:|apr:|clock$)/.test(c.k) && !byAdmin(false)) bad(`the setting ${c.k} changed without the administrator in the panel (was ${c.was}, is ${c.is})`);
+      if (/^mtg:/.test(c.k)) { const proposal = JSON.parse(c.is ?? c.was)?.proposalId; const issue = Object.keys(w.ids).find((k) => w.ids[k] === proposal); if (issue && !clockMoved && ![...by].some((x) => BROWSE[issue].includes(x) && (rolesOf(w, x).length || w.admins.has(x)))) bad(`a meeting on ${issue} changed (${c.k}) by people who may not open it or hold no role`); }
       if (/^duty:/.test(c.k)) { const role = c.k.slice(5); if (!byAdmin() && ![...by].some((x) => { const mine = w.holds[x]; return mine.includes(role) || mine.some((d) => PM.includes(d)); })) bad(`leave for ${role} changed by somebody without that role (was ${c.was}, is ${c.is})`); }
     } else if (c.t === '_drafts' || c.t === '_evidence' || c.t === '_requests' || c.t === '_constraints' || c.t === '_scopeRevs') { const was = c.was ? JSON.parse(c.was) : null; const ranOut = c.t === '_requests' && (clockMoved || (was?.status === 'OPEN' && was.dueAt && w.now() > was.dueAt && row.status === 'EXPIRED' && row.resolvedBy === 'system')); if (!ranOut && ![...by].some((x) => rolesOf(w, x).length || w.admins.has(x))) bad(`${c.t} changed (${c.k}) by people without a role (was ${c.was}, is ${c.is})`); }
   }

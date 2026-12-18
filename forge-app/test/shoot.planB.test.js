@@ -14,8 +14,8 @@ const likeSite = process.argv.includes('--sql'); let now = Date.parse('2026-12-1
 const chairCalls = [];
 const reply = (o) => ({ choices: [{ message: { role: 'assistant', content: '```json\n' + JSON.stringify(o) + '\n```' } }], usage: { input_tokens: 1000, output_tokens: 200 } });
 const llm = { async chat(req) { chairCalls.push(req); const sys = req.messages[0].content; const data = JSON.parse(req.messages[1].content);
-  if (sys.includes('AI delegate')) return reply({ stance: 'ready', text: 'Subtitles in cut-v2 are re-synced after 04:20; ready to lock.' });
-  if (data.round === 0) return reply({ outcome: 'Plan: lock cut-v2 or name what is left' });
+  if (sys.includes('AI delegate')) return reply({ stance: 'ready', text: 'Subtitles in 課程1-2 are re-synced after 04:20; ready to lock.' });
+  if (data.round === 0) return reply({ outcome: 'Plan: lock 課程1-2 or name what is left' });
   const open = new Set((data.stillStanding ?? []).map((x) => (typeof x === 'number' ? x : x.n ?? x.statement))); const names = [...new Set([...(data.mustName ?? []), ...open])];
   return reply({ agreed: names.filter((x) => !open.has(x)).map((x) => `#${x} Ready to lock`).join('\n'), disputed: names.filter((x) => open.has(x)).map((x) => `#${x} Still open`).join('\n') }); } };
 const pv = buildPreview({ seed: false, courseTeam: true, likeSite, clock: () => (now += 1000), llm });
@@ -65,7 +65,7 @@ const expect = async (state, dept) => { const p = await board('pat_acct'); check
 const only = (who, p, can) => check(`${who} ${can ? 'has' : 'has no'} Approve plan`, (has(p, 'Approve plan') || has(p, 'Confirm approval')) === can, btns(p).join(' | ').slice(0, 300));
 const mcp = async (key, payload, who) => { const r = await act(key, payload, who); if (r.error) { check(`${key} by ${who}`, false, JSON.stringify(r.error).slice(0, 250)); } return r; };
 await expect('PENDING_SIGNOFF', 'peer_fa');
-// The two Jira shots (J1, J2): the validator "No open Concordia decision" on the move to Done, asked the way Jira asks it.
+// The two Jira shots: the validator "No open Concordia decision" on the move to Done, asked the way Jira asks it.
 const moveToDone = () => pv.app.gates.open({ issue: { key: K, id: '10001' } });
 const j1 = await moveToDone(); check('J1 Jira refuses the move and says who it is waiting for', j1.result === false && /^Concordia: .*waiting for .*Peer Instructor/.test(j1.errorMessage), JSON.stringify(j1));
 
@@ -73,9 +73,9 @@ say('B. the assistant (Pat’s account, over MCP)');
 let p = await board('pat_acct'); const sol = () => p.arbitration.chosen.id;
 const seat = await mcp('take-seat-action', { proposalId: id, dept: 'peer_fa', agentLabel: 'review-helper' }, 'pat_acct'); check('review-helper is seated', seat.state === 'seated');
 let d = await mcp('draft-signoff-action', { proposalId: id, expectedVersion: p.version, solutionId: sol(), dept: 'peer_fa', requireVerified: true }, 'pat_acct'); check('without a deliverable and evidence the draft is refused, privately', d.drafted === false && d.privateToCaller === true, JSON.stringify(d).slice(0, 200));
-await openAll(); const lab = all(pat.root, 'input').filter((x) => /version|label|deliverable|link/i.test(`${x.attrs['aria-label']} ${x.attrs.placeholder}`)); lab[0].value = 'cut-v1'; lab[1].value = 'https://example.com/review-notes/week6'; await press(pat, 'Save deliverable'); if (has(pat, 'Confirm')) await press(pat, 'Confirm');
+await openAll(); const lab = all(pat.root, 'input').filter((x) => /version|label|deliverable|link|file/i.test(`${x.attrs['aria-label']} ${x.attrs.placeholder}`)); lab[0].value = '課程1-1'; lab[1].value = 'https://example.com/review-notes/week6'; await press(pat, 'Save file'); if (has(pat, 'Confirm')) await press(pat, 'Confirm');
 await mcp('attach-evidence-action', { proposalId: id, dept: 'peer_fa', check: 'content_review', url: 'https://example.com/review-notes/week6', note: 'Checked in the Week 6 review notes.' }, 'pat_acct');
-p = await board('pat_acct'); check('the deliverable is cut-v1', p.deliverableVersion?.label === 'cut-v1');
+p = await board('pat_acct'); check('the deliverable is 課程1-1', p.deliverableVersion?.label === '課程1-1');
 d = await mcp('draft-signoff-action', { proposalId: id, expectedVersion: p.version, solutionId: sol(), dept: 'peer_fa', requireVerified: true }, 'pat_acct'); check('with both, the assistant drafts and says verified', d.drafted === true && d.verified === true, JSON.stringify(d).slice(0, 300));
 
 say('C. steps 1 and 2, send back at 3, ready again, step 1 again');
@@ -91,15 +91,15 @@ pat = await reload('pat_acct'); await press(pat, 'People & access'); field(pat, 
 await press(pat, 'Note leave'); check('1  the deputy card still says Sam', /Sam/.test(text(region(pat, 'PM deputy'))));
 await openAll(); only('2  Sam', sam, true); only('2  Pat (a cover adds the deputy, it does not lock the PM out)', pat, true); check('2  it says Sam covers Pat', /covers Pat/.test(text(sam.root))); check('2  Sam reads "Your turn as the PM’s deputy"', /Your turn as the PM’s deputy/.test(text(sam.root))); check('2  Pat is not called the deputy of Pat', /Your turn/.test(text(pat.root)) && !/Your turn as the PM’s deputy/.test(text(pat.root)));
 await press(sam, 'Got it'); await press(sam, 'Approve plan'); await expect('PENDING_SIGNOFF', 'pm_final'); sam = await reload('sam_acct'); only('4  Sam (step 3, still covering)', sam, true);
-// The meeting beat (owner 2026-12-18 「Add a 15 s beat」): while Pat is away, Alex calls a meeting on the new cut;
+// The meeting beat (owner 2026-12-18 ): while Pat is away, Alex calls a meeting on the new cut;
 // Pat sends the built-in delegate for one seat, it speaks in Pat's turn, the AI chair sums up, Alex sets the direction.
 say('E. the meeting beat (Pat away)');
 const mlab = (pg, name) => ['input', 'textarea', 'select'].flatMap((t) => all(pg.root, t)).find((x) => x.attrs['aria-label'] === name);
 const openMeeting = async () => (await pv.ui('getBoard', {}, 'alex_acct')).proposals.find((x) => x.proposalId === id)?.meetings?.find((m) => m.status === 'open');
 const meetingTab = async (who) => { const pg = await reload(who); await press(pg, 'Progress & meetings'); return pg; };
-alex = await meetingTab('alex_acct'); mlab(alex, 'Meeting topic').value = 'Is cut-v2 ready to lock?'; await press(alex, 'Open meeting');
+alex = await meetingTab('alex_acct'); mlab(alex, 'Meeting topic').value = 'Is 課程1-2 ready to lock?'; await press(alex, 'Open meeting');
 let mt = await openMeeting(); check('M5 Alex (Director) opens a meeting on the request; every role in the order', mt?.order?.length === 6, JSON.stringify(mt?.order));
-pat = await meetingTab('pat_acct'); mlab(pat, 'Send for').value = 'pm_final'; await press(pat, 'Send the built-in delegate');
+pat = await meetingTab('pat_acct'); mlab(pat, 'Send for').value = 'pm_final'; await press(pat, 'Send the AI stand-in');
 mt = await openMeeting(); check('M6 Pat, away, sends the built-in AI delegate for one seat', mt?.sent?.pm_final?.builtin === true && mt.sent.pm_final.by === 'pat_acct', JSON.stringify(mt?.sent));
 alex = await meetingTab('alex_acct'); await press(alex, 'Start round 1'); alex = await meetingTab('alex_acct');
 check('M7 Alex speaks first, the clock and the order are on screen', /Now: Director/.test(text(alex.root)) && /Meeting ends in \d+:\d\d \(15 min\)/.test(text(alex.root)) && /Order: Director → Peer Instructor → PM Review → PM Cut & Subtitles/.test(text(alex.root)), text(alex.root).match(/Now:.{0,200}/)?.[0]);
@@ -109,17 +109,17 @@ let spoke = null;
 for (let i = 0; i < 8; i += 1) { // Pat's other seats have nobody this round: Alex skips them (one person, one voice a round)
   alex = await meetingTab('alex_acct'); const who = text(alex.root).match(/Now: ([^·]+)/)?.[1]?.trim();
   if (!who) break;
-  if (/PM Cut/.test(who)) { check('M8 on Pat\'s seat the panel says who sent the delegate', /Built-in AI delegate/.test(text(alex.root)) && /sent by Pat/.test(text(alex.root)), text(alex.root).match(/.{0,60}Built-in.{0,60}/)?.[0]); spoke = await runChair(); continue; }
+  if (/PM Cut/.test(who)) { check('M8 on Pat\'s seat the panel says who sent the delegate', /AI stand-in/.test(text(alex.root)) && /sent by Pat/.test(text(alex.root)), text(alex.root).match(/.{0,60}Built-in.{0,60}/)?.[0]); spoke = await runChair(); continue; }
   await press(alex, btns(alex).find((x) => /^Skip /.test(x)));
 }
 check('M8 the AI delegate speaks for Pat\'s seat in its turn, at once', spoke?.ran === true && spoke.seat === 'pm_final', JSON.stringify(spoke));
 check('M8 nothing waits for Rovo before two minutes', (await runChair()).ran !== true);
 const sum = await runChair(130000); check('M9 the AI chair sums up the round', sum.ran === true && sum.board === true, JSON.stringify(sum));
 mt = await openMeeting(); check('M9 the delegate\'s word is in the minutes as said for Pat\'s seat', mt.turns.some((t) => t.role === 'pm_final' && /re-synced/.test(t.text)), JSON.stringify(mt.turns.map((t) => [t.role, t.via])));
-alex = await meetingTab('alex_acct'); mlab(alex, 'Outcome').value = 'Lock cut-v2; signing goes on.'; const who1 = mlab(alex, 'Step 1: who'); if (who1) who1.value = '';
+alex = await meetingTab('alex_acct'); mlab(alex, 'Outcome').value = 'Lock 課程1-2; signing goes on.'; const who1 = mlab(alex, 'Step 1: who'); if (who1) who1.value = '';
 await press(alex, 'Set the direction');
 const closed = (await pv.ui('getBoard', {}, 'alex_acct')).proposals.find((x) => x.proposalId === id)?.meetings?.find((m) => m.number === mt.number);
-check('M10 Alex, a person, sets the direction; the meeting changes no sign-off', closed?.status !== 'open' && /Lock cut-v2/.test(JSON.stringify(closed)), JSON.stringify(closed).slice(0, 200));
+check('M10 Alex, a person, sets the direction; the meeting changes no sign-off', closed?.status !== 'open' && /Lock 課程1-2/.test(JSON.stringify(closed)), JSON.stringify(closed).slice(0, 200));
 check('M10 the AI wrote through the stand-in model only (delegate + board)', chairCalls.length === 2, String(chairCalls.length));
 await expect('PENDING_SIGNOFF', 'pm_final');
 pat = await reload('pat_acct'); await press(pat, 'People & access'); field(pat, 'Leave for').value = 'pm_review'; await press(pat, 'Remove leave'); await press(pat, 'Board'); only('5  Pat', pat, true); sam = await reload('sam_acct'); only('5  Sam', sam, false);

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Deploy gate: no deploy unless review-gate passed on exactly what ships (owner ruling 2026-12-18, 「嚴格執行，在上線時」).
+"""Deploy gate: no deploy unless review-gate passed on exactly what ships.
 
-The review covers the clean public export (owner 2026-12-18, 「Clean export only」), not the working tree with its
+The review covers the clean public export, not the working tree with its
 internal notes. So this checks two things: the review of the export passed, and what `forge deploy` sends from this
 folder is byte for byte the copy that was reviewed.
 
@@ -17,6 +17,9 @@ Fails (exit 1, lines start with ERROR) unless all hold, read from review-gate's 
      file under src, static/ui/src and static/ui/build, and every document review-gate itself picks for the export
      (README and the rest), so a file added later cannot slip past;
   6. every shipped file here is identical to its reviewed copy in the export (same SHA-256), and none is missing there.
+     One file is compared by content, not bytes: package.json. The export drops the npm scripts that run a file it
+     leaves out (export-public.mjs does this), so here the same scripts are dropped from this folder's package.json
+     and the two are compared as parsed JSON. Nothing else in the file may differ.
 PASS here is not the owner's go-ahead: the owner still says the word before `forge deploy`.
 Exit 2: review-gate cannot be loaded (fails closed, never skipped).
 """
@@ -25,7 +28,9 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -45,6 +50,27 @@ def shipped() -> list[Path]:
 
 def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def same_shipped(rel: Path, export_app: Path) -> bool:
+    """True when this folder's file is the reviewed copy. package.json: equal after the export's own script filter."""
+    theirs = export_app / rel
+    if not theirs.is_file():
+        return False
+    if sha(theirs) == sha(APP / rel):
+        return True
+    if str(rel) != "package.json":
+        return False
+    try:
+        mine = json.loads((APP / rel).read_text(encoding="utf-8"))
+        reviewed = json.loads(theirs.read_text(encoding="utf-8"))
+    except ValueError:
+        return False
+    for name, cmd in list((mine.get("scripts") or {}).items()):
+        files = re.findall(r"scripts/[\w.-]+\.mjs", str(cmd))
+        if any(not (export_app / f).is_file() for f in files):
+            del mine["scripts"][name]
+    return mine == reviewed
 
 
 def main() -> int:
@@ -90,7 +116,7 @@ def main() -> int:
     missing = sorted((exported | {str(p) for p in gate._scope_files(root, [])}) - scope)
     if missing:
         errors.append("%d shipped or public file(s) were not in review %s's scope, e.g. %s" % (len(missing), rid, ", ".join(str(Path(f).relative_to(root)) for f in missing[:5])))
-    differ = [str(rel) for rel in ship if not (root / "forge-app" / rel).is_file() or sha(root / "forge-app" / rel) != sha(APP / rel)]
+    differ = [str(rel) for rel in ship if not same_shipped(rel, root / "forge-app")]
     if differ:
         errors.append("%d file(s) forge deploy would send differ from the reviewed export or are missing there, e.g. %s" % (len(differ), ", ".join(differ[:5])))
     for e in errors:

@@ -25,7 +25,7 @@ try {
 }
 
 await mkdir(out, { recursive: true });
-// A build id from the panel source: the tab cache of a previous build is not reused after a deploy (red team, 2026-11-09).
+// A build id from the panel source: the tab cache of a previous build is not reused after a deploy.
 const { createHash } = await import('node:crypto');
 const { readFile } = await import('node:fs/promises');
 const buildId = createHash('sha256').update(await readFile(path.join(src, 'panel.js'))).update(await readFile(path.join(src, 'main.js'))).digest('hex').slice(0, 10);

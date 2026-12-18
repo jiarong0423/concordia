@@ -1,5 +1,5 @@
 /**
- * Concordia application service: implements tools T1–T9 (plan §6.3) on top of
+ * Concordia application service: implements tools T1–T9 on top of
  * injected ports so it can be unit-tested without Forge.
  *
  * Ports:
@@ -170,12 +170,12 @@ export class ConcordiaService {
       if (!READ_TOOLS.has(tool)) {
         let proposalId = null;
         // An entry for this call is already on the chain: a failure after it is always recorded next to it, whoever the
-        // caller is, so the record never shows only "ok" for a call that failed (red team R4 G04).
+        // caller is, so the record never shows only "ok" for a call that failed.
         const earlyOnChain = Boolean(error && raw && typeof raw === 'object' && this._auditedEarly.has(raw) && typeof raw.proposalId === 'string');
         if (!error) proposalId = result?.proposalId ?? null;
         else if (earlyOnChain) proposalId = raw.proposalId.trim();
         else if (DENIED.has(error.code)) console.warn(`WARN denied ${tool} ${error.code} by ${caller?.accountId ?? 'unknown'}`);
-        // The id is read the way the tools read it (trimmed): a leading line break kept the failure off the record (r5 W11).
+        // The id is read the way the tools read it (trimmed): a leading line break kept the failure off the record.
         else if (typeof raw?.proposalId === 'string' && await this._mayAuditOn(raw.proposalId.trim(), caller?.accountId).catch(() => false)) proposalId = raw.proposalId.trim();
         // Writing the record and re-syncing "who is waiting" do not depend on each other: run them together (each round trip is ~0.25 s).
         // Repeated failures by one person are recorded up to MAX_FAILED_AUDITS per ten minutes; beyond that they

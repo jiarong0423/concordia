@@ -1,5 +1,5 @@
 /**
- * G59: a hash chain alone cannot notice that its newest entries were cut off, or that the whole chain was
+ * a hash chain alone cannot notice that its newest entries were cut off, or that the whole chain was
  * rewritten and re-hashed. Anchors (newest entry id + hash) kept in the database and, at an end state, on the
  * Jira issue close that gap. Same scenarios on both repositories, through the service and the board.
  */

@@ -1,5 +1,5 @@
 /**
- * Red-team matrix (2026-12-04): the release list must say what each issue's own page says, whatever is done to it.
+ * review matrix (2026-12-04): the release list must say what each issue's own page says, whatever is done to it.
  *
  * Seen on the development site: a release waiting for a person showed four ticks in All releases while its page said
  * "0 of 5 signed", and no date while its page said Dec 5. This matrix tries to make the list and the page disagree again,
@@ -25,7 +25,7 @@
  * At the end of each seed: I5 the audit chain of every release is intact. Each seed runs twice and must give the same
  * trace hash (I6 reproducible); every failure prints its seed, round and step so it can be replayed.
  *
- *   node test/redteam.list.matrix.test.js [seedsPerRound=6] [rounds=3] [firstSeed=12040]
+ *   node test/review.list.matrix.test.js [seedsPerRound=6] [rounds=3] [firstSeed=12040]
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -195,7 +195,7 @@ async function runSeed(seed, kind, sequential) {
   }
   for (const rel of rels) {
     const a = await ui('getAuditReport', { proposalId: rel.id }, 'eli', rel.issue);
-    // The trail must come back and say intact: a refused read or a missing chain is a failure, not a pass (outside review 2026-12-05, G10).
+    // The trail must come back and say intact: a refused read or a missing chain is a failure, not a pass.
     if (refused(a) || !a.chain?.valid) broken.push(`seed ${seed} ${kind} ${rel.issue}: I5 audit chain ${refused(a) ? `not read (${a.error?.code ?? '?'})` : a.chain ? 'broken' : 'missing'}`);
     const p = await board(rel);
     trace.push(`end ${rel.issue} ${p?.state} v${p?.version} ${releaseIso(p?.arbitration)} [${p ? pageSigned(p) : ''}]`);

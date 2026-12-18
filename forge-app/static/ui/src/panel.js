@@ -359,7 +359,7 @@ export const CHECK_LABELS = Object.freeze({
 /** The kinds of condition the panel has a form for, in the order shown. */
 const FORM_KINDS = ['release_window', 'required_checks', 'review_requirement'];
 export const RSTAT = Object.freeze({ as_planned: ['Released as planned', 'green'], late: ['Released late', 'amber'], rolled_back: ['Rolled back', 'red'] });
-// J06: a video recorded before its planned time is "Published early" everywhere the result is named.
+// a video recorded before its planned time is "Published early" everywhere the result is named.
 const resultWords = (r) => (r.early && r.result === 'as_planned' ? ['Published early', 'green'] : RSTAT[r.result] || [r.label, 'gray']);
 
 export function checkName(key) {
@@ -394,7 +394,7 @@ const keepCase = (found, word) => (/^[A-Z]/.test(found) ? word.charAt(0).toUpper
 // ...or typed by a person and set at the end of the app's own sentence ("…; last reject by director: <their words>",
 // "… proposed a scope change affecting Director: remove director — <their words>").
 // The panel cuts a sentence again after it has made it plain, so the plain form ("team change") is known too.
-// No lookbehind: a browser that cannot read one would not load the panel at all (red team R12).
+// No lookbehind: a browser that cannot read one would not load the panel at all.
 const TYPED = /(“[^”]*”|"[^"]*")|last reject by [\w-]{1,40}: |(?:(?:scope|team) change affecting|Scope changed:)[^—]{0,300} — /g;
 /** The sentence cut into parts: even ones are the app's own words, odd ones a person's words, never to be changed. */
 export function splitTyped(text) {
@@ -746,7 +746,8 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     try {
       return await invoke(name, payload);
     } catch (e) {
-      return { ok: false, error: { code: 'E_BRIDGE', message: String(e?.message ?? e).slice(0, 200), hint: 'Open this panel from a Jira issue.' } };
+      // Inside Jira a thrown call means the connection or Jira did not answer: say that, not "open it from Jira".
+      return { ok: false, error: { code: 'E_BRIDGE', message: String(e?.message ?? e).slice(0, 200), hint: 'Check your connection, then press Retry.' } };
     }
   }
 
@@ -781,10 +782,31 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
   const fmt = (iso) => (iso ? new Date(iso).toLocaleString(UI_LOCALE, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'no date');
   // Words said in more than one place (the button and the relay head; the seat card and the chain card) live here once.
   const APPROVE_LABEL = { plan: 'Approve plan', draft: 'Confirm approval' };
+  // Small "?" that shows a short explanation on hover, keyboard focus or tap (Esc closes). The text stays in the page so readers and tests find it.
+  let tipN = 0;
+  const tip = (text) => {
+    const id = `tip${++tipN}`;
+    const bubble = h('span', { class: 'bubble', role: 'tooltip', id, 'data-wc': 'skip' }, text);
+    const wrap = h('span', { class: 'tip' });
+    // The bubble opens to the left when its right edge would leave the window (the "?" at the right end of a card).
+    const place = () => { const r = wrap.getBoundingClientRect?.(); const w = typeof window !== 'undefined' ? window.innerWidth : 0; if (r && w) wrap.classList.toggle('end', r.left + Math.min(260, w * 0.8) > w - 8); };
+    const q = h('button', { class: 'q', type: 'button', 'aria-describedby': id, 'aria-label': 'Help', onclick: () => { place(); wrap.classList?.toggle?.('open'); wrap.classList?.remove?.('shut'); } }, '?');
+    wrap.addEventListener?.('mouseenter', place);
+    wrap.addEventListener?.('focusin', place);
+    // After Esc the bubble stays shut until the pointer or the focus leaves: the button keeps focus, and focus alone would show it again.
+    wrap.addEventListener?.('mouseleave', () => wrap.classList.remove('shut'));
+    wrap.addEventListener?.('focusout', () => wrap.classList.remove('shut'));
+    wrap.append(q, bubble);
+    return wrap;
+  };
+  document.addEventListener?.('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    for (const t of document.querySelectorAll?.('.tip') ?? []) { if (t.classList.contains('open') || t.matches?.(':hover, :focus-within')) t.classList.add('shut'); t.classList.remove('open'); }
+  });
   const SEAT_EXPLAIN = 'Seat: an assistant gathers progress and checks this step’s evidence. Only the person in this role approves.';
   const RELAY_DOT = { you: 'Waiting for you', waiting: 'Waiting', back: 'Sent back', stuck: 'Needs a decision', done: 'Done', taken: 'Taken back' };
   const STEP_WORD = { signed: 'Signed', waiting: 'Waiting' };
-  // A seated assistant whose fixed checks passed and whose approval draft waits for the person (P4, 2026-12-06: shown in the
+  // A seated assistant whose fixed checks passed and whose approval draft waits for the person (2026-12-06: shown in the
   // relay head, the seat map and the approval card with the same words).
   const SEAT_READY = 'Verified · ready';
   const VERIFIED_BY = 'Verified by ';
@@ -793,7 +815,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
   // Hours and minutes only, for the short grey word under a relay step ("Signed 11:34").
   const hm = (iso) => new Date(iso).toLocaleTimeString(UI_LOCALE, { hour: '2-digit', minute: '2-digit' });
   const fmtDay = (iso) => (iso ? new Date(iso).toLocaleDateString(UI_LOCALE, { month: 'short', day: 'numeric' }) : 'no date');
-  // Every time in the panel is the viewer's own clock; the same moment in UTC is only in the tooltip (red team UX 2026-11-09).
+  // Every time in the panel is the viewer's own clock; the same moment in UTC is only in the tooltip.
   const utc = (iso) => { const t = new Date(iso); if (Number.isNaN(t.getTime())) return ''; const u = t.toISOString(); return `${u.slice(0, 10)} ${u.slice(11, 16)} UTC`; };
   const tm = (iso, text) => (iso ? h('time', { datetime: iso, title: utc(iso) }, text ?? fmt(iso)) : h('span', { class: 'muted' }, 'no date'));
   // Backend sentences carry UTC moments ("…Z" or "… UTC"): people read them on their own clock.
@@ -806,6 +828,9 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
   const said = (text, names = null) => withLocalTimes(plainText(text, names));
   /** What went wrong, for people (error.hint is written for AI agents, src/core/errors.js). */
   /** Field-level validation messages are written for developers; say the same thing for people. */
+  // Any field name left in a message (written between back-ticks for developers and AI agents) is said in words.
+  const FIELD_WORDS = { label: 'file name', url: 'link', title: 'title', minReviewHours: 'minimum review hours', preferredReviewHours: 'preferred review hours', earliestIso: 'earliest time', latestIso: 'latest time', prepHours: 'preparation hours', horizonHours: 'planning window', bufferHours: 'buffer hours', question: 'question', reason: 'reason', message: 'message' };
+  const fieldWords = (m) => String(m).replace(/`(\w+)`/g, (_, k, at) => { const w = FIELD_WORDS[k] ?? k.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(); return at === 0 ? `The ${w}` : `the ${w}`; });
   const plainError = (m) => (/^`query` is required/.test(m) ? 'Type a name to search.'
     : /^`to` must not be before `from`/.test(m) ? 'The last day cannot be before the first day.'
       : /^`\w+` is required$/.test(m) ? 'Fill in the required field first.'
@@ -814,8 +839,9 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
             : /^solutionId is stale/.test(m) ? 'The plan changed while you were reading. Reload and try again.'
               : /^`\w+` must be an integer in \[(-?\d+), (-?\d+)\]/.test(m) ? m.replace(/^`\w+` must be an integer in \[(-?\d+), (-?\d+)\].*$/, 'Enter a whole number from $1 to $2.')
                 : /^`\w+` must be between (\d+) and (\d+) characters/.test(m) ? m.replace(/^`\w+` must be between (\d+) and (\d+) characters.*$/, 'Use $1 to $2 characters.')
-                  : /must be an integer number of hours/.test(m) ? 'Enter a whole number of hours.' : m);
+                  : /must be an integer number of hours/.test(m) ? 'Enter a whole number of hours.' : fieldWords(m));
   const say = (e) => (e?.code === 'E_VERSION_CONFLICT' ? 'Someone else changed this just now. Try again.'
+    : e?.code === 'E_BRIDGE' ? 'Could not reach Concordia'
     : e?.code === 'E_INTERNAL' ? 'Not saved. Try again.'
       : plainText(localSentence(plainError(e?.message || 'Not saved. Try again.')), keyNames()));
   function rel(iso) {
@@ -923,6 +949,22 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     return h('div', { class: 'field' }, star, el, count);
   };
   const required = (el) => { el.setAttribute('aria-required', 'true'); return el; };
+  /**
+   * Grey guard: a button that needs a written reason looks off (aria-disabled, still focusable and still answering with its
+   * toast) until the reason box has text, and a grey line beside it says why. The rule is the same as before; only the
+   * button now shows it. Returns the grey line to place next to the button.
+   */
+  const needsReason = (input, button, why) => {
+    const line = h('span', { class: 'small muted guard-note', role: 'note' }, why);
+    const sync = () => {
+      const empty = !String(input.value ?? '').trim();
+      if (empty) button.setAttribute('aria-disabled', 'true'); else button.removeAttribute('aria-disabled');
+      line.textContent = empty ? why : '';
+    };
+    input.addEventListener('input', sync);
+    sync();
+    return line;
+  };
 
   /**
    * What the screen shows the moment a button is pressed, before the server has answered (each server round trip costs seconds).
@@ -951,6 +993,10 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       if (box && box.textContent === WORKING) box.hidden = true; // our own box, when no result message replaced it
     }
   }
+  // After a finished step the view returns to the status line, so the person sees who is next without hunting for it.
+  const guideToStatus = () => {
+    try { setTimeout(() => { const el = document.querySelector?.('[role="status"]'); if (el) { el.tabIndex = -1; el.focus?.(); el.scrollIntoView?.({ block: 'center' }); } }, 400); } catch { /* the jump is a convenience only */ }
+  };
   async function act(name, payload, okMsg) {
     S.busy = true;
     dropReads();
@@ -968,13 +1014,17 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     S.busy = false;
     if (res && res.ok === false) {
       S.moved = null;
-      toast(say(res.error), true);
-      if (target) { S.quiet = 0; refresh(true); } else render(); // the screen showed a result the server did not accept: load the real board
+      // An approval refused because the request moved on (another screen approved first) says so; other refusals keep the server's words.
+      toast(name === 'signOff' && res.error?.code === 'E_STATE_INVALID' ? 'Not done: this request changed on another screen. The panel now shows where it stands.' : say(res.error), true);
+      // The reload is silent: news from the other screen ("… approved the plan") must not replace the refusal, or it reads as
+      // if this press worked.
+      if (target) { S.quiet = 0; refresh(true, true); } else render(); // the screen showed a result the server did not accept: load the real board
       return null;
     }
     const server = res?.notice || res?.message;
     if (okMsg || server) toast(server ? plainText(server) : okMsg);
     S.quiet = 0;
+    if (['signOff', 'submitDraft', 'setDeliverableVersion', 'readyForReview', 'acknowledgeTurn'].includes(name)) guideToStatus();
     if (name === 'createProposal' && res?.proposalId) S.selected = res.proposalId; // show the proposal that was just opened
     if (target && Number.isInteger(res?.version)) { const p = S.board?.proposals.find((x) => x.proposalId === payload.proposalId); if (p) p.version = res.version; } // the next press must not carry the old version
     // Your own action was just announced above: the reload does not announce it a second time.
@@ -1142,14 +1192,10 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     const goalDue = goals.map((g) => g.dueDate).filter((d) => /^\d{4}-\d\d-\d\d$/.test(d ?? '') && Date.parse(`${d}T23:59:00Z`) > now()).sort()[0];
     const line = (t) => h('li', {}, t);
     return drawer('how', { class: 'how' }, h('summary', {}, 'How this works'), h('ul', { class: 'small' },
-      line(`Each ${unit()} says what it needs: timing, checks, review time.`),
-      line('Fixed rules pick one release time that meets every must-have requirement.'),
-      line(courseTeam() ? `Roles sign in order; ${listWords(inPersonNames())} always in person. Decisions and sign-offs go to the hash-chained audit record.` : 'Each department approves; Legal always in person. Decisions and sign-offs go to the hash-chained audit record.'),
+      line(`Each ${unit()} says what it needs; Concordia picks one release time that fits everyone.`),
+      line(courseTeam() ? 'Only the named person approves, in person. Every step is recorded.' : 'Each department approves; Legal always in person. Every step is recorded.'),
       courseTeam() ? line('Concordia does not publish: a person records the result afterwards.') : null,
-      (S.board.config.departments ?? []).some((d) => d.approver) ? line('Where an approver is named, only they approve; others send it to them.') : null,
       courseTeam() ? null : line('Approving automatically counts only when the plan meets what you sent.'),
-      line('A reminder is posted on the issue only when you send it.'),
-      line('Any suggestion quotes a comment; a person checks it and sends it.'),
       p && p.round ? line(`Re-planned ${p.round === 1 ? 'once' : `${p.round} times`}.`) : null,
       p && p.scopeRev ? line(`${courseTeam() ? 'Roles' : 'Departments'} changed ${p.scopeRev === 1 ? 'once' : `${p.scopeRev} times`}.`) : null,
       passed ? line(goalDue ? `The Jira ${ctx.deadlineHint.from} (${ctx.deadlineHint.date}) has passed: plans aim at the goal's target date (${goalDue}).` : `The Jira ${ctx.deadlineHint.from} (${ctx.deadlineHint.date}) has passed: plans aim as early as the requirements allow. Update it in Jira if there is a new deadline.`) : null,
@@ -1201,7 +1247,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       const r2 = await call('createProposal', { title: 'Sample: Enterprise GenAI & Pricing Launch', summary: 'Cross-department launch coordinating AI governance (DPIA), SOC 2 compliance, and GTM window.', requiredDepts: 'engineering,security,legal' });
       if (r2.ok === false) return toast(say(r2.error), true);
       S.selected = r2.proposalId;
-      // Example suggestions from sample comments, so a site without Rovo still shows what assistants draft (C19).
+      // Example suggestions from sample comments, so a site without Rovo still shows what assistants draft.
       stage(3, 'adding the sample drafts');
       const r3 = await call('seedSampleSuggestions', { proposalId: r2.proposalId });
       // One message: the reload's own "what is new" notice would replace it at once.
@@ -1240,7 +1286,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     const out = [];
     // Someone with a role sees what they can act on from the cards; only a reader without one needs the sentence.
     if (b.me.observer && !b.me.departments.length) out.push(h('div', { class: 'banner info' }, 'Read-only: you follow every release.'));
-    // J17: the issue's reporter and assignee read its requests without a role.
+    // the issue's reporter and assignee read its requests without a role.
     if (b.me.follows) out.push(h('div', { class: 'banner info' }, 'Read-only: you are the reporter or assignee of this issue, so you can follow its requests.'));
     // The welcome card (and its sample data) only on an empty board; someone without a department still learns how to get one.
     const welcome = b.me.departments.length === 0 && !b.me.observer && !b.me.follows && (!b.me.isAdministrator || (!b.proposals.length && !b.hidden));
@@ -1258,7 +1304,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         if (before) out.push(before);
         // One solid button on a page: on the welcome page it is the sample's.
         const button = welcome && b.me.isAdministrator ? null : h('button', { class: 'primary jump', onclick: () => jump('newprop') }, 'New request');
-        // One way in (J29): with the button, the form's own line shows only once the form is open.
+        // One way in: with the button, the form's own line shows only once the form is open.
         const form = drawer('newprop', { class: button ? 'card newprop behindbutton' : 'card newprop' }, h('summary', {}, 'New release request'), createForm({ folded: true }));
         S.targets = { newprop: { el: form, folds: [['newprop', form]] } };
         if (button) out.push(h('div', { class: 'card empty' }, h('h2', {}, 'No release request yet'), h('div', { class: 'row' }, button,
@@ -1396,8 +1442,9 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     }
     const list = h('div', { class: listClass, role: 'tablist', 'aria-label': label }, ...order.map((id) => tabEls[id]));
     list.addEventListener('keydown', (e) => {
-      const i = order.indexOf(at);
-      const to = { ArrowRight: order[(i + 1) % order.length], ArrowLeft: order[(i + order.length - 1) % order.length], Home: order[0], End: order.at(-1) }[e.key];
+      const seen = order.filter((k) => !tabEls[k].hidden || k === at); // a tab folded under “More” is not on the arrow path
+      const i = seen.indexOf(at);
+      const to = { ArrowRight: seen[(i + 1) % seen.length], ArrowLeft: seen[(i + seen.length - 1) % seen.length], Home: seen[0], End: seen.at(-1) }[e.key];
       if (!to) return;
       e.preventDefault?.();
       show(to, true);
@@ -1405,7 +1452,31 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     const contains = (root, el) => root === el || kidsOf(root).some((k) => k && k.nodeType === 1 && contains(k, el));
     /** Shows the tab whose panel holds `el` (a jump target inside a hidden tab). */
     const reveal = (el) => { const id = el && order.find((k) => contains(panels[k], el)); if (id && id !== at) show(id); return id ?? null; };
-    return { list, panels, order, show, reveal, current: () => at };
+    return { list, panels, order, show, reveal, current: () => at, tabEls };
+  }
+
+  /**
+   * Office-form rule: a tab list shows only the tabs in `keep`; the rest wait behind one “More” button.
+   * A tab that is selected (or jumped to) always shows, so a jump never lands in a hidden panel. Returns the node to draw
+   * and `sync()` for the tab list's onShow.
+   */
+  function foldExtraTabs(tabs, keep, key, { button = true, onSync = null } = {}) {
+    const extra = tabs.order.filter((id) => !keep.includes(id));
+    if (!extra.length) return { node: tabs.list, sync: () => {} };
+    const isOpen = () => Boolean(S[key]) || extra.includes(tabs.current());
+    const btn = h('button', { class: 'moretab', type: 'button', onclick: () => {
+      if (isOpen()) { S[key] = false; if (extra.includes(tabs.current())) tabs.show(keep[0]); } else S[key] = true;
+      sync();
+    } });
+    function sync() {
+      const open = isOpen();
+      for (const id of extra) tabs.tabEls[id].hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+      btn.textContent = open ? 'Fewer' : 'More';
+      onSync?.();
+    }
+    sync();
+    return { node: button ? h('div', { class: 'tabrow' }, tabs.list, btn) : tabs.list, sync };
   }
 
   /**
@@ -1419,22 +1490,24 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     // Course team only: its Now is the long one (seat map, connect card, plan reasons, more actions); a general request
     // keeps its short list. A part that is a fold opens when its tab is chosen, so one press shows it.
     const openFolds = (panel) => { for (const k of kidsOf(panel)) { const key = k?.nodeType === 1 && tagOf(k) === 'details' ? k.getAttribute('data-drawer') : null; if (key) openDrawer(key, k); } };
+    let innerFold = null, outerFold = null;
     const inner = courseTeam() && present.length > 1 ? makeTabs({
       items: present, current: S.nowTab, label: 'Parts of Now', listClass: 'tabs subtabs', tabClass: 'tab subtab', panelClass: 'subsection',
-      ids: (id) => ({ tab: `now-tab-${id}`, panel: `now-panel-${id}` }), onShow: (id) => { S.nowTab = id; openFolds(inner.panels[id]); },
+      ids: (id) => ({ tab: `now-tab-${id}`, panel: `now-panel-${id}` }), onShow: (id) => { S.nowTab = id; openFolds(inner.panels[id]); innerFold?.sync(); },
     }) : null;
-    if (inner) openFolds(inner.panels[inner.current()]);
-    const nowNodes = inner ? [inner.list, ...inner.order.map((id) => inner.panels[id]), ...(parts.now || []).filter((n) => !present.some(([, , nodes]) => nodes.includes(n)))] : parts.now;
+    if (inner) { innerFold = foldExtraTabs(inner, [present[0][0]], 'moreTabs', { button: false }); openFolds(inner.panels[inner.current()]); }
+    const nowNodes = inner ? [innerFold.node, ...inner.order.map((id) => inner.panels[id]), ...(parts.now || []).filter((n) => !present.some(([, , nodes]) => nodes.includes(n)))] : parts.now;
     const outer = makeTabs({
       items: sections.map(([id, text]) => [id, text, id === 'now' ? nowNodes : parts[id]]), current: S.section, label: 'Proposal sections',
-      ids: (id) => ({ tab: `tab-${id}`, panel: `panel-${id}` }), onShow: (id) => { S.section = id; fold(); },
+      ids: (id) => ({ tab: `tab-${id}`, panel: `panel-${id}` }), onShow: (id) => { S.section = id; fold(); outerFold?.sync(); },
     });
+    outerFold = foldExtraTabs(outer, ['now', 'record'], 'moreTabs', { onSync: () => innerFold?.sync() });
     S.section = outer.current();
     fold();
     /** Section first, then the inner tab of Now that holds the target, so a jump never lands in a hidden panel. */
     const show = (id, focus) => outer.show(id, focus);
     const reveal = (el) => { inner?.reveal(el); };
-    return { nodes: [outer.list, ...outer.order.map((id) => outer.panels[id])], show, reveal };
+    return { nodes: [outerFold.node, ...outer.order.map((id) => outer.panels[id])], show, reveal };
   }
 
   /** Five steps: shape and words say what is done, what is current and what comes after. */
@@ -1645,7 +1718,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     }
     const c = S.changed.get(p.proposalId);
     // While requirements are still coming in, the line's place is kept empty, so the banner appearing never pushes the
-    // next suggestion down under a click (production walk 2026-12-05, step 3).
+    // next suggestion down under a click (live check 2026-12-05).
     if (!c) return p.state === 'COLLECTING' ? h('div', { class: 'changed small slot', 'aria-hidden': 'true' }, '\u00a0') : null;
     return h('div', { class: 'changed small', role: 'status' }, 'Release moved: ', tm(c.from), ' → ', tm(c.to), c.dept ? ` · after ${deptName(c.dept)}` : null);
   }
@@ -1734,12 +1807,12 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     };
 
     // The one status of the page.
-    // L1 (panel study 2026-12-05): the head is one conclusion sentence plus one status dot; the step is the grey line.
-    // L2: the Next line under the relay says only what is still missing.
+    // the head is one conclusion sentence plus one status dot; the step is the grey line.
+    // the Next line under the relay says only what is still missing.
     let tone = 'plain', ico = 'wait', say, sub, dot = RELAY_DOT.waiting, dotTone = null, nextSay = null;
     const pmName = (() => { const id = m.PM.map((r) => (m.people[r] || [])[0]).find(Boolean); return id ? who(id) : 'PM'; })();
     if (p.rolesMissing?.length) { tone = 'warn'; ico = 'clock'; say = 'Withdraw this and open a new request'; dot = RELAY_DOT.stuck; sub = `Opened without ${p.rolesMissing.map(deptName).join(', ')}: every role signs now`; nextSay = 'its opener, a PM or an administrator withdraws it'; }
-    else if (p.state === 'ESCALATED') { tone = 'warn'; ico = 'clock'; say = 'Stuck: needs a decision'; dot = RELAY_DOT.stuck; sub = `Approval time ran out · ${signed} of ${total} signed`; nextSay = 'a decision-maker decides how this goes on'; }
+    else if (p.state === 'ESCALATED') { tone = 'warn'; ico = 'clock'; say = 'Stuck: needs a decision'; dot = RELAY_DOT.stuck; sub = `Waiting for a decision · ${signed} of ${total} signed`; nextSay = 'a decision-maker decides how this goes on'; }
     else if (rework) { tone = 'bad'; ico = 'back'; say = rework.by ? `Sent back by ${deptName(rework.by)}` : 'Sent back'; dot = RELAY_DOT.back; sub = 'Waiting for a new version or Ready for review'; nextSay = 'a new version, then Ready for review'; }
     else if (active) {
       // On leave the PM can still sign: only the deputy is called the deputy (12-16: the PM read "Your turn as the PM's deputy").
@@ -1753,11 +1826,11 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       sub = `Step ${active.step} of ${total} · ${active.stepLabel}`;
       const seat = (p.agentSeats || {})[active.dept] || null;
       const needs = [];
-      if (!p.deliverableVersion) needs.push(signed ? 'set the deliverable version (approvals start again at step 1)' : 'set the deliverable version');
-      if (p.notYou) needs.push(notYouText(p));
+      if (!p.deliverableVersion) needs.push(signed ? 'choose the file to review (approvals start again at step 1)' : 'choose the file to review');
+      if (p.notYou) needs.push(`another person with the ${deptName(p.notYou.dept)} role approves ${active.stepLabel}`); // the reason ("you opened this request") stays in the card below, said once
       else needs.push(`${yours ? 'you approve' : `${person ? who(person) : deptName(active.dept)} approves`} ${active.stepLabel}`);
       nextSay = needs.join(', then ') + (seat?.verified ? ' (the assistant has verified it)' : '');
-      // P4: the assistant's verified state is the first thing seen, not only inside Who signs off.
+      // the assistant's verified state is the first thing seen, not only inside Who signs off.
       if (seatReady(seat)) { dot = `${VERIFIED_BY}${agentName(seat)}`; dotTone = 'ok'; }
     } else if (p.state === 'COMMITTED') {
       const st = pub?.status ?? 'to_record';
@@ -1833,13 +1906,13 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       r.dueAt || r.signedCount ? h('ul', { class: 'tl-key small muted' },
         r.dueAt ? h('li', {}, h('i', { class: 'k-due' }), 'Approvals close ', h('b', {}, tm(r.dueAt))) : null,
         r.signedCount ? h('li', {}, h('i', { class: 'k-sig' }), `${r.signedCount} of ${r.total} signed`) : null) : null,
-      // L3 (panel study 2026-12-05): "Release moved" always has this one line, so it never pushes a button down.
+      // "Release moved" always has this one line, so it never pushes a button down.
       moved ? h('p', { class: 'changed tl-moved small', role: 'status' }, 'Release moved ', tm(moved.from), ' → ', tm(moved.to), moved.dept ? ` · after ${deptName(moved.dept)}` : null)
         : h('p', { class: 'changed tl-moved small slot', 'aria-hidden': 'true' }, '\u00a0'));
   }
 
   /**
-   * Course team (design 2026-12-04, plan item 4): the viewer's whole turn in one card beside Time left. Your turn: when the
+   * Course team (design 2026-12-04): the viewer's whole turn in one card beside Time left. Your turn: when the
    * role was told, Got it, the version, then Approve plan (the one solid button) with Send back beside it. Sent back: the
    * reason, what was cancelled, Ready for review. All signed: Record result. Others see when the step was told and received.
    * `holds` is true when the card carries this person's action, so the head adds no button of its own.
@@ -1848,8 +1921,8 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     const sign = cm.steps.filter((s) => s.dept && s.dept !== 'publish');
     const st = sign.find((s) => s.active) ?? null;
     const dv = p.deliverableVersion || null;
-    const verLine = () => h('div', { class: `ac-ver${dv ? '' : ' none'}` }, h('span', { class: 'ac-verk' }, 'Deliverable'),
-      dv ? [h('b', {}, dv.label), dv.url ? extLink(dv.url, 'Open link ↗', 'tap') : null] : h('span', {}, 'No version set'));
+    const verLine = () => h('div', { class: `ac-ver${dv ? '' : ' none'}` }, h('span', { class: 'ac-verk' }, 'File to review'),
+      dv ? [h('b', {}, dv.label), dv.url ? extLink(dv.url, 'Open link ↗', 'tap') : null] : [h('span', {}, 'No file chosen yet'), tip('Approval still works, but the record will not name a file. Changing the file later voids earlier approvals.')]);
     const beat = (done, ...kids) => h('li', { class: done ? 'done' : 'open' }, h('span', { class: 'ac-dot', 'aria-hidden': 'true' }, done ? icon('check') : null), h('span', {}, ...kids));
     const card = (tone, label, holds, ...kids) => ({ el: h('div', { class: `card actcard${tone ? ` ac-${tone}` : ''}${panel && holds ? ' approve' : ''}`, role: 'region', 'aria-label': label }, ...kids), holds });
     const yours = (d) => p.notYou?.dept !== d && (approverOf(d) ? approverOf(d).you : mine.has(d));
@@ -1887,7 +1960,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     return null;
   }
 
-  /** Why the viewer cannot sign the step whose turn it is, and who can (the server's rule, review 2026-12-15 R8). */
+  /** Why the viewer cannot sign the step whose turn it is, and who can (the server's rule). */
   function notYouText(p) {
     const role = deptName(p.notYou.dept);
     const other = `another person with the ${role} role signs this step${S.board.me.isAdministrator ? ' (add one under People & access)' : ''}`;
@@ -1929,7 +2002,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     // Course team: the Time left chart says the deadline, so the head does not say it a second time.
     const change = releaseChange(p, model);
     const left = team && cm ? timeLeft(p, cm, S.changed.get(p.proposalId) ?? null) : null;
-    // J30: the PM on announced leave is told that the deputy has taken over, rather than only "Your turn".
+    // the PM on announced leave is told that the deputy has taken over, rather than only "Your turn".
     const covered = S.board.cover?.deputy && S.board.cover.deputy !== S.board.me.accountId
       && (S.board.cover.active ?? []).some((d) => mine.has(d) && turnNow.some((x) => x.dept === d));
     const coveredNote = covered ? h('p', { class: 'small warn', role: 'note' }, 'You are noted as on leave today: ', named(who(S.board.cover.deputy)), ' is covering this step.') : null;
@@ -1945,7 +2018,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       openDrawer(`verfold-${p.proposalId}`, fold);
       if (fold) { fold.scrollIntoView?.({ block: 'center' }); focusIn(fold); }
     };
-    S.openVersion = toVersion; // the approval card's "Add the deliverable" (actionsFor runs before this view is put together)
+    S.openVersion = toVersion; // the approval card's "Choose the file to review" (actionsFor runs before this view is put together)
     const ac = team && cm ? actionCard(p, cm, mine, { panel: cardPanel, after, note: coveredNote, toVersion }) : null;
     const headNext = ac?.holds ? null : next;
     const action = actionBox(p, model, headNext, waiting, known, { due: !left });
@@ -2012,7 +2085,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     const chainEl = cm ? h('div', { class: 'card chain-card', role: 'region', 'aria-label': 'Sign-off chain' },
       h('h3', {}, 'Chain'),
       cm.currentStep ? h('p', { class: 'small', style: 'margin:0 0 4px' }, `Step ${cm.currentStep} of ${(p.requiredDepts ?? []).length}`) : null,
-      (p.requiredDepts ?? []).every((d) => (S.board?.config.departments ?? []).find((x) => x.key === d)?.humanConfirm) ? h('p', { class: 'small muted', style: 'margin:0 0 4px' }, SEAT_EXPLAIN) : null,
+      (p.requiredDepts ?? []).every((d) => (S.board?.config.departments ?? []).find((x) => x.key === d)?.humanConfirm) ? h('p', { class: 'small muted', style: 'margin:0 0 4px' }, 'About seats', tip(SEAT_EXPLAIN)) : null,
       h('ol', { class: 'chain-list' }, ...cm.steps.map((st) => h('li', { class: `chain-step${st.active ? ' active' : ''}` },
         h('div', { class: 'row' },
           h('strong', {}, `${st.step}. ${st.stepLabel}`),
@@ -2103,10 +2176,10 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       const area = h('textarea', { readonly: true, style: 'width:100%;min-height:120px;font-family:ui-monospace,monospace', 'aria-label': 'Decision record as text' });
       area.value = r.export.markdown;
       const copy = (text, label) => async () => {
-        try { if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) await navigator.clipboard.writeText(text); else { area.value = text; area.select?.(); document.execCommand?.('copy'); area.value = r.export.markdown; } toast(`${label} copied`); } catch { toast('Copy is not available here: select the text below and copy it', true); }
+        try { if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) await navigator.clipboard.writeText(text); else { area.value = text; area.select?.(); document.execCommand?.('copy'); area.value = r.export.markdown; } toast(`${label} copied`); } catch { area.value = text; area.select?.(); toast('Copy is not available here: the text is selected in the box below, press Ctrl+C (Cmd+C on a Mac)', true); }
       };
       body.replaceChildren(
-        r.chain.valid ? h('div', { class: 'muted' }, `Checksums match for all ${r.chain.length} ${r.chain.length === 1 ? 'entry' : 'entries'}`) : h('div', {}, pill(`Record altered: ${r.chain.reason || `at step ${r.chain.brokenAt + 1}`}`, 'red')),
+        r.chain.valid ? h('div', { class: 'muted' }, `No entry has been changed (${r.chain.length} ${r.chain.length === 1 ? 'entry' : 'entries'})`) : h('div', {}, pill(`Record altered: ${r.chain.reason || `at step ${r.chain.brokenAt + 1}`}`, 'red')),
         h('div', { class: 'scroll' }, h('table', { class: 'rectable', style: 'margin-top:6px' }, h('caption', { class: 'sr-only' }, 'Decision record'), h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'When'), h('th', { scope: 'col' }, 'Who'), h('th', { scope: 'col' }, 'Via'), h('th', { scope: 'col' }, 'What'))),
           h('tbody', {}, r.entries.map((e) => h('tr', {}, h('td', { style: 'white-space:nowrap', title: new Date(e.at).toLocaleString(UI_LOCALE, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) }, new Date(e.at).toLocaleString(UI_LOCALE, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })), h('td', {}, shownName(e.who)), h('td', {}, VIA(e.via)), h('td', {}, e.what)))))),
         // replaceChildren() prints null as the text "null" (seen on a live site), so an empty section is left out, not passed as null
@@ -2118,7 +2191,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         ...(r.evidence.length ? [h('div', { style: 'margin-top:6px' }, h('strong', {}, 'Evidence'), ...r.evidence.map((e) => h('div', {}, `${checkName(e.check)} (${deptName(e.dept)}): `, extLink(e.url, e.url), h('span', { class: 'muted' }, ` · ${shownName(e.addedBy)} · `, tm(e.addedAt)))))] : []),
         h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { onclick: copy(r.export.markdown, 'Record') }, 'Copy record'), h('button', { onclick: copy(r.export.csv, 'Table') }, 'Copy CSV'), h('span', { class: 'muted' }, 'Export uses UTC')),
         area,
-        h('div', { class: 'muted' }, `Fingerprint ${String(p.chain.head ?? '').slice(0, 16)}`));
+        h('div', { class: 'muted' }, `Record fingerprint ${String(p.chain.head ?? '').slice(0, 16)}`));
     };
     S.openRecords = S.openRecords || new Set();
     const chain = p.chain.valid
@@ -2280,7 +2353,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     const copy = (text, button, label) => [
       h('button', { class: 'connect-go', onclick: () => copyText(text, label) }, button),
       h('code', { 'data-wc': 'skip' }, text)];
-    // J15: closed until asked for, so the approval stays the biggest thing on the page.
+    // closed until asked for, so the approval stays the biggest thing on the page.
     const d = h('details', { class: 'connect small', open: S.open.has(key) },
       h('summary', { onclick: () => { const [add, drop] = d.open ? [S.shut, S.open] : [S.open, S.shut]; add.add(key); drop.delete(key); } },
         h('strong', {}, 'Connect an assistant'), ' ',
@@ -2357,7 +2430,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       const f = factByKey.get(key);
       if (!f) return null;
       const seat = key === 'author_fa' ? seats.author_fa : null;
-      const pct = f.e ? `${f.e.progress}%${f.e.hasBuffer ? ' · Buffer time kept' : ''}` : 'Not entered';
+      const pct = f.e ? `${f.e.progress}%${f.e.hasBuffer ? ' · Spare time kept' : ''}` : 'Not entered';
       return h('div', { class: 'supply-item small' },
         h('div', { class: 'supply-main' },
           h('strong', {}, `${f.r.label}: `),
@@ -2388,7 +2461,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     const activeDept = cm.steps.find((s) => s.active)?.dept ?? null;
     const gridNodes = [], restNodes = [];
     // The relay above already shows every step in order (design 2026-12-04): here they all fold away together, and the card
-    // keeps what only it has: assistants, the deliverable, target dates, cancelled approvals (outside review 2026-12-05, G07).
+    // keeps what only it has: assistants, the deliverable, target dates, cancelled approvals.
     const relayShown = ['PENDING_SIGNOFF', 'ESCALATED', 'COMMITTED'].includes(p.state);
     const pmIsActive = hasPmPair && !relayShown && (activeDept === 'pm_review' || activeDept === 'pm_final');
     for (const dept of order) {
@@ -2406,26 +2479,26 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     if (canBindVer) {
       const vKey = `ver-lbl-${p.proposalId}`, uKey = `ver-url-${p.proposalId}`;
       // Pre-filled with what is bound now, so changing only the label does not silently drop the link (and void approvals for it).
-      const vIn = kept(vKey, h('input', { type: 'text', value: ver?.label ?? '', placeholder: 'e.g. script-v2', 'aria-label': 'Deliverable label' }));
-      const uIn = kept(uKey, h('input', { type: 'url', value: ver?.url ?? '', placeholder: 'https://… (optional)', 'aria-label': 'Deliverable link' }));
-      // Changing a bound version voids what was approved or drafted for it, and so does the first one when someone has approved already: both take a second press (review 2026-12-15, R7).
+      const vIn = kept(vKey, h('input', { type: 'text', value: ver?.label ?? '', placeholder: 'e.g. script-v2', maxlength: 40, 'aria-label': 'Name of the file' }));
+      const uIn = kept(uKey, h('input', { type: 'url', value: ver?.url ?? '', placeholder: 'https://… (optional)', 'aria-label': 'Link to the file' }));
+      // Changing a bound version voids what was approved or drafted for it, and so does the first one when someone has approved already: both take a second press.
       const atRisk = p.state === 'PENDING_SIGNOFF' ? Object.values(p.depts || {}).filter((v) => v === 'ACK' || v === 'DRAFT').length : 0;
       const verKey = `ver-save-${p.proposalId}`;
       const again = p.signoffChain?.sequential ? 'restarts step 1' : 'asks for approvals again';
       const saveVer = () => {
         const label = String(vIn.value).trim(), url = String(uIn.value).trim();
-        if (!label) return toast('Enter a deliverable label', true);
-        const run = () => act('setDeliverableVersion', { proposalId: p.proposalId, expectedVersion: p.version, label, ...(url ? { url } : {}) }, 'Deliverable updated').then(forget(vKey, uKey));
+        if (!label) return toast('Enter a name for the file', true);
+        const run = () => act('setDeliverableVersion', { proposalId: p.proposalId, expectedVersion: p.version, label, ...(url ? { url } : {}) }, 'File updated').then(forget(vKey, uKey));
         // The same normalisation the server applies (new URL().toString()), so "changed" means the same on both sides.
         const norm = (u) => { if (!u) return ''; try { return new URL(u).toString(); } catch { return u; } };
         const labelChg = Boolean(ver) && ver.label !== label, linkChg = Boolean(ver) && norm(ver.url) !== norm(url);
         const changes = labelChg || linkChg;
-        const detail = [labelChg ? `label ${ver.label} → ${label}` : null, linkChg ? (url ? (ver.url ? 'the link changes' : 'a link is added') : 'the link is removed') : null].filter(Boolean).join('; ');
+        const detail = [labelChg ? `name ${ver.label} → ${label}` : null, linkChg ? (url ? (ver.url ? 'the link changes' : 'a link is added') : 'the link is removed') : null].filter(Boolean).join('; ');
         return (changes || !ver) && atRisk ? twice(verKey, `This voids ${atRisk} approval(s) or draft(s) and ${again}. ${ver ? `Change: ${detail}` : 'They were given before any version was set'}.`, run) : run();
       };
       verFold = drawer(`verfold-${p.proposalId}`, { class: 'small', id: `verfold-${p.proposalId}`, style: 'margin-top:8px' },
-        h('summary', {}, ver ? `Update deliverable (${ver.label})` : 'Add the deliverable'),
-        h('div', { class: 'row', style: 'margin-top:6px' }, vIn, uIn, h('button', { class: 'quiet', disabled: S.busy, onclick: saveVer }, S.armed === verKey ? 'Confirm' : 'Save deliverable')),
+        h('summary', {}, ver ? `Change file (${ver.label})` : 'Choose the file to review'),
+        h('div', { class: 'row', style: 'margin-top:6px' }, vIn, uIn, h('button', { class: 'quiet', disabled: S.busy, onclick: saveVer }, S.armed === verKey ? 'Confirm' : 'Save file')),
         h('div', { class: 'muted', style: 'margin-top:4px' }, `Set it before anyone approves. Setting or changing it after that voids earlier approvals and drafts and ${again}; you press twice to confirm.`));
     }
 
@@ -2465,15 +2538,15 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         ...trailingSteps.map((st) => h('span', { class: 'small' },
           h('strong', {}, `${st.step}. ${st.stepLabel}`), ' ',
           pill(st.badge, st.tone),
-          // The pill already says "Rolled back": the words are not said twice (J27).
+          // The pill already says "Rolled back": the words are not said twice.
           st.recordedAs ? [' ', h('span', { class: 'muted' }, sameWords(st.recordedAs, st.badge) ? null : [st.recordedAs, st.recordedBy ? ' · ' : null], st.recordedBy ? named(st.recordedBy) : null)] : null))) : null;
     return h('div', { class: 'card seatmap', role: 'region', 'aria-label': NOW_TAB.signoff },
       h('div', { class: 'row', style: 'justify-content:space-between;margin-bottom:6px' },
         h('h3', { style: 'margin:0' }, NOW_TAB.signoff),
         h('span', { class: 'row' },
-          ver ? pill(`Deliverable: ${ver.label}`, 'blue') : null,
+          ver ? pill(`File: ${ver.label}`, 'blue') : null,
           ver?.url ? extLink(ver.url, 'Open link ↗', 'tap') : null,
-          h('span', { class: 'small muted' }, SEAT_EXPLAIN))),
+          h('span', { class: 'small muted' }, 'About seats', tip(SEAT_EXPLAIN)))),
       // nothing entered and no assistant seated: the row would only say "Not entered" twice (Progress keeps it)
       supplyItems.length && (factByKey.get('author_fa')?.e || factByKey.get('video_editor')?.e || seats.author_fa) ? h('div', { class: 'supply-strip' }, ...supplyItems) : null,
       gridNodes.length ? h('div', { class: `seat-grid${pmIsActive ? ' has-pm-group' : ''}` }, ...gridNodes.filter(Boolean)) : null,
@@ -2491,7 +2564,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
   }
 
   const STANCE = { ready: ['Ready', 'green'], pass: ['Nothing to add', 'gray'], condition: ['Condition', 'amber'], concern: ['Concern', 'red'], for: ['For', 'green'], against: ['Against', 'red'] };
-  /** A plan works towards one direction and counts each seat's last word, for information only; a debate is for, against or pass (owner ruling 2026-12-17). */
+  /** A plan works towards one direction and counts each seat's last word, for information only; a debate is for, against or pass. */
   const KIND_STANCES = { plan: ['ready', 'pass', 'condition', 'concern'], debate: ['for', 'against', 'pass'] };
   const KIND_NAME = { plan: 'Plan', debate: 'Debate' };
   const votesText = (v, kind) => (v ? ['people', 'ai'].map((g) => `${g === 'people' ? 'People' : 'AI'}: ${KIND_STANCES[kind ?? 'plan'].map((s) => `${STANCE[s][0]} ${v[g]?.[s] ?? 0}`).join(', ')}`).join(' · ') : '');
@@ -2508,9 +2581,9 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     const d = Math.max(0, Math.round((t - now()) / 1000));
     return `${Math.floor(d / 60)}:${String(d % 60).padStart(2, '0')}`;
   }
-  /** The whole meeting: 15 to 20 minutes (owner ruling 2026-12-18). */
+  /** The whole meeting: 15 to 20 minutes. */
   const totalPick = (key, on) => keptPick(key, h('select', { 'aria-label': 'Whole meeting' }, ...[15, 16, 17, 18, 19, 20].map((x) => h('option', { value: String(x), selected: x === (on ?? 15) }, `${x} min in all`))));
-  /** The four parts of a handover (owner ruling 2026-12-18), as the server names them. */
+  /** The four parts of a handover, as the server names them. */
   const HANDOVER_PARTS = [['progress', 'Where it stands', 'Where your work stands'], ['direction', 'Where it is going', 'Where it is going next'], ['ability', 'What I can and cannot do', 'What you can and cannot do'], ['say', 'What I want said', 'What you want said for you']];
   /**
    * The AI chair (and a delegate the app speaks for) take their turn without anyone pressing: an open panel asks the server, at most
@@ -2520,7 +2593,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     const p = S.board?.proposals?.find((x) => (x.meetings ?? []).some((y) => y === m));
     if (!p) return;
     const r = await call('runChair', { proposalId: p.proposalId, meeting: m.number });
-    if (r?.ran) { if (byHand) toast(r.seat ? 'The AI delegate spoke' : 'The AI chair wrote'); await refresh(false); }
+    if (r?.ran) { if (byHand) toast(r.seat ? 'The AI stand-in spoke' : 'The AI chair wrote'); await refresh(false); }
     else if (byHand && r?.why) toast({ 'nothing is due': 'Nothing is due for the AI chair now', rovo_first: 'Rovo has the first two minutes; the app\u2019s AI comes after', budget: 'Today\u2019s $2 for the app\u2019s AI is used up', running: 'The AI chair is already writing', off: 'The app\u2019s AI is off on this site', failed: 'The AI chair could not write this time' }[r.why] ?? r.why, r.why !== 'nothing is due' && r.why !== 'rovo_first');
   }
   function autoChair() {
@@ -2571,7 +2644,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     const pm = admin || mine.has('pm_review') || mine.has('pm_final');
     const myRoles = [...p.requiredDepts.filter((d) => mine.has(d) && !(p.ownReview ?? []).includes(d)), ...(team && OFFICE_KEEPERS.author_fa.some((k) => mine.has(k)) ? ['author_fa'] : [])];
     // The convener speaks from a seat of their own, in person: someone with no role here (or only the cross-review of a request
-    // they opened) does not convene (owner ruling 2026-12-17).
+    // they opened) does not convene.
     const ownSeat = p.requiredDepts.find((d) => mine.has(d) && !(p.ownReview ?? []).includes(d)) ?? null;
     const canOpen = live && open.length < 3 && Boolean(ownSeat);
     if (!all.length && !canOpen) return null;
@@ -2585,7 +2658,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       const said = inSeat(m, role);
       const sent = m.sent?.[role];
       return h('tr', { class: `${roleClass(p, role)} role-row${m.turn?.role === role ? ' mtg-now' : ''}` }, h('th', { scope: 'row' }, label(role), m.labels?.[role] ? h('div', { class: 'small muted' }, named(m.labels[role])) : null,
-        sent && m.status === 'open' ? h('div', { class: 'small' }, pill(sent.builtin ? 'Built-in AI delegate' : sent.app ? 'AI delegate (app)' : 'Their assistant', 'gray'), ' sent by ', named(who(sent.by))) : null),
+        sent && m.status === 'open' ? h('div', { class: 'small' }, pill(sent.builtin ? 'AI stand-in' : sent.app ? 'AI stand-in (app)' : 'Their assistant', 'gray'), ' sent by ', named(who(sent.by))) : null),
         h('td', {}, said.length
           ? said.map((t) => h('div', { class: played(t) ? 'mtg-turn mtg-played' : 'mtg-turn' }, h('span', { class: 'small muted' }, `#${t.n} `), t.replyTo ? h('span', { class: 'small muted' }, `answers #${t.replyTo} · `) : null, t.setAside ? h('span', {}, pill('Set aside', 'gray'), ' ', named(t.setAside), ': ') : null, played(t) ? [pill('Simulated', 'gray'), ' ', STANCE[t.stance][0], t.text ? ': ' : null] : pill(...STANCE[t.stance]), ' ', t.text ? named(t.text) : null, ...extra(t), h('div', { class: 'small muted' }, ...speaker(t), ' · ', tm(t.at), t.olderVersion ? ` · said about ${t.version || 'an earlier state'}` : null)))
           : h('span', { class: 'muted' }, m.chair === role ? 'Has the chair' : 'No word yet')));
@@ -2594,8 +2667,8 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     // The chair's summary of one round. Each point names the statements it comes from, so anyone can check it.
     const refs = (m, from) => from.map((i) => h('span', { class: `${roleClass(p, m.turns[i - 1]?.role)} role-ref`, title: m.turns[i - 1] ? label(m.turns[i - 1].role) : '' }, `#${i}`));
     const points = (m, title, list) => (list?.length ? h('div', {}, h('strong', {}, title), h('ul', {}, ...list.map((x) => h('li', {}, named(x.text), ' ', ...refs(m, x.from))))) : null);
-    // The chair only marks a statement that steers the assistants; the PM or an administrator other than the convener may set it aside (owner ruling 2026-12-18).
-    const asideButtons = (m, from) => (m.status === 'open' && !m.setup && pm && m.openedBy !== S.board.me.accountId ? // the PM or an administrator who did not call up the chair (owner ruling 2026-12-18)
+    // The chair only marks a statement that steers the assistants; the PM or an administrator other than the convener may set it aside.
+    const asideButtons = (m, from) => (m.status === 'open' && !m.setup && pm && m.openedBy !== S.board.me.accountId ? // the PM or an administrator who did not call up the chair
       from.filter((n) => m.turns[n - 1] && m.turns[n - 1].via !== 'person' && !m.turns[n - 1].onNote && !m.turns[n - 1].setAside)
       .map((n) => h('button', { class: 'quiet', disabled: S.busy, onclick: () => act('steerMeeting', { proposalId: p.proposalId, meeting: m.number, step: 'set_aside', statement: n }, `Statement #${n} set aside`) }, `Set #${n} aside`)) : []);
     const marks = (m, list) => (list?.length ? h('div', {}, h('strong', {}, 'Marked as steering the assistants'), h('ul', {}, ...list.map((x) => h('li', {}, named(x.text), ' ', ...refs(m, x.from), ' ', ...asideButtons(m, x.from))))) : null);
@@ -2616,7 +2689,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       const copy = async () => { try { await navigator.clipboard.writeText(text); toast('Minutes copied'); } catch { toast('Copy is not available here', true); } };
       // The report to keep: the conclusion first, then each department's steps, what is still open, and who said what (a person or AI).
       const byDept = [...new Set(x.steps.map((q) => q.owner))].map((d) => [`### ${label(d)}`, ...x.steps.filter((q) => q.owner === d).map((q) => `- ${q.what}${q.due ? ` (by ${q.due})` : ''}`)]).flat();
-      const said = (q) => `- ${label(q.role)}, ${q.via === 'person' ? 'person' : q.via === 'simulated' ? 'AI, played by the convener' : 'AI'}: ${STANCE[q.stance][0]}${words(q)}`;
+      const said = (q) => `- ${label(q.role)}, ${q.via === 'person' ? 'person' : q.via === 'simulated' ? 'AI, played by the person who opened it' : 'AI'}: ${STANCE[q.stance][0]}${words(q)}`;
       const report = [`# Meeting ${x.number}: ${x.topic}`, '', '## Conclusion', `${next ? 'Left for next time' : 'Direction'}: ${x.outcome}`, ...tally, '', '## Steps by role', ...(byDept.length ? byDept : ['None.']), '',
         '## Still open', ...(x.stillOpen.length ? x.stillOpen.map((q) => { const o = x.positions.find((v) => v.role === q.role); return said({ via: o?.via, ...(o?.setAside ? { setAside: o.setAside } : {}), ...q }); }) : ['Nothing.']), '', '## What each role said', ...x.positions.map(said), ...(x.simulated ?? []).map(said), ...(silent.length ? ['', `No word from: ${silent.map(label).join(', ')}`] : []), '',
         `Closed ${x.closedAt}. Checksum ${m.minutesHash}${m.minutesMatch ? ', matching the Record' : ', NOT matching the Record'}.`].join('\n');
@@ -2665,7 +2738,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         return act('closeMeeting', { proposalId: p.proposalId, meeting: m.number, outcome: out.value.trim(), ...(nextTime ? { nextTime: true } : {}), ...(used.length ? { steps: used.map((l) => ({ owner: l.own.value, what: l.what.value.trim(), due: l.due.value || '' })) } : {}) }, nextTime ? 'Left for next time' : 'Direction recorded').then(clear);
       };
       return drawer(`${k}-close`, { class: 'small' }, h('summary', {}, 'End the meeting'),
-        m.openedBy !== S.board.me.accountId ? h('p', { class: 'muted' }, 'Only the convener, who opened this meeting, sets its direction. You can leave it for next time or cancel it.') : !m.personSpoke ? h('p', { class: 'muted' }, m.turns.length ? 'No person has spoken yet: a direction rests on at least one person\'s own word. Leave it for next time, or wait for the seats.' : 'Nobody has spoken yet, so there is no direction to record. Leave it for next time, or wait for the seats.') : m.noWord.length ? h('p', { class: 'muted' }, heard ? `No word yet from ${m.noWord.map(label).join(', ')}. You can end it without them; the minutes will say so.` : m.roles.some((r) => mine.has(r) && !(p.ownReview ?? []).includes(r)) ? 'No role has spoken for itself yet. Speak for yours first, or leave the topic for next time.' : 'No role has spoken for itself yet, and you hold no role that speaks here. Ask a role holder to speak, or leave the topic for next time.') : null,
+        m.openedBy !== S.board.me.accountId ? h('p', { class: 'muted' }, 'Only the person who opened this meeting sets its direction. You can leave it for next time or cancel it.') : !m.personSpoke ? h('p', { class: 'muted' }, m.turns.length ? 'No person has spoken yet: a direction rests on at least one person\'s own word. Leave it for next time, or wait for the seats.' : 'Nobody has spoken yet, so there is no direction to record. Leave it for next time, or wait for the seats.') : m.noWord.length ? h('p', { class: 'muted' }, heard ? `No word yet from ${m.noWord.map(label).join(', ')}. You can end it without them; the minutes will say so.` : m.roles.some((r) => mine.has(r) && !(p.ownReview ?? []).includes(r)) ? 'No role has spoken for itself yet. Speak for yours first, or leave the topic for next time.' : 'No role has spoken for itself yet, and you hold no role that speaks here. Ask a role holder to speak, or leave the topic for next time.') : null,
         draft ? h('p', { class: 'small' }, draft.nextTime ? 'The chair suggests leaving it for next time. ' : '', 'Filled in from the chair’s draft. Change what you like; it counts once you press a button.') : null,
         counted(out, 400),
         h('fieldset', { class: 'mtg-steps' }, h('legend', {}, 'Who does what'), ...lines.map((l) => l.el)),
@@ -2674,10 +2747,10 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
           h('button', { class: 'quiet', disabled: S.busy, onclick: () => close(true) }, 'Next time'),
           h('button', { class: 'quiet', disabled: S.busy, onclick: () => twice(`${k}-cancel`, 'Cancel this meeting without minutes?', () => act('closeMeeting', { proposalId: p.proposalId, meeting: m.number, cancel: true }, 'Meeting cancelled')) }, S.armed === `${k}-cancel` ? 'Confirm cancel' : 'Cancel meeting')));
     };
-    /** Ends a round without a summary: only the AI chair writes one (owner ruling 2026-12-17), so an absent chair holds up nobody. */
+    /** Ends a round without a summary: only the AI chair writes one, so an absent chair holds up nobody. */
     const roundForm = (m) => h('p', { class: 'small' }, `The chair’s assistant sums up round ${m.round}. If it has not, `,
       h('button', { class: 'quiet', disabled: S.busy, onclick: () => act('chairMeeting', { proposalId: p.proposalId, meeting: m.number, round: m.round, skip: true }, `Round ${m.round + 1} has begun`) }, 'Next round without a summary'));
-    /** The turn, the time left and the warning two minutes before the end (owner ruling 2026-12-18); counted down each second. */
+    /** The turn, the time left and the warning two minutes before the end; counted down each second. */
     const clock = (m) => (!m.totalMin || m.setup || m.status !== 'open' ? null : h('div', { class: `mtg-clock small${m.warn ? ' warn' : ''}`, role: 'status' },
       m.timeOver ? [pill('Time is over', 'red'), ' Nobody speaks any more; the convener ends the meeting.']
         : [m.turn ? [h('strong', {}, 'Now: '), tag(m.turn.role), ' · ', h('span', { 'data-left': m.turn.endsAt }, mmss(m.turn.endsAt)), ' left · '] : [h('strong', {}, 'Every seat has spoken'), ' · '],
@@ -2708,39 +2781,39 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       const quietRoles = p.requiredDepts.filter((d) => mine.has(d) && (p.ownReview ?? []).includes(d));
       if (!speakAs.length && quietRoles.length && !m.roundsOver) kids.push(h('p', { class: 'small muted' }, `You opened this request, so another person with the ${quietRoles.map(label).join(' and ')} role gives its view here.`));
       const convenes = m.openedBy === S.board.me.accountId;
-      // Before round 1 (owner ruling 2026-12-17): the chair proposes the kind and how it ends; the convener confirms or changes it and starts.
+      // Before round 1: the chair proposes the kind and how it ends; the convener confirms or changes it and starts.
       if (m.setup) {
         const pk = keptPick(`${k}-kind`, h('select', { 'aria-label': 'Kind of meeting' }, ...Object.entries(KIND_NAME).map(([v, name]) => h('option', { value: v, selected: v === (m.kind ?? m.proposal?.kind ?? 'plan') }, name)))); // the convener's own choice first, as the server takes it
         const ends = kept(`${k}-ends`, h('input', { type: 'text', value: m.proposal?.doneWhen ?? m.doneWhen, maxlength: 160, 'aria-label': 'Ends when' }));
-        // The convener also sets how long each round waits for the people in person: 3 minutes at most (owner ruling 2026-12-17).
+        // The convener also sets how long each round waits for the people in person: 3 minutes at most.
         const mins = keptPick(`${k}-mins`, h('select', { 'aria-label': 'Minutes each speaker' }, ...[1, 2, 3].map((x) => h('option', { value: String(x), selected: x === (m.speakMin ?? 2) }, `${x} min each speaker`)))); // the minutes chosen on opening, if any
         const total = totalPick(`${k}-total`, m.totalMin);
         kids.push(h('div', { class: 'mtg-say small' },
           m.proposal ? h('p', {}, h('strong', {}, 'The chair proposes: '), `${KIND_NAME[m.proposal.kind]}. Ends when: `, named(m.proposal.doneWhen)) : h('p', { class: 'muted' }, 'The AI chair has not proposed yet: ask it below, or choose yourself.'),
           convenes ? [h('div', { class: 'row' }, pk, ends, mins, total), h('button', { disabled: S.busy, onclick: () => act('steerMeeting', { proposalId: p.proposalId, meeting: m.number, step: 'start', kind: pk.value, doneWhen: ends.value.trim(), minutes: mins.value, total: total.value }, 'Round 1 has begun').then(forget(`${k}-kind`, `${k}-ends`, `${k}-mins`, `${k}-total`)) }, 'Start round 1')] : h('p', { class: 'muted' }, 'The person who opened it starts round 1.')));
       }
-      // In turn (owner ruling 2026-12-18): the convener skips the speaker who has not come, or extends the meeting once, before its end.
+      // In turn: the convener skips the speaker who has not come, or extends the meeting once, before its end.
       if (!m.setup && convenes && m.totalMin && !m.timeOver) kids.push(h('div', { class: 'row small' },
         m.turn ? h('button', { class: 'quiet', disabled: S.busy, onclick: () => act('steerMeeting', { proposalId: p.proposalId, meeting: m.number, step: 'skip', round: m.round, dept: m.turn.role }, `${label(m.turn.role)} skipped`) }, `Skip ${label(m.turn.role)}`) : null,
         !m.extended ? h('button', { class: 'quiet', disabled: S.busy, onclick: () => act('steerMeeting', { proposalId: p.proposalId, meeting: m.number, step: 'extend', round: m.round }, 'Meeting extended by 5 minutes') }, 'Extend 5 minutes (once)') : null));
       // The AI chair speaks when its turn comes (Rovo first, then the app's AI); anyone in the meeting may ask it now.
       if (!m.timeOver && (m.setup ? !m.proposal : !m.turn || m.sent?.[m.turn.role]?.app)) kids.push(h('p', { class: 'small' }, h('button', { class: 'quiet', disabled: S.busy, onclick: () => runChairNow(m, true) }, m.turn ? `Let the AI delegate speak for ${label(m.turn.role)}` : m.setup ? 'Ask the AI chair to propose' : 'Ask the AI chair to sum up'), ' ', h('span', { class: 'muted' }, chairLine(m))));
-      // Can't come? Send my assistant with what to say (owner ruling 2026-12-17); it stays silent when the note has nothing.
+      // Can't come? Send my assistant with what to say; it stays silent when the note has nothing.
       const sendable = m.roundsOver || m.timeOver ? [] : speakAs.filter((d) => !(m.own ?? []).includes(d) && !m.turns.some((t) => t.role === d && t.via === 'person')); // the convener's own seat is in person
       if (sendable.length) {
         const as = keptPick(`${k}-send-as`, h('select', { 'aria-label': 'Send for' }, ...sendable.map((d) => h('option', { value: d }, label(d)))));
-        // A: your own handover in four parts (owner ruling 2026-12-18), spoken by your own assistant or by the app's AI.
+        // A: your own handover in four parts, spoken by your own assistant or by the app's AI.
         const parts = HANDOVER_PARTS.map(([key, name, hint]) => [key, kept(`${k}-hand-${key}`, h('input', { type: 'text', maxlength: 160, placeholder: hint, 'aria-label': name }))]);
         const byApp = keptTick(`${k}-hand-app`, h('input', { type: 'checkbox', checked: false }));
         const clearHand = forget(`${k}-sendd`, `${k}-hand-app`, ...parts.map(([key]) => `${k}-hand-${key}`));
         const mineSent = sendable.filter((d) => m.sent?.[d]?.by === S.board.me.accountId);
-        kids.push(drawer(`${k}-sendd`, { class: 'small' }, h('summary', {}, "Can't come? Send a delegate"), sendable.length > 1 ? as : null,
-          ...mineSent.map((d) => h('p', {}, `You sent a delegate for ${label(d)}. `, h('button', { class: 'quiet', disabled: S.busy, onclick: () => act('sendMyAssistant', { proposalId: p.proposalId, meeting: m.number, dept: d }, 'Delegate taken back') }, mineSent.length > 1 ? `Take back ${label(d)}` : 'Take it back'))),
+        kids.push(drawer(`${k}-sendd`, { class: 'small' }, h('summary', {}, "Can't come? Send someone in your place"), sendable.length > 1 ? as : null,
+          ...mineSent.map((d) => h('p', {}, `You sent a delegate for ${label(d)}. `, h('button', { class: 'quiet', disabled: S.busy, onclick: () => act('sendMyAssistant', { proposalId: p.proposalId, meeting: m.number, dept: d }, 'Stand-in taken back') }, mineSent.length > 1 ? `Take back ${label(d)}` : 'Take it back'))),
           h('fieldset', {}, h('legend', {}, 'A. Your own handover'), ...parts.map(([, el]) => counted(el, 160)), h('label', { class: 'tickline' }, byApp, " Let the app's AI speak it (marked as AI)"),
-            h('button', { disabled: S.busy, onclick: () => { const typed = Object.fromEntries(parts.map(([key, el]) => [key, el.value.trim()]).filter(([, v]) => v)); if (!Object.keys(typed).length) return toast('Fill in at least one part of the handover', true); return act('sendMyAssistant', { proposalId: p.proposalId, meeting: m.number, dept: as.value, ...typed, ...(byApp.checked ? { byApp: true } : {}) }, 'Your delegate has your handover').then(clearHand); } }, 'Send my handover')),
-          h('fieldset', {}, h('legend', {}, 'B. Built-in delegate'), h('p', { class: 'muted' }, "The app's AI speaks for your seat from the PM's summary and your seat's label, marked as AI."),
-            h('button', { class: 'quiet', disabled: S.busy, onclick: () => act('sendMyAssistant', { proposalId: p.proposalId, meeting: m.number, dept: as.value, builtin: true }, 'The built-in delegate takes your seat').then(clearHand) }, 'Send the built-in delegate')),
-          h('p', { class: 'muted' }, 'Nothing is sent unless you press a button. Speak yourself in your turn and the delegate gives way.')));
+            h('button', { disabled: S.busy, onclick: () => { const typed = Object.fromEntries(parts.map(([key, el]) => [key, el.value.trim()]).filter(([, v]) => v)); if (!Object.keys(typed).length) return toast('Fill in at least one part of the handover', true); return act('sendMyAssistant', { proposalId: p.proposalId, meeting: m.number, dept: as.value, ...typed, ...(byApp.checked ? { byApp: true } : {}) }, 'Your stand-in has your handover').then(clearHand); } }, 'Send my handover')),
+          h('fieldset', {}, h('legend', {}, 'B. AI stand-in'), h('p', { class: 'muted' }, "The app's AI speaks for your seat from the PM's summary and your seat's label, marked as AI."),
+            h('button', { class: 'quiet', disabled: S.busy, onclick: () => act('sendMyAssistant', { proposalId: p.proposalId, meeting: m.number, dept: as.value, builtin: true }, 'The AI stand-in takes your place').then(clearHand) }, 'Send the AI stand-in')),
+          h('p', { class: 'muted' }, 'Nothing is sent unless you press a button. Speak yourself in your turn and the stand-in gives way.')));
       }
       if (speakAs.length && !m.setup) {
         const role = keptPick(`${k}-as`, h('select', { 'aria-label': 'Speak as' }, ...speakAs.map((d) => h('option', { value: d }, label(d)))));
@@ -2781,20 +2854,20 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       // A dry run: the convener's assistant may play every empty seat and nobody is waited for. Off by default: people speak first.
       const fill = keptTick(`${tk}-fill`, h('input', { type: 'checkbox', checked: false }));
       // The kind: left to the chair, who proposes it before round 1 for the convener to confirm, or chosen now.
-      // The convener's proposal (owner ruling 2026-12-17): with a kind chosen here and the minutes a round, round 1 begins on opening;
+      // The convener's proposal: with a kind chosen here and the minutes a round, round 1 begins on opening;
       // left to the chair, the meeting waits for the convener's start.
       const minsPick = keptPick(`${tk}-mins`, h('select', { 'aria-label': 'Minutes each speaker' }, ...[1, 2, 3].map((x) => h('option', { value: String(x), selected: x === 2 }, `${x} min each speaker`))));
       const totalSel = totalPick(`${tk}-total`, 15);
       const kindPick = keptPick(`${tk}-kind`, h('select', { 'aria-label': 'Kind of meeting' }, h('option', { value: 'chair', selected: true }, 'The chair proposes'), h('option', { value: 'plan' }, 'Plan: towards one direction, last words counted'), h('option', { value: 'debate' }, 'Debate: for, against or pass')));
       // The content instructor works for the cross-review role: it has a seat only when the convener ticks it.
       const extraSeats = team ? Object.entries(OFFICE_KEEPERS).filter(([r, keepers]) => r === 'author_fa' && keepers.some((k) => p.requiredDepts.includes(k))).map(([r]) => r) : [];
-      // Up to six seats, ticked by default (owner ruling 2026-12-18): a ticked seat's people get the notice, which Jira sends by
+      // Up to six seats, ticked by default: a ticked seat's people get the notice, which Jira sends by
       // email. The convener's own seat is always in; their other roles here stay out (one seat each). The AI chair is not a seat.
       const seatRows = [...p.requiredDepts, ...extraSeats].map((r) => {
         const own = r === ownSeat;
         const other = !own && mine.has(r) && p.requiredDepts.includes(r) && !(p.ownReview ?? []).includes(r);
         const on = own ? h('input', { type: 'checkbox', checked: true, disabled: true, 'aria-label': `Seat of ${label(r)} (you convene)` }) : keptTick(`${tk}-seat-${r}`, h('input', { type: 'checkbox', checked: !other, disabled: other, 'aria-label': `Seat of ${label(r)}` }));
-        const tagLine = kept(`${tk}-label-${r}`, h('input', { type: 'text', maxlength: 80, style: 'width:100%', placeholder: 'Claim label, for example: Finance course: practice and macro', 'aria-label': `Claim label of ${label(r)}` }));
+        const tagLine = kept(`${tk}-label-${r}`, h('input', { type: 'text', maxlength: 80, style: 'width:100%', placeholder: 'What this person covers, for example: Finance course', 'aria-label': `What this person covers: ${label(r)}` }));
         return { r, own, on, tagLine, el: h('div', { class: 'mtg-seat' }, h('label', { class: 'tickline' }, on, ` ${label(r)}${own ? ' (you)' : other ? ' (your other role: out)' : ''}`), tagLine) };
       });
       const summary = kept(`${tk}-summary`, h('textarea', { placeholder: 'PM summary of this meeting: what it is about and what each seat should bring', 'aria-label': 'PM summary' }));
@@ -2807,7 +2880,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         return act('openMeeting', { proposalId: p.proposalId, seats: inSeats.map((x) => `${x.r}:person`).join(','), topic: topic.value.trim(), ...(goal.value.trim() ? { doneWhen: goal.value.trim() } : {}), ...(summary.value.trim() ? { summary: summary.value.trim() } : {}), ...(labels ? { labels } : {}), kind: kindPick.value, minutes: minsPick.value, total: totalSel.value }, 'Meeting opened: the ticked seats get the notice').then(forget(...keys));
       };
       kids.push(drawer(`${tk}-d`, { class: 'small' }, h('summary', {}, 'Open a new topic'), counted(topic, 160), counted(goal, 160), counted(summary, 500),
-        h('fieldset', { class: 'mtg-seats' }, h('legend', {}, 'Seats (ticked seats get the notice by email)'), ...seatRows.map((x) => x.el),
+        h('fieldset', { class: 'mtg-seats' }, h('legend', {}, 'Who joins (ticked people get an email)'), ...seatRows.map((x) => x.el),
           h('p', { class: 'muted' }, 'Write a claim label for each seat: an assistant takes a seat by its label. The chair is AI: it keeps order and writes the board, with no view or vote.')),
         h('div', { class: 'row' }, h('label', { class: 'tickline' }, 'Kind ', kindPick), h('label', { class: 'tickline' }, 'Each speaker ', minsPick), h('label', { class: 'tickline' }, 'Whole meeting ', totalSel)),
         h('button', { disabled: S.busy, onclick: openIt }, 'Open meeting')));
@@ -2824,7 +2897,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         h('button', { class: 'quiet', disabled: S.busy, onclick: () => act('setReviewRules', { proposalId: p.proposalId, rules: area.value }, 'Rules saved').then(forget(rk)) }, 'Save rules')));
     }
     return h('div', { class: 'card meeting', role: 'region', 'aria-label': 'Meetings' },
-      h('div', { class: 'row', style: 'justify-content:space-between' }, h('h3', { style: 'margin:0' }, 'Meetings'), h('span', { class: 'small muted' }, 'Approves nothing, changes no condition')),
+      h('div', { class: 'row', style: 'justify-content:space-between' }, h('h3', { style: 'margin:0' }, 'Meetings'), h('span', { class: 'small muted' }, 'Talk only: nothing is approved here')),
       ...kids);
   }
 
@@ -2847,7 +2920,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     // Leave is noted, and the PM deputy set, on People & access (design 2026-12-04): one place for who is away.
     const leavable = m.roles.filter((r) => m.ownRow(r) || m.schedules);
     const toPeople = leavable.length || m.admin ? h('p', { class: 'small muted' }, leavable.length ? 'Leave is noted under ' : 'The PM deputy is set under ',
-      h('button', { class: 'linkbtn', onclick: () => { S.tab = 'access'; refresh(true); } }, 'People & access'), '.') : null;
+      h('button', { class: 'linkbtn nocount', onclick: () => { S.tab = 'access'; refresh(true); } }, 'People & access'), '.') : null;
     const flags = [m.away ? pill(`${m.away} away before release`, 'amber') : null, m.cover.active.length ? pill('PM covered', 'purple') : null].filter(Boolean);
     return h('div', { class: 'card team' }, h('h3', {}, 'Who is here'),
       flags.length ? h('div', { class: 'row' }, ...flags) : null,
@@ -2880,7 +2953,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         ...line('How to fix', r.steps.length > 1 ? h('ol', {}, ...r.steps.map((x) => h('li', {}, x))) : r.steps[0]),
         ...line('Who', r.owner === null ? 'An administrator' : r.owner.length ? named(r.owner.map(label).join(', ')) : 'The people in this role'),
         ...(r.by ? line('By', tm(r.by)) : []),
-        ...line('Fixed when', `${r.done[0].toUpperCase()}${r.done.slice(1)}.`)))));
+        ...line('Clears when', `${r.done[0].toUpperCase()}${r.done.slice(1)}.`)))));
   }
 
   /** Progress tab: the number each role entered, as entered; then one form to enter it. */
@@ -2889,7 +2962,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       return h('tr', {},
         h('th', { scope: 'row' }, roleTag(p, r.dept ?? r.key, r.label)),
         h('td', {}, e ? [h('progress', { max: 100, value: String(e.progress), 'aria-label': `${r.label}: ${e.progress} percent` }), ' ', `${e.progress}%`] : dash()),
-        h('td', {}, e?.hasBuffer ? pill('Buffer time kept', 'blue') : dash()),
+        h('td', {}, e?.hasBuffer ? pill('Spare time kept', 'blue') : dash()),
         h('td', { class: 'muted' }, e?.updatedBy ? who(e.updatedBy) : '', e?.updatedAt ? [' · ', tm(e.updatedAt)] : null));
     });
     const writable = m.roles.filter(m.ownRow);
@@ -2901,11 +2974,11 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       const buffer = keptTick(bufKey, h('input', { type: 'checkbox', checked: false }));
       const save = () => (String(pct.value).trim() === '' ? toast('Enter a number from 0 to 100', true)
         : act('setRoleProgress', { proposalId: p.proposalId, role: row.value || writable[0].key, progress: Number(pct.value), hasBuffer: Boolean(buffer.checked) }, 'Progress saved').then((res) => { if (res) { forget(pctKey)(res); if (S.ticked) delete S.ticked[bufKey]; } return res; }));
-      form = h('div', { class: 'row roster-entry' }, row, pct, h('label', { class: 'tickline' }, buffer, ' Buffer time kept'), h('button', { class: 'quiet', disabled: S.busy, onclick: save }, 'Save progress'));
+      form = h('div', { class: 'row roster-entry' }, row, pct, h('label', { class: 'tickline' }, buffer, ' Spare time kept'), h('button', { class: 'quiet', disabled: S.busy, onclick: save }, 'Save progress'));
     }
     return h('div', { class: 'card team' }, h('h3', {}, 'How far along'),
       h('p', { class: 'small muted' }, `${m.count} of ${m.roles.length} entered`),
-      rosterTable('Progress on this request', ['Role', 'Progress', 'Buffer time', 'Entered'], rows),
+      rosterTable('Progress on this request', ['Role', 'Progress', 'Spare time', 'Entered'], rows),
       (() => { const mp = milestonePill(p.milestonePace); return h('p', { class: 'small muted' }, mp ? ['Against the PM’s step target dates: ', pill(mp[0], mp[1]), p.milestonePace.missed ? ` ${deptName(p.milestonePace.currentDept)} missed its date, ${String(p.milestonePace.dueAt).slice(0, 10)}${p.milestonePace.movedTo ? `; it was then moved to ${String(p.milestonePace.movedTo).slice(0, 10)}` : ''}. ` : ' '] : 'No step target dates set, so no ahead or behind is shown. ', 'Progress is what each person entered; Concordia does not turn it into a verdict. Nothing here signs anything.'); })(),
       form);
   }
@@ -3368,14 +3441,15 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       const body = h('div', { style: 'margin-bottom:8px' }, h('div', {}, h('strong', {}, `${deptName(r.from)} asks`), r.dueAt ? [' · ', h('span', { class: 'pill p-gray', 'data-due': r.dueAt }, rel(r.dueAt))] : null), h('div', { class: 'small', 'data-wc': 'skip' }, r.body), counted(ta, r.kind === 'clarify' ? 1000 : 500));
       if (r.kind === 'clarify') return h('div', {}, body, h('button', { class: lead, disabled: S.busy, onclick: () => ta.value.trim() ? send('answerRequest', { requestId: r.requestId, answer: ta.value.trim() }, 'Answer sent') : toast('Write an answer first', true) }, 'Send answer'));
       const human = S.board.config.departments.find((d) => d.key === r.to)?.humanConfirm;
+      let refuseBtn;
       return h('div', {}, body, human ? h('div', { class: 'small muted' }, `${deptName(r.to)} confirms in person.`) : null,
         h('div', { class: 'row' },
           h('button', { class: lead, disabled: S.busy, onclick: () => send('ackScope', { proposalId: p.proposalId, decision: 'ack', dept: r.to }, 'Team change accepted') }, 'Accept change'),
-          h('button', { class: 'danger', disabled: S.busy, onclick: () => ta.value.trim() ? send('ackScope', { proposalId: p.proposalId, decision: 'reject', reason: ta.value.trim(), dept: r.to }, 'Team change refused') : toast('Give a reason for refusing', true) }, 'Refuse')));
+          refuseBtn = h('button', { class: 'danger', disabled: S.busy, onclick: () => ta.value.trim() ? send('ackScope', { proposalId: p.proposalId, decision: 'reject', reason: ta.value.trim(), dept: r.to }, 'Team change refused') : toast('Give a reason for refusing', true) }, 'Refuse'), needsReason(ta, refuseBtn, 'Write the reason first.')));
     }))];
   }
 
-  // -------- conditions an assistant found in the issue's comments (C19, 2026-11-22)
+  // -------- conditions an assistant found in the issue's comments (2026-11-22)
   const URGENCY = { hotfix: 'as soon as possible', normal: 'normal', low: 'low priority', planned: 'by the deadline' };
   /** One line in plain words for a suggested condition: names and local dates, never keys or raw timestamps. */
   function suggestionText(x) {
@@ -3388,7 +3462,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     }
     return 'Suggested requirement';
   }
-  /** The suggestions of an open proposal, those of the higher earned level first (L1). */
+  /** The suggestions of an open proposal, those of the higher earned level first. */
   function suggestionsOf(p) {
     const list = p.state === 'COLLECTING' ? (p.suggestions || []) : [];
     const levelOf = (x) => Number(((p.aiTrust || []).find((t) => t.dept === x.dept && t.kind === x.kind)?.level || 'L0').slice(1));
@@ -3448,11 +3522,11 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     const trust = p.state === 'COLLECTING' ? (p.aiTrust || []) : [];
     const hasRecord = trust.some((t) => t.samples || t.score || t.paused || t.off);
     if (!list.length && !(st && st.suggested) && !hasRecord) return null;
-    // The sample's examples, shown or already used: no real suggestion exists, so nothing was read (audit 2026-12-01, B6).
+    // The sample's examples, shown or already used: no real suggestion exists, so nothing was read.
     const sampleOnly = !(st && st.suggested) && list.every((x) => x.source === 'sample') && (list.length > 0 || trust.some((t) => t.sample));
     const others = list.filter((x) => !mine.has(x.dept));
     const counts = st && st.suggested ? h('div', { class: 'small muted', role: 'status' }, `From comments so far: ${st.suggested} suggested · ${st.verified} quotes verified · ${st.rejected} refused · ${st.adopted} used`) : null;
-    // AI level per department (B5): earned by its record, shown with the score and how often its quotes checked out.
+    // AI level per department: earned by its record, shown with the score and how often its quotes checked out.
     // Design decision 2026-11-22: no level fills a draft by itself; L1 puts the department's suggestions first, L2 adds "Use all".
     const LV = { L0: ['L0 · suggests', 'gray'], L1: ['L1 · shown first', 'blue'], L2: ['L2 · can use all', 'green'] };
     const levels = trust.map((t) => {
@@ -3462,12 +3536,12 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         h('strong', {}, deptName(t.dept)), pill(LV[t.level]?.[0] || t.level, LV[t.level]?.[1] || 'gray'), state,
         h('span', { class: 'muted' }, `score ${t.score} · ${t.samples ? `${t.passRate}% of ${t.samples} used by the ${unit()}` : 'no record yet'}${t.cap === 'L1' ? ' · max L1' : ''}${t.sample ? ' · sample record' : ''}`),
         can ? h('button', { disabled: S.busy, onclick: () => act('setAiSuggestions', { proposalId: p.proposalId, dept: t.dept, kind: t.kind, enabled: Boolean(t.off || t.paused) }, t.off || t.paused ? 'AI suggestions on' : 'AI suggestions off') }, t.off || t.paused ? 'Turn AI on' : 'Turn AI off') : null,
-        // An outside assistant's pause never hides the department's own off switch (red team R2); lifting it is a separate press.
+        // An outside assistant's pause never hides the department's own off switch; lifting it is a separate press.
         can && t.pausedAssistants && !t.off && !t.paused ? h('button', { disabled: S.busy, onclick: () => act('setAiSuggestions', { proposalId: p.proposalId, dept: t.dept, kind: t.kind, enabled: true }, 'Outside assistants can suggest again') }, 'Resume assistants') : null);
     });
     return drawer(`ai-${p.proposalId}`, { class: 'card', role: 'region', 'aria-label': 'Found in comments' },
       h('summary', {}, `Found in comments${others.length ? ` (${others.length})` : ''}`),
-      // With only the sample's examples on show, nothing was read or checked, and the text says so (audit 2026-12-01, B6).
+      // With only the sample's examples on show, nothing was read or checked, and the text says so.
       h('p', { class: 'small', style: 'margin:0 0 4px' }, sampleOnly
         ? partyWords('Examples only: these sentences were written for the sample. No comment was read and no quote check ran. On a site with Rovo, an assistant reads this issue\'s comments, quotes the sentence each requirement comes from, and Concordia checks the quote. Nothing counts until that department uses it and sends it.')
         : partyWords('An assistant read this issue\'s comments and drafted each department\'s requirements, quoting the sentence each comes from. Nothing counts until that department uses it and sends it; each department\'s AI level grows only from what it sends.')),
@@ -3533,7 +3607,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         others.length ? h('span', { class: 'canact' }, h('strong', {}, 'Can reopen or reject: '), named(others.map(label).join(', '))) : null,
       ];
     };
-    const canAct = () => (b.noOne ? null : !b.dept ? decisionLines() : h('span', { class: 'canact' }, h('strong', {}, 'Can act: '), b.peopleCount === null ? 'lookup failed' : [named(names.join(', ')), more]));
+    const canAct = () => (b.noOne ? null : !b.dept ? decisionLines() : h('span', { class: 'canact' }, h('strong', {}, 'Who can act: '), b.peopleCount === null ? 'lookup failed' : [named(names.join(', ')), more]));
     // You are the only one who could be asked: naming you back to yourself, or saying you cannot remind yourself, is noise.
     const onlyYou = Boolean(b.dept && !b.canRemind && b.peopleCount === 1 && b.people?.[0]?.you);
     // The proposal's own deadline is in the head of the page: a block names a due time only when its own differs or has passed.
@@ -3760,7 +3834,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       }));
   }
 
-  /** Sent back: nothing is approved until a new version is added or someone says it is ready again (J04). */
+  /** Sent back: nothing is approved until a new version is added or someone says it is ready again. */
   function reworkBlock(p, cm) {
     const w = p.state === 'PENDING_SIGNOFF' ? cm?.rework : null;
     if (!w) return null;
@@ -3768,7 +3842,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       h('p', { class: 'small', style: 'margin:0 0 4px' },
         h('strong', {}, w.by ? `Sent back by ${deptName(w.by)}: ` : 'Sent back: '),
         h('span', { 'data-wc': 'skip' }, w.reason || 'no reason recorded')),
-      h('p', { class: 'small muted', style: 'margin:0 0 4px' }, 'Approvals wait for the new video. Add the new version as the deliverable under Who signs off, or say it is ready.'),
+      h('p', { class: 'small muted', style: 'margin:0 0 4px' }, 'Approvals wait for the new video. Choose the new file under Who signs off, or say it is ready.'),
       w.may ? h('div', { class: 'row' }, h('button', { class: 'lead', disabled: S.busy, onclick: () => act('readyForReview', { proposalId: p.proposalId }, 'Ready: step 1 has been told') }, 'Ready for review')) : null);
   }
 
@@ -3796,9 +3870,9 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         const nodes = [...ownSuggestions(p, d, mine)];
         const kinds = FORM_KINDS.filter((k) => info.can.includes(k));
         // One form per kind of condition: Product, Marketing and Support state timing and required checks apart. A kind
-        // stays offered until it is on file, and again while a draft of it is kept (audit 2026-12-01, B2).
+        // stays offered until it is on file, and again while a draft of it is kept.
         // Re-opened: a department that had sent is asked again. It keeps what is on file with one press, or opens the
-        // forms (filled with what it sent) to change it (2026-12-01 review, P0-1).
+        // forms (filled with what it sent) to change it .
         const again = Boolean(p.outcome?.reopened) && st === 'SUBMITTED' && kinds.length > 0;
         const answered = (p.outcome?.answered ?? []).includes(d);
         const draft = Object.keys(p.drafts?.[d] ?? {}).length > 0;
@@ -3847,17 +3921,17 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         // Course team (design 2026-12-04): the version is its own line above the buttons; the release is in the relay head.
         const inCard = courseTeam() && Boolean(p.signoffChain?.sequential);
         const dv = p.deliverableVersion;
-        const verLine = inCard ? h('div', { class: `ac-ver${dv ? '' : ' none'}` }, h('span', { class: 'ac-verk' }, 'Deliverable'),
-          dv ? [h('b', {}, dv.label), dv.url ? extLink(dv.url, 'Open link ↗', 'tap') : null] : [h('span', {}, 'No version set: this approval names no file'),
-            // A way to add it from the card, not a search further down the page (outside review 2026-12-05, G09).
-            h('button', { class: 'quiet tap ac-veradd', onclick: () => S.openVersion?.() }, 'Add the deliverable')]) : null;
+        const verLine = inCard ? h('div', { class: `ac-ver${dv ? '' : ' none'}` }, h('span', { class: 'ac-verk' }, 'File to review'),
+          dv ? [h('b', {}, dv.label), dv.url ? extLink(dv.url, 'Open link ↗', 'tap') : null] : [h('span', {}, 'No file chosen yet'), tip('Approval still works, but the record will not name a file. Changing the file later voids earlier approvals.'),
+            // A way to add it from the card, not a search further down the page.
+            h('button', { class: 'quiet tap ac-veradd', onclick: () => S.openVersion?.() }, 'Choose the file to review')]) : null;
         const facts = c && inCard ? h('dl', { class: 'facts-sign', 'aria-label': 'What you approve' },
           h('dt', {}, mineChecks ? 'Your check' : 'Checks'), h('dd', {}, listed.length ? listed.map(checkName).join(', ') : 'none'),
           h('dt', {}, 'Review'), h('dd', {}, `${c.review_hours ?? 0} h`)) : c ? h('dl', { class: 'facts-sign', 'aria-label': 'What you approve' },
           // What the file is: the version a person bound to this request. Changing it later voids this approval.
-          courseTeam() || p.deliverableVersion ? [h('dt', {}, 'Deliverable'), p.deliverableVersion
+          courseTeam() || p.deliverableVersion ? [h('dt', {}, 'File to review'), p.deliverableVersion
             ? h('dd', {}, p.deliverableVersion.label, p.deliverableVersion.url ? ' · ' : null, p.deliverableVersion.url ? extLink(p.deliverableVersion.url, 'Open link ↗', 'tap') : null)
-            : h('dd', {}, h('span', { class: 'muted' }, 'No version set: the approval does not say which file it covers'))] : null,
+            : h('dd', {}, h('span', { class: 'muted' }, 'No file chosen yet'))] : null,
           h('dt', {}, 'Release'), h('dd', {}, at ? tm(at) : 'no date'),
           h('dt', {}, mineChecks ? 'Your check' : 'Checks'), h('dd', {}, listed.length ? listed.map(checkName).join(', ') : 'none'),
           h('dt', {}, 'Review'), h('dd', {}, `${c.review_hours ?? 0} h`)) : null;
@@ -3882,6 +3956,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         const backFold = drawer(`rej-${p.proposalId}-${d}`, { class: 'actfold' }, h('summary', {}, p.signoffChain?.sequential ? 'Send back' : 'Reject plan'),
           h('p', { class: 'small muted warnnote', role: 'note' }, p.signoffChain?.sequential ? 'Sending back re-plans the release, so the release time may move. Approvals wait for a new version or for Ready for review, then start again at step 1.' : 'Sending back re-plans the release, so the release time may move. Approvals are asked for again.'),
           counted(reason, 500), rej);
+        const approveTip = approve && p.signoffChain?.sequential && !send ? tip(listed.length ? 'Approving says your check is done on this version.' : 'Approving says this version can go out at this time.') : null;
         const title = send ? `${info.name} approval` : `Approve as ${info.name}`;
         panels.push({ dept: d, owes: !sent, draft: st === 'DRAFT' && !sent, optional: sent, approve, title, nodes: [h('div', { class: 'card approve' }, inCard ? null : h('h2', {}, title),
           who_,
@@ -3889,24 +3964,25 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
           evLine,
           qLine,
           facts,
-          approve && p.signoffChain?.sequential && !send ? h('p', { class: 'small muted' }, listed.length ? 'Approving says your check is done on this version.' : 'Approving says this version can go out at this time.') : null,
+          null,
           // In the course card Send back sits beside the one solid button and opens below it.
-          inCard ? h('div', { class: 'row ac-btns' }, approve, backFold) : approve ? h('div', { class: 'row' }, approve) : null,
+          inCard ? h('div', { class: 'row ac-btns' }, approve, approveTip, backFold) : approve ? h('div', { class: 'row' }, approve, approveTip) : null,
           inCard ? null : backFold)] });
       }
     }
     // Who may decide is the server's rule: a decision-maker, the person who opened it, or someone holding all its
-    // departments. Approving overrides everyone, so the opener alone can only re-open or reject (audit 2026-12-01, B4).
+    // departments. Approving overrides everyone, so the opener alone can only re-open or reject.
     const holdsAll = p.requiredDepts.every((d) => mine.has(d));
-    // J19: the PM (or the deputy covering their leave) may re-open, reject or withdraw, as the server allows; never approve over.
+    // the PM (or the deputy covering their leave) may re-open, reject or withdraw, as the server allows; never approve over.
     const pmCloses = p.requiredDepts.includes('pm_review') && mine.has('pm_review');
     if (involved && p.state === 'ESCALATED' && (S.board.me.isDecider || holdsAll || creatorOfEscalated || pmCloses)) {
       const mayApprove = S.board.me.isDecider || holdsAll;
       const rk = `decide-${p.proposalId}`; // kept: a refused decision redraws the card and must not clear the reason
       const reason = required(kept(rk, h('input', { placeholder: 'Reason', style: 'width:100%' })));
+      let rejectBtn;
       const decideAs = (decision, done) => () => (reason.value.trim() ? act('resolveEscalation', { proposalId: p.proposalId, decision, reason: reason.value.trim() }, done).then(forget(rk)) : toast('Give a reason', true));
       // A department whose approval must come from a person (Legal) is never overridden from outside it: the server always
-      // refuses that approval, so it is not offered; a plain note says who must decide instead (red team UX 2026-11-09).
+      // refuses that approval, so it is not offered; a plain note says who must decide instead.
       const human = (d) => { const x = deptInfo(d); return x ? Boolean(x.humanConfirm) : d === 'legal'; };
       const personal = p.requiredDepts.filter((d) => human(d) && !mine.has(d));
       const names = personal.map(deptName).join(', ');
@@ -3923,7 +3999,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         h('div', { class: 'row', style: 'margin-top:6px' },
           fixedChainBlock || personal.length || !mayApprove || unheard.length ? null : h('button', { class: 'lead', disabled: S.busy, onclick: decideAs('approve', 'Approved over the plan') }, 'Approve anyway'),
           h('button', { class: unheard.length ? 'lead' : null, disabled: S.busy, onclick: decideAs('reopen', partyWords('Reopened: departments can change their requirements')) }, 'Reopen'),
-          h('button', { class: 'danger', 'data-fk': rejectKey, disabled: S.busy, onclick: () => (reason.value.trim() ? twice(rejectKey, 'This closes the request for everyone.', decideAs('reject', 'Rejected')) : toast('Give a reason', true)) }, S.armed === rejectKey ? 'Confirm' : 'Reject request')));
+          rejectBtn = h('button', { class: 'danger', 'data-fk': rejectKey, disabled: S.busy, onclick: () => (reason.value.trim() ? twice(rejectKey, 'This closes the request for everyone.', decideAs('reject', 'Rejected')) : toast('Give a reason', true)) }, S.armed === rejectKey ? 'Confirm' : 'Reject request'), needsReason(reason, rejectBtn, 'Write the reason first.')));
     }
     if (involved && myDepts.length && ['COLLECTING', 'PENDING_SIGNOFF'].includes(p.state)) {
       ask = askForm(p, myDepts);
@@ -4000,14 +4076,14 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     if (fc) box.append(h('div', { class: `small${fc.prefilled ? ' warn' : ''}`, role: 'note', style: 'margin:0 0 6px' },
       fc.prefilled ? 'Pre-filled by AI, read before sending: ' : fc.sample ? 'From the sample sentence: ' : 'From a checked comment: ',
       h('span', { 'data-wc': 'skip' }, `“${fc.quote}”`), fc.warnings && fc.warnings.length ? ` (the sentence ${fc.warnings.join('; ')})` : ''));
-    // J14: a new video starts from what this role sent last time; nothing is sent until the person presses the button.
+    // a new video starts from what this role sent last time; nothing is sent until the person presses the button.
     const last = !saved && !onFile && kind ? p.lastSent?.[d]?.[kind] : null;
     if (last) box.append(h('div', { class: 'small muted', style: 'margin:0 0 6px' }, 'Filled in from what this role sent last time. Check it, then submit.'));
     const f = saved?.fields || onFile || last || {};
     const rationale = h('input', { class: 'form-rationale', 'aria-label': 'Reason (optional)', placeholder: 'Reason (optional)', style: 'width:100%', value: f.rationale || '', maxlength: '1000' });
     // Approve in advance: when the plan meets this department's conditions it counts as this person's approval, so they
     // need not come back (not offered where a person must confirm, i.e. Legal). 2026-11-09 flow optimisation. Never ticked
-    // for anyone: the person ticks it (design decision 2026-12-01).
+    // for anyone: the person ticks it.
     const autoKey = `auto-${p.proposalId}-${d}`;
     const auto = info.humanConfirm || info.approver || p.signoffChain?.sequential ? null : keptTick(autoKey, h('input', { type: 'checkbox', checked: f.autoApprove === true || f.autoApprove === 'true' }));
     const autoBox = auto ? h('label', { class: 'small tickline' }, auto, ' Approve automatically if met') : null;
@@ -4043,11 +4119,13 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       const prep = h('input', { type: 'number', min: '1', max: '1440', placeholder: 'e.g. 72', style: 'width:8em', value: f.prepHours ?? '', 'aria-label': 'Preparation hours after release (optional)' });
       const dateField = (label, iso) => dateInput({ 'aria-label': `${label} (optional)`, value: dayValue(iso) });
       const from = dateField('Not before', f.earliestIso), until = dateField('Not after', f.latestIso);
+      // Typed text is checked here too, so 0, -5 or 99999 is refused with a sentence instead of being dropped or sent on.
+      const badPrep = () => { const v = prep.value.trim(); if (v === '') return false; const n = Number(v); if (Number.isFinite(n) && n >= 1 && n <= 1440) return false; toast('Preparation time must be from 1 to 1440 hours', true); return true; };
       const timing = () => ({ urgency: urg.value, ...dateWindow(from.value, until.value), ...(Number(prep.value) > 0 ? { prepHours: Math.round(Number(prep.value)) } : {}) });
       gather = timing;
       const dates = `dates-${p.proposalId}-${d}`;
       if (f.earliestIso || f.latestIso) openDrawer(dates);
-      submitBtn = h('button', { class: solid, disabled: S.busy, onclick: () => (badDate(from, until) ? null : send('submitReleaseWindow', timing())) }, 'Submit timing');
+      submitBtn = h('button', { class: solid, disabled: S.busy, onclick: () => (badDate(from, until) || badPrep() ? null : send('submitReleaseWindow', timing())) }, 'Submit timing');
       box.append(...[h('div', { class: 'form-inline' }, h('div', {}, h('label', {}, 'How soon?'), urg), h('div', {}, h('label', {}, 'Prep hours (optional)'), prep)),
         drawer(dates, {}, h('summary', { class: 'small' }, 'Dates (optional)'), h('div', { class: 'row' }, h('span', {}, 'Not before ', from), h('span', {}, 'Not after ', until)), h('div', { class: 'small muted' }, 'One date only: open for 90 days. Days are your local time; notices on the issue show UTC.')),
         rationale, autoBox].filter(Boolean));
@@ -4059,7 +4137,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       const keys = () => cb.map((l) => l.firstChild).filter((i) => i.checked).map((i) => i.value);
       gather = () => ({ checks: keys().join(','), blocking: blocking.checked });
       const fold = `checks-${p.proposalId}-${d}`;
-      // J36: a course team has a handful of checks, so the list starts open (and stays closed once the person closes it).
+      // a course team has a handful of checks, so the list starts open (and stays closed once the person closes it).
       if (courseTeam() && !(S.openedOnce ??= new Set()).has(fold)) { S.openedOnce.add(fold); openDrawer(fold); }
       submitBtn = h('button', { class: solid, disabled: S.busy, onclick: () => { if (keys().length) return send('submitRequiredChecks', { checks: keys().join(','), blocking: blocking.checked }); openDrawer(fold); return toast('Choose at least one check', true); } }, 'Submit checks');
       box.append(...[drawer(fold, { 'data-jump-open': fold }, h('summary', {}, `Choose checks${want.size ? ` (${want.size})` : ''}`), h('label', {}, 'Checks that must pass before release'), h('div', { class: 'checks' }, cb)),
@@ -4279,7 +4357,8 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       else cs = [{ kind: 'soft', type: 'release_asap', horizon_hours: n, weight: 0.5 }];
       return act('signOff', { proposalId: p.proposalId, solutionId: sol, dept: d, decision: 'reject', reason: why, expectedVersion: p.version, newConstraintsJson: JSON.stringify(cs) }, chained ? 'Sent back. Approvals wait for the new work, then start again at step 1.' : 'Sent back. A new plan is being calculated.').then(clear);
     };
-    return h('div', { class: 'row', style: 'margin-top:6px' }, kind, check, hoursBox, h('button', { class: 'danger', disabled: S.busy, onclick: submit }, chained ? 'Send back' : 'Reject'));
+    const go = h('button', { class: 'danger', disabled: S.busy, onclick: submit }, chained ? 'Send back' : 'Reject');
+    return h('div', { class: 'row', style: 'margin-top:6px' }, kind, check, hoursBox, go, needsReason(reason, go, 'Write the reason first.'));
   }
 
   // -------- All releases (across all issues): one sentence, three numbers that filter, a lane per release, what needs you
@@ -4550,7 +4629,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
   // Teamwork Graph: hand one of your Atlassian teams a department in one step (its members, at most 25).
   function teamAssignCard(me) {
     const teams = Array.isArray(me?.teams) ? me.teams.filter((t) => t?.id && t?.name) : [];
-    // Empty state instead of a card that silently disappears (red team UX 2026-11-09).
+    // Empty state instead of a card that silently disappears.
     if (!teams.length) return drawer('teams', { class: 'card' }, h('summary', {}, 'Assign from your teams'), h('p', { class: 'small muted' }, 'No teams found for you yet.'));
     const team = h('select', { 'aria-label': 'Team' }, ...teams.map((t) => h('option', { value: t.id }, t.name)));
     const dept = h('select', { 'aria-label': partyWords('Department') }, ...cfg().departments.map((d) => h('option', { value: d.key }, d.name)));
@@ -4566,7 +4645,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
   }
 
   // -------- People & access
-  /** Course team (design 2026-12-04, plan item 7): who is away in the next 14 days, leave, the PM deputy; access folds away. */
+  /** Course team (design 2026-12-04): who is away in the next 14 days, leave, the PM deputy; access folds away. */
   function accessView() {
     const cards = accessCards().filter(Boolean);
     if (!courseTeam()) return cards;
@@ -4642,15 +4721,17 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
   function leaveCard() {
     const me = S.board.me;
     const admin = Boolean(me.isAdministrator);
-    const schedules = PM_ROLES.some((d) => me.departments.includes(d));
-    const rows = OFFICE_ROLES.filter((r) => admin || schedules || (OFFICE_KEEPERS[r.key] ?? [r.key]).some((d) => me.departments.includes(d)));
+    // Only the roles the person holds themself: a deputy covering the PM may not change anyone's leave (the server refuses).
+    const held = me.ownDepartments ?? me.departments;
+    const schedules = PM_ROLES.some((d) => held.includes(d));
+    const rows = OFFICE_ROLES.filter((r) => admin || schedules || (OFFICE_KEEPERS[r.key] ?? [r.key]).some((d) => held.includes(d)));
     // Leave for either PM step covers both (the server notes it on both), so the form offers the PM once, like the grid
-    // above it (outside review 2026-12-05, G08).
+    // above it.
     const pmBoth = PM_ROLES.every((d) => rows.some((r) => r.key === d));
     const leavable = pmBoth ? rows.filter((r) => r.key !== 'pm_final').map((r) => (r.key === 'pm_review' ? { ...r, label: 'PM (steps 2 and 3)' } : r)) : rows;
     if (!leavable.length) return null;
     // The person's own row first: a PM notes their own leave far more often than anyone else's.
-    const ownKey = leavable.find((r) => r.dept && me.departments.includes(r.dept))?.key ?? (pmBoth && me.departments.includes('pm_final') ? 'pm_review' : null);
+    const ownKey = leavable.find((r) => r.dept && held.includes(r.dept))?.key ?? (pmBoth && held.includes('pm_final') ? 'pm_review' : null);
     const own = ownKey ?? leavable[0].key;
     const row = kept('leave-role', h('select', { 'aria-label': 'Leave for' }, ...leavable.map((r) => h('option', { value: r.key, selected: r.key === own }, r.label))));
     const from = kept('leave-from', dateInput({ 'aria-label': 'First day of leave' }));
@@ -4711,7 +4792,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       courseTeam() ? setupCard(m) : null,
       h('div', { class: 'card' }, h('h2', {}, courseTeam() ? 'Give people a role' : 'Assign people to departments'), person.el,
         h('div', { class: 'row', style: 'margin-top:8px' }, dept, h('button', { class: 'primary', disabled: S.busy, onclick: withPerson(person, (id) => act('addMember', { accountId: id, dept: dept.value }, 'Person assigned')) }, 'Assign'))),
-      h('div', { class: 'card' }, h('h2', {}, 'Current assignments'), m ? h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Person'), h('th', {}, courseTeam() ? 'Role' : 'Department'), h('th', {}, 'Added'), h('th', {}, h('span', { class: 'sr-only' }, 'Remove')))), h('tbody', {}, m.members.length ? m.members.map((x) => h('tr', {}, h('td', { class: 'small' }, named(who(x.accountId))), h('td', {}, deptName(x.dept), S.board.config.formerRoles?.[x.dept] ? h('span', { class: 'muted small' }, ' (not in this team)') : null), h('td', { class: 'small' }, x.addedAt ? tm(x.addedAt, fmtDay(x.addedAt)) : h('span', { class: 'muted' }, 'not recorded')), h('td', {}, removal(`rm-member-${x.accountId}-${x.dept}`, 'Remove', `Remove ${who(x.accountId)} from ${deptName(x.dept)}`, () => act('removeMember', { accountId: x.accountId, dept: x.dept }, 'Removed'))))) : h('tr', {}, h('td', { colspan: 4, class: 'muted' }, 'Nobody assigned yet.'))))) : h('p', { class: 'muted' }, 'Loading…'),
+      h('div', { class: 'card' }, h('h2', {}, 'Current assignments'), m ? h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Person'), h('th', {}, courseTeam() ? 'Role' : 'Department'), h('th', {}, 'Added'), h('th', {}, h('span', { class: 'sr-only' }, 'Remove')))), h('tbody', {}, m.members.length ? m.members.map((x) => h('tr', {}, h('td', { class: 'small' }, named(who(x.accountId))), h('td', {}, deptName(x.dept), S.board.config.formerRoles?.[x.dept] ? h('span', { class: 'muted small' }, ' (not in this team)') : null), h('td', { class: 'small' }, x.addedAt ? tm(x.addedAt, fmtDay(x.addedAt)) : h('span', { class: 'muted' }, 'not recorded')), h('td', {}, removal(`rm-member-${x.accountId}-${x.dept}`, 'Remove', `Remove ${who(x.accountId)} from ${deptName(x.dept)}`, () => act('removeMember', { accountId: x.accountId, dept: x.dept }, 'Removed'))))) : h('tr', {}, h('td', { colspan: 4, class: 'muted' }, 'Nobody has been given a role by name here yet; the roles above may come from Jira groups.'))))) : h('p', { class: 'muted' }, 'Loading…'),
         h('p', { class: 'small muted' }, courseTeam() ? 'People in the matching Jira groups (for example concordia-director) also get the role.' : 'Jira groups (concordia-eng, …) count too.')),
       drawer('approvers', { class: 'card' }, h('summary', {}, 'Approvers'), h('p', { class: 'small' }, 'Where one is named, only they or their stand-in approve.'),
         m ? h('div', { class: 'small' }, approverRows.length ? approverRows : h('span', { class: 'muted' }, 'None: any member approves.')) : null,
@@ -4730,7 +4811,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     ];
   }
 
-  /** Course team: what has to be in place before the first video, in one place, with the PM deputy set here (J20). */
+  /** Course team: what has to be in place before the first video, in one place, with the PM deputy set here. */
   function setupCard(m) {
     const roles = cfg().departments;
     const held = (key) => [...new Set([...(S.board?.people?.[key] ?? []), ...(m?.members ?? []).filter((x) => x.dept === key).map((x) => x.accountId)])];
@@ -4845,7 +4926,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     if (f.start != null && el.setSelectionRange) { try { el.setSelectionRange(f.start, f.end); } catch { /* not a text field */ } }
   }
 
-  // A board this build cannot draw (unexpected or missing fields) shows a message instead of freezing the panel (red team 2026-11-09).
+  // A board this build cannot draw (unexpected or missing fields) shows a message instead of freezing the panel.
   const teamNames = (me) => (Array.isArray(me?.teams) ? me.teams.map((t) => t?.name).filter((x) => typeof x === 'string' && x) : []);
 
   // What Jira and Teamwork Graph say about this issue, read once per panel. Also called on a warm start from the tab cache,

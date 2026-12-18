@@ -103,7 +103,7 @@ for (const kind of ['memory', 'sql']) {
     assert.ok(!lines.some((l) => /^Signed as the PM’s deputy/.test(l)), 'a send-back is never recorded as a signature');
     // A7 / A12 on the same request: the effects of the send-back come after the send-back itself
     const at = (re) => lines.findIndex((l) => re.test(l));
-    assert.ok(at(/^Rejected the plan — PM Review/) > -1 && at(/^Rejected the plan — PM Review/) < at(/^Status changed: waiting for approval → collecting requirements/), `the send-back is written before the status change it causes:\n${lines.join('\n')}`);
+    assert.ok(at(/^Sent the plan back — PM Review/) > -1 && at(/^Sent the plan back — PM Review/) < at(/^Status changed: waiting for approval → collecting requirements/), `the send-back is written before the status change it causes:\n${lines.join('\n')}`);
     ok(`[${kind}] A6 a deputy's send-back is recorded as a send-back; A12 the send-back is written before its effects`);
     assert.equal(await code('setRoleDuty', { role: 'pm_review', clear: true }, 'pm_lead'), 'ok');
   }
@@ -283,8 +283,8 @@ for (const kind of ['memory', 'sql']) {
 
 // ---- Live check 12-04 (development 7.34.0): a release waiting for a person showed four ticks in the list while its own page
 // said "0 of 5 signed". A tick is drawn only for a step the server names as signed (the page's own count); "in" alone only
-// means the step sent its part. An older server without that list keeps the earlier rule. The red-team list matrix
-// (redteam.list.matrix.test.js) checks the same against the page on every step.
+// means the step sent its part. An older server without that list keeps the earlier rule. The review list matrix
+// checks the same against the page on every step.
 {
   const src = readFileSync(new URL('../static/ui/src/panel.js', import.meta.url), 'utf8');
   const { relayMark, RELAY_DOT, NOT_SIGNED } = await import('../static/ui/src/panel.js');
@@ -307,7 +307,7 @@ for (const kind of ['memory', 'sql']) {
   assert.match(src, /class: 'nowline', role: 'status'/, 'the case head is followed by one sentence: the current step, steps left, release time');
   // Design 2026-12-04: on the course team the relay's own status line takes the sentence's place, in the same spot.
   assert.match(src, /caseHead\(p, action\.el\), relay \? null : verdict, relay \?\? steps/, 'the sentence (or the relay) sits right under the title and the one main button');
-  // Outside review 2026-12-05 (G07): with the relay above, every step folds; without it only the current step stays open.
+  // Outside review 2026-12-05: with the relay above, every step folds; without it only the current step stays open.
   assert.match(src, /\(dept === activeDept && !relayShown \? gridNodes : restNodes\)\.push\(renderSeat\(dept, false\)\)/, 'only the current step stays open in the seat map, and none while the relay shows them');
   assert.match(src, /drawer\(`seatrest-\$\{p\.proposalId\}`/, 'the other steps fold, and the fold keeps its open state across redraws');
   // Design 2026-12-04: the PM overview is part of each list row; under 560px a row is title + release, then the relay.

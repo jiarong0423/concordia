@@ -1,5 +1,5 @@
 /**
- * G24: access without pre-made Jira groups. A fresh site works: the site administrator
+ * access without pre-made Jira groups. A fresh site works: the site administrator
  * assigns people (or takes every role in demo mode) from the panel; agents cannot.
  * Same scenarios on both repositories.
  */

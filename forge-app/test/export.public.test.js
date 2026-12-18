@@ -1,5 +1,5 @@
 /**
- * G63: the public export copies only what may be published and stops on anything that must not leave the machine.
+ * the public export copies only what may be published and stops on anything that must not leave the machine.
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -24,14 +24,14 @@ const WIN = ['C:', 'Users', 'bob', 'x'].join('\\');
   assert.ok(scanText(`mail me at ${MAIL}`).some((f) => f.kind === 'personal e-mail address'));
   assert.equal(scanText('contact: support@example.com').length, 0, 'an example.com address is fine');
   assert.ok(scanText(WIN).length >= 1);
-  // internal review codenames and personal handles never reach the public copy (found in review, 2026-11-08)
+  // internal review codenames and personal handles never reach the public copy
   assert.ok(scanText('// fixed after the ' + 'RT' + '13 review').some((f) => f.kind === 'internal review codename'));
   assert.ok(scanText('// from the ' + 'SIM' + '4 role-play').some((f) => f.kind === 'internal review codename'));
   // private terms come from an untracked local file, so the repository never spells them out
   assert.ok(scanText('owner: handle-xyz', ['handle-xyz']).some((f) => f.kind === 'private term'));
   assert.ok(scanText('path: /opt/Tool-Folder/x', ['tool-folder']).some((f) => f.kind === 'private term'), 'case-insensitive');
   assert.equal(scanText('owner: someone-else', ['handle-xyz']).length, 0);
-  // red-team 2026-11-09: disguised or glued forms are caught too
+  // review 2026-11-09: disguised or glued forms are caught too
   assert.ok(scanText('docs/' + 'RT' + '12_judge.md').some((f) => f.kind === 'internal review codename'), 'glued with _');
   assert.ok(scanText('see ' + 'rt' + '14b').some((f) => f.kind === 'internal review codename'), 'lower case');
   assert.ok(scanText('cd /Users/' + 'someone').some((f) => f.kind === 'personal home-directory path'), 'no trailing slash');
@@ -157,5 +157,45 @@ function project() {
   assert.equal(normal.status, 0, `a list with a term: ${normal.stderr}`);
   assert.doesNotMatch(normal.stdout, /NOT checked/);
   ok('the command line refuses to export when the private-terms list is missing or empty, unless --no-names says so');
+}
+{
+  // The shipped code carries no internal review labels in its comments: found left over twice on 2026-12-18, after a
+  // wording clean-up and again after a narrower guard, so every kind seen is listed below.
+  // Checked on comment text only (after "//", "/*" or a leading "*"), so strings and identifiers such as
+  // "submit-review-requirement-action" never match. Kinds of label, each found left over once:
+  const LABEL_RULES = [
+    /\b(?:review|walk)\b[^)\n]{0,24}\bP[0-2]-\d/i, // "(2026-12-01 review, P0-1)", "review-5 P1-2", "live walk 12-03, P1-7"
+    /\breview-gate dry run\b/i,
+    /\breview-\d+\b/i, // "review-6", "review-3 T19"
+    /\b(?:review|audit|attack test|attack matrix)\b,? (?:of )?\d{4}-\d{2}-\d{2}/i, // "(review 2026-12-15, R6)", "(audit 2026-12-01, B6)"
+    /\b(?:final|outside|sponsor|architecture) review\b/i,
+    /\bfound in review\b/i,
+    /\br5\b|\bfault team\b|\bred team L\d/i, // round labels of earlier test teams
+    /\bFable attack test\b/i,
+    /\bproduction walk\b|\bpanel study\b|\bplan item \d/i,
+    /\bR\d{1,2} P[0-2]\b|\baccepted P[0-2]\b|\b[RL]\d{1,2} L\d{2}\b/, // "R10 P2", "(L58, accepted P2)", "R3 L28"
+    /§\d/, // section numbers of an internal plan
+    /(?:\/\/|\*)\s*(?:[A-Z]\d{1,2}(?:[\/&][A-Z]?\d{1,2})*|S\d & S\d):\s/, // "// J14: ...", "* D1: ...", "// S6 & S7: ..."
+    /(?:\/\/|\*)\s*[A-Z]\d{1,2} [A-Z]{2,}/, // "// S6 TOCTOU guard: ..."
+    /\(review\s*$|\(review (?:one|two|a|an|the)\b/i, // a "(review" left behind when a label was cut
+    /\bred[- ]team\b/i,
+    /^\s*\/\/\.\s*$/, // a lone "//." left when a label was cut
+  ];
+  const commentOf = (l) => { const m = l.match(/(?:\/\/|\/\*)(.*)$|^\s*\*(.*)$/); return m ? (m[1] ?? m[2] ?? '') : ''; };
+  const LABEL = { test: (l) => { const c = commentOf(l); return c !== '' && LABEL_RULES.some((r) => r.test(/^\s*\*/.test(l) ? '*' + c : '//' + c)); } };
+  const here = fileURLToPath(new URL('..', import.meta.url));
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : /\.(m?js|css|html)$/.test(e.name) ? [join(d, e.name)] : []));
+  const hits = ['src', join('static', 'ui', 'src')].flatMap((d) => walk(join(here, d))).flatMap((f) => readFileSync(f, 'utf8').split('\n').map((l, i) => (LABEL.test(l) ? `${f.slice(here.length)}:${i + 1}` : null)).filter(Boolean));
+  assert.deepEqual(hits, [], `internal review labels in shipped code: ${hits.join(', ')}`);
+  for (const bad of ['// (2026-12-01 review, P0-1)', '// (review-5 P1-2: x)', '// (review 2026-12-15, R6).', '// x (review-3 T19: y',
+    '   * Formats the final review F3 got', '// (r5 P35, P36)', '// J14: what a role', '   * D1: explain', '// (L58, accepted P2)',
+    '/* (course team, design 2026-12-04, plan item 4) */', '// (audit 2026-12-01, B6)', '// vowel signs kept (R10 P2: Hindi)', '// plan §6.3', '// S6 TOCTOU guard: bypass', '// sent (review', '// (review one person', '// does not (red-team', '      //.']) {
+    assert.ok(LABEL.test(bad), `the guard catches ${bad}`);
+  }
+  for (const fine of ['// a P1 bug', "  'submit-review-requirement-action',", '// the review must be longer', '// seen live on 2026-12-01',
+    '  const x = { L0: 1 }; // levels', '   * Scoring is credited', '// (reviewed 2026-11-09)', '// the reviewer saw it']) {
+    assert.ok(!LABEL.test(fine), `the guard lets through ${fine}`);
+  }
+  ok('the shipped code has no internal review labels in its comments');
 }
 console.log('PASS export.public.test.js');

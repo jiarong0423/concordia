@@ -48,7 +48,7 @@ export class Planning {
       const base = { ...raw, expectedVersion: p.version };
       const built = kind === 'release_window' ? T.buildReleaseWindow(base) : kind === 'required_checks' ? T.buildRequiredChecks(base, this._cfg.checks.map((c) => c.key)) : kind === 'review_requirement' ? T.buildReviewRequirement(base) : null;
       if (!built) throw new ConcordiaError(Codes.SCHEMA, 'kind must be release_window, required_checks or review_requirement');
-      // The name is checked as a short string before it is quoted back: a 100 KB or object `dept` was echoed whole (r5 red team, team 6).
+      // The name is checked as a short string before it is quoted back: a 100 KB or object `dept` was echoed whole.
       const dept = typeof raw?.dept === 'string' ? raw.dept.trim() : '';
       if (!dept || dept.length > 64) throw new ConcordiaError(Codes.SCHEMA, '`dept` must be the key of a department on this proposal');
       if (!p.requiredDepts.includes(dept)) throw new ConcordiaError(Codes.SCHEMA, `${dept} is not part of this proposal`);
@@ -132,11 +132,11 @@ export class Planning {
     // Scope changes that nobody answered in time (or lost their revision): go back to collecting.
     let scopeExpired = 0;
     for (const p of await this._repo.listProposalsByState([States.SCOPE_PENDING])) {
-      // One request that cannot be handled is logged and counted; the others are still handled (red team R4 E09).
+      // One request that cannot be handled is logged and counted; the others are still handled.
       try {
         const revs = await this._repo.listScopeRevisions(p.id);
         // A change marked applied that the proposal never took (the store failed half way through applying it): it waits
-        // for its answers again instead of being dropped (r5 fault team scope_ack outage).
+        // for its answers again instead of being dropped (fault test, scope_ack).
         const untaken = revs.find((r) => r.status === 'ACTIVE' && r.rev > (p.scopeRev ?? 0));
         if (untaken && !revs.some((r) => r.status === 'PROPOSED')) {
           await this._repo.setScopeRevisionStatus(untaken.id, 'ACTIVE', 'PROPOSED', { resolvedAt: null });
@@ -158,7 +158,7 @@ export class Planning {
       }
     }
     // Requests still open on a request that has ended (closing them failed when it ended): closed now, so nobody is asked
-    // to act on a decision that is over (r5 fault team: COMMITTED or REJECTED with a sign-off request still open).
+    // to act on a decision that is over (fault test: COMMITTED or REJECTED with a sign-off request still open).
     try {
       const left = await this._repo.listRequests({ status: 'OPEN' });
       for (const pid of new Set(left.map((r) => r.proposalId))) {
@@ -182,7 +182,7 @@ export class Planning {
       if ((p.scopeRev ?? 0) > 0) await this._healScope(p);
       const have = new Set((await this._repo.listConstraints(p.id)).map((x) => x.dept));
       // The sweeper is not a request, so nothing re-syncs "who is waiting" after it: do it here, or a plan it moved into
-      // sign-off has nobody asked to sign (red-team matrix 2026-12-04: a re-opened release past its window).
+      // sign-off has nobody asked to sign.
       if (p.requiredDepts.every((d) => have.has(d))) { await this._arbitrateWhenComplete(p.id); await this._syncAfterSweep(p.id); return 'healed'; }
     } else {
       // No plan on file, or the plan on file is one a department already rejected (the new round's record was not saved):
@@ -219,8 +219,7 @@ export class Planning {
     // Another request in this instance is already settling it: wait for that instead of returning the stale row.
     if (!this._settling.has(p.id)) {
       const path = new Set([...(SETTLING_PATH.getStore() ?? []), p.id]);
-      // Settled as nobody: the request that loaded it may not be one of its people, so nothing is read as that person
-      // (2026-11-09 red team: a stranger's private goal reached another team's plan and Jira comment).
+      // Settled as nobody: the request that loaded it may not be one of its people, so nothing is read as that person.
       const run = SETTLING_PATH.run(path, () => CALLER.run(null, async () => {
         try {
           await this._sweepOne(p, this._clock());
@@ -321,7 +320,7 @@ export class Planning {
     assertTransition(States.ARBITRATED, States.PENDING_SIGNOFF);
     // The state change carries the "re-plan pending" mark and only a saved plan record clears it (_saveReplan): if the record
     // cannot be saved, nobody signs or commits on the plan on file from before (it may be the plan of a round that was
-    // re-opened, with its approvals still listed), and the sweeper rebuilds it (Fable attack test 2026-12-15, A1).
+    // re-opened, with its approvals still listed), and the sweeper rebuilds it.
     const kept = p.outcome?.reopened ? {} : (p.outcome ?? {});
     const done = await this._repo.updateProposal(p.id, p.version, {
       state: States.PENDING_SIGNOFF,
@@ -529,7 +528,7 @@ export class Planning {
     const first = Math.ceil((nowMin + 1) / 60) * 60; // next full hour
     // Search as far as the latest hard date a department gave (a deadline weeks away is real), within the configured cap.
     const latestHard = Math.max(0, ...subs.flatMap((s) => s.constraints).filter((k) => k.kind === 'hard' && k.type === 'release_window' && Number.isFinite(k.latest)).map((k) => k.latest));
-    // Only when departments share capacity (W1): a single decision keeps the default horizon and so its documented plans.
+    // Only when departments share capacity: a single decision keeps the default horizon and so its documented plans.
     // A department planning toward the deadline (release_target) needs the search to reach that deadline too.
     const towardDeadline = subs.some((s) => s.constraints.some((k) => k.type === 'release_target'));
     const jiraDeadline = Math.max(0, ...ctxConstraints.filter((k) => k.type === 'release_by').map((k) => k.latest_minute));
@@ -537,7 +536,7 @@ export class Planning {
     const reach = Math.max(latestHard, towardDeadline ? jiraDeadline : 0, maxBusy);
     let horizonHours = Object.keys(this._cfg.departmentCapacity || {}).length || towardDeadline ? Math.min(this._cfg.maxHorizonHours, Math.max(this._cfg.slotHorizonHours, Math.ceil((reach - nowMin) / 60))) : this._cfg.slotHorizonHours;
     // A "not before" date beyond the search would leave no slot at all, whatever else holds: the search then starts there
-    // too (2026-12-01 review, P1-6: a date next week could not be planned). Plans that fitted before are unchanged.
+    // too (before this, a date next week could not be planned). Plans that fitted before are unchanged.
     const notBefore = Math.max(0, ...subs.flatMap((s) => s.constraints).filter((k) => k.kind === 'hard' && k.type === 'release_window' && Number.isFinite(k.earliest)).map((k) => k.earliest));
     if (notBefore > nowMin + horizonHours * 60) horizonHours = Math.min(this._cfg.maxHorizonHours, Math.ceil((notBefore - nowMin) / 60) + this._cfg.slotHorizonHours);
     const count = Math.floor(horizonHours / this._cfg.slotStepHours);
@@ -547,7 +546,7 @@ export class Planning {
       now: nowMin,
       ...(signoffMinutes > 0 ? { signoff_minutes: signoffMinutes, min_signoff_minutes: signoffMinutes } : {}),
       slots: Array.from({ length: count }, (_, i) => first + i * step),
-      // The review lengths departments actually asked for are candidates too: 8 h stays 8 h (Requested Review Duration Retention).
+      // The review lengths departments actually asked for are candidates too: 8 h stays 8 h.
       review_options_hours: [...new Set([...this._cfg.reviewOptionsHours, ...subs.flatMap((s) => s.constraints).filter((k) => k.type === 'review_duration').flatMap((k) => [k.min_hours, k.preferred_hours]).filter((h) => Number.isInteger(h) && h > 0 && h <= 24 * 14)])].sort((a, b) => a - b),
       checks: this._cfg.checks,
       submissions: subs.map((s) => ({ dept: s.dept, constraints: s.constraints })),
@@ -558,7 +557,7 @@ export class Planning {
   }
 
   /**
-   * W1: the time other decisions already hold. Every proposal with a plan (waiting for sign-off, or committed and not yet
+   * the time other decisions already hold. Every proposal with a plan (waiting for sign-off, or committed and not yet
    * released) holds each of its departments for the plan's lead time (review + checks) before its release. Stored in the
    * arbitration input, so a replay gives the same plan. Nothing is read when no capacity is configured.
    */
@@ -573,7 +572,7 @@ export class Planning {
       const plan = o.state === States.COMMITTED ? o.outcome?.plan : arb?.result?.chosen;
       if (!plan?.release_at) return null;
       const deadline = o.state === States.COMMITTED ? -Infinity : await this._storedDeadline(o, null, arb);
-      // A plan holds its departments for review + checks (fuzz 2026-11-04: counting only the review let another release
+      // A plan holds its departments for review + checks (counting only the review let another release
       // into a committed plan's 24 h pen test). Older committed plans without lead_hours get it recomputed.
       const lead = plan.lead_hours ?? (plan.review_hours ?? 0) + (plan.checks ?? []).reduce((h, k) => h + (this._cfg.checks.find((c) => c.key === k)?.duration_hours ?? 0), 0);
       let prep = plan.prep_hours ?? plan.prepHours ?? 0;
@@ -653,7 +652,7 @@ export class Planning {
     if (!goals) {
       const last = known.arbitration !== undefined ? known.arbitration : await this._repo.getLatestArbitration(p.id).catch(() => null);
       const prev = last?.input?.context_constraints ?? [];
-      // A goal date that has passed is no deadline any more (like a passed Jira due date): it is dropped (2026-11-09 red team).
+      // A goal date that has passed is no deadline any more (like a passed Jira due date): it is dropped.
       const nowMin = this._clock();
       return prev.filter((k) => k.source === 'goal' && (k.type !== 'release_by' || (!hasJiraDeadline && Number.isFinite(k.latest_minute) && k.latest_minute * MINUTE > nowMin)));
     }
@@ -672,7 +671,7 @@ export class Planning {
   /**
    * The first target date each step missed: it was still ahead when it was saved, and passed before the step was approved. An
    * approval given in time and voided later (a send-back, a new version, a re-open) met its date, so that step may be dated
-   * again; it counts only for the date that was set when it was given (review 2026-12-15, R12). `setAt` keeps when each date
+   * again; it counts only for the date that was set when it was given. `setAt` keeps when each date
    * was set; rows from before it use the row's own time. A read that fails refuses the save, so a missed date is never lost quietly.
    */
   async _missedDates(p, row, now) {
@@ -919,7 +918,7 @@ export class Planning {
 
   /**
    * Saves a re-plan's record and clears the "re-plan pending" mark set with the version bump. If the record cannot be saved
-   * the mark stays: nobody can sign off or commit the plan the proposal gave up, and the sweeper rebuilds it (red team 2026-11-09).
+   * the mark stays: nobody can sign off or commit the plan the proposal gave up, and the sweeper rebuilds it.
    */
   async _saveReplan(o, done, input, result) {
     const saved = await this._saveArbitration({ id: this._newId('arb'), proposalId: o.id, version: done.version, input, result, createdAt: this._clock() });

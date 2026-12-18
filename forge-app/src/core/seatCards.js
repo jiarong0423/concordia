@@ -25,8 +25,8 @@ export const CHAIR_LAST_TASK = 'Sum up, then draft the direction for a person to
 
 /** What each round is for. A meeting has as many rounds as there are entries. */
 export const ROUNDS = Object.freeze([
-  // Round 1 starts from where each seat stands (owner ruling 2026-12-18): how far its work and know-how go, and where they stop.
+  // Round 1 starts from where each seat stands: how far its work and know-how go, and where they stop.
   Object.freeze({ name: 'Take a stand', task: 'First say where your work stands and how far your know-how goes on this topic, and where it stops. Then name the one or two points that matter most to your seat, each with the place you saw it. Leave what another seat looks after to that seat.' }),
-  Object.freeze({ name: 'Question and prove', task: 'If the chair asked you something (`question`), answer it first. Then test what the others said: is it right, is it enough, what did everybody miss? Correct yourself where you were wrong.' }),
+  Object.freeze({ name: 'Question and prove', task: 'If the chair asked you something, answer it first. Then test what the others said: is it right, is it enough, what did everybody miss? Correct yourself where you were wrong.' }),
   Object.freeze({ name: 'Settle', task: 'Say what you can live with and what still has to be done, by whom and by when. Bring up nothing new unless it stops everything.' }),
 ]);

@@ -21,7 +21,7 @@ export const slotValue = (raw) => {
 };
 /** Tools whose effect includes Concordia posting on the Jira issue (comment or @mention notification). */
 // Every call that can end in Concordia posting on the issue: questions, evidence, scope, and the submissions and sign-offs that
-// trigger the plan comment, the @mentions and the decision comment (red team 2026-11-09).
+// trigger the plan comment, the @mentions and the decision comment.
 export const COMMENTING_TOOLS = new Set(['ask_department', 'answer_request', 'attach_evidence', 'request_escalation', 'withdraw_proposal', 'propose_scope', 'ack_scope', 'submit_constraints', 'submit_release_window', 'submit_required_checks', 'submit_review_requirement', 'submit_draft', 'sign_off', 'draft_signoff', 'resolve_escalation', 'send_reminder', 'keep_requirements', 'set_deliverable_version', 'reschedule_earlier']);
 
 export class Access {
@@ -92,8 +92,8 @@ export class Access {
   /**
    * Claims one thing (a link, a sentence) for the time one call takes, so calls by different people at the same moment
    * store it once. The same person may claim it again when no call of theirs that holds it is still running here: their
-   * retry after a failed call is not refused because the failed call could not give the claim back (r5 fault team: a store
-   * outage left the link unattachable), while their own calls made at the same moment still store it once (r5 SG-DUP).
+   * retry after a failed call is not refused because the failed call could not give the claim back (fault test: a store
+   * outage left the link unattachable), while their own calls made at the same moment still store it once.
    * The caller ends its hold with _endClaimOnce(key) when the call ends.
    */
   async _claimOnce(key, by, message) {
@@ -119,7 +119,7 @@ export class Access {
   /** Gives a claimed place back (compare-and-set, never an overwrite of what others claimed meanwhile). */
   async _releaseSlot(key, by) {
     // A failed read or write is tried again (three failures at most): one store hiccup used to keep the place taken for
-    // good (r5 red team Q-FAIL-create-then-release).
+    // good.
     let failures = 0;
     for (let attempt = 0; attempt < 20; attempt++) {
       let before;
@@ -250,7 +250,7 @@ export class Access {
    * Read again before refusing: the membership may have been granted through another function instance while this one
    * still holds an older answer (seen live on 2026-12-01: "Try sample" lost two requirements this way). A refusal is the
    * only case that pays the extra read, with an approval: it must not count on a Jira group the person has just left, so the
-   * directory's own group cache is dropped too (architecture review 2026-12-15).
+   * directory's own group cache is dropped too.
    */
   async _freshDeptsOf(accountId) {
     this._directory.forgetGroups?.();
@@ -351,7 +351,7 @@ export class Access {
   /**
    * What the app may do in Jira on behalf of the person whose action completed the decision. Committing creates
    * sub-tasks and assigns them as the app, so it only does that when this person could create (and assign) issues
-   * themselves; otherwise the decision is still recorded and commented, without sub-tasks (found in review, 2026-11-09).
+   * themselves; otherwise the decision is still recorded and commented, without sub-tasks.
    * A commit nobody triggered (the sweeper) has no person to check: comment only.
    */
   async _writeBackRights(caller, issueKey) {
@@ -449,7 +449,7 @@ export class Access {
   /**
    * Jira gives an issue a new key when it moves to another project or the project's key changes; its id stays. Requests are
    * stored by key, so a moved issue looked as if it had none: the "No open Concordia decision" validator let it through
-   * while a sign-off was still running (architecture review 2026-12-15). The id -> key note written by rememberIssueId
+   * while a sign-off was still running. The id -> key note written by rememberIssueId
    * tells that the issue has moved, and everything stored under the old key follows. `fresh` (the gate) always reads the note.
    */
   async followIssue(issueId, issueKey, { fresh = false } = {}) {

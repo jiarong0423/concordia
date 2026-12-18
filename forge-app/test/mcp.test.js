@@ -27,7 +27,7 @@ const call = (action, inputs, context = caller) => handleAction({ action, inputs
 const manifest = readFileSync(new URL('../manifest.yml', import.meta.url), 'utf8');
 const mcpBlock = manifest.slice(manifest.indexOf('rovo:mcp:'), manifest.indexOf('action:\n'));
 const tools = [...mcpBlock.matchAll(/^\s+- ([a-z-]+-action)\s*$/gm)].map((m) => m[1]);
-// MCP clients get the typed tools only: the raw JSON fallback and draft discarding stay with the Rovo agents (sponsor review 2026-11-09).
+// MCP clients get the typed tools only: the raw JSON fallback and draft discarding stay with the Rovo agents.
 const NOT_ON_MCP = ['submit-constraints-action', 'discard-draft-action'];
 assert.deepEqual([...tools].sort(), [...ACTION_KEYS].filter((k) => !NOT_ON_MCP.includes(k)).sort(), 'MCP tool list equals the dispatcher\'s action list minus the Rovo-only ones');
 const actionBlock = manifest.slice(manifest.indexOf('  action:\n'));

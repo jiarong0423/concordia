@@ -14,7 +14,7 @@
 import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { detect } from '../src/core/admission.js';
+import { detect, foldDisguise } from '../src/core/admission.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const APP = resolve(HERE, '..');
@@ -75,7 +75,7 @@ function* walk(abs) {
   }
 }
 
-/** Internal review-round labels (red-team rounds, role-play runs) that mean nothing to a reader of the public repo. */
+/** Internal review-round labels that mean nothing to a reader of the public repo. */
 export const INTERNAL_CODE = /(?<![A-Za-z0-9])(?:RT|SIM)\d+[a-z]?(?![a-z0-9])/i; // also when glued to a word by _ or written in lower case
 /**
  * Private terms (the owner's handles, local tool folders, other projects' names) are NOT written in this repository:
@@ -98,6 +98,28 @@ const PRIVATE_TERMS = loadPrivateTerms();
 if (!PRIVATE_TERMS.length) console.error(`WARN no private terms loaded (${PRIVATE_TERMS_FILE} missing or empty): personal handles are not checked in this export`);
 
 /**
+ * Extra readings of one line: what a person gets after undoing common escapes. A disguised spelling must be found in
+ * any of them: percent-encoded slashes, numeric or named HTML entities, bracketed dots or at signs, and blanks around
+ * the at sign or the dots of an address. The raw line is always scanned as well.
+ */
+const NAMED_ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", sol: '/', bsol: '\\', period: '.', commat: '@', hyphen: '-', lowbar: '_' };
+export function undoEscapes(line) {
+  let out = String(line);
+  for (let round = 0; round < 3; round += 1) {
+    const before = out;
+    out = out
+      .replace(/&#x([0-9a-f]{1,6});?/gi, (m, h) => { const n = parseInt(h, 16); return n <= 0x10FFFF ? String.fromCodePoint(n) : m; })
+      .replace(/&#(\d{1,7});?/g, (m, d) => { const n = Number(d); return n <= 0x10FFFF ? String.fromCodePoint(n) : m; })
+      .replace(/&([a-z]{2,8});/gi, (m, name) => (name.toLowerCase() in NAMED_ENTITIES ? NAMED_ENTITIES[name.toLowerCase()] : m));
+    try { out = decodeURIComponent(out); } catch { out = out.replace(/%([0-9a-f]{2})/gi, (m, h) => String.fromCharCode(parseInt(h, 16))); }
+    if (out === before) break;
+  }
+  out = out.replace(/\s*(?:\[\.\]|\(\.\)|\[dot\]|\(dot\))\s*/gi, '.').replace(/\s*(?:\[at\]|\(at\))\s*/gi, '@');
+  if (out.includes('@')) out = out.replace(/\s*@\s*/g, '@').replace(/@([^\s@]*?)\s*\.\s*(?=[a-z]{2,}\b)/gi, '@$1.');
+  return out;
+}
+
+/**
  * Lines in a text that a human should never publish: a secret, a personal path, a personal e-mail address, an internal
  * review codename, a link to a private cloud document (PRIVATE_DOC_LINK), or a private term (see PRIVATE_TERMS_FILE).
  */
@@ -109,13 +131,25 @@ export function scanText(text, privateTerms = PRIVATE_TERMS) {
     for (const s of detect(line)) {
       if (s.cls === 'secret') findings.push({ line: i + 1, kind: `secret (${s.kind})` });
     }
-    if (/\/Users\/[A-Za-z0-9._-]+/.test(line) || /\/home\/[A-Za-z0-9._-]+/.test(line) || /C:\\Users\\[A-Za-z0-9._-]+/i.test(line)) findings.push({ line: i + 1, kind: 'personal home-directory path' });
-    if (/[A-Za-z0-9._%+-]+@(gmail|outlook|hotmail|yahoo|icloud|qq|163)\.[a-z]{2,}/i.test(line)) findings.push({ line: i + 1, kind: 'personal e-mail address' });
-    if (INTERNAL_CODE.test(line)) findings.push({ line: i + 1, kind: 'internal review codename' });
-    if (PRIVATE_DOC_LINK.test(line)) findings.push({ line: i + 1, kind: 'private document link' });
-    // full-width letters and zero-width characters are folded first, so a term cannot be hidden by disguising it
-    const low = line.normalize('NFKC').replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g, '').toLowerCase();
-    if (terms.some((t) => low.includes(t))) findings.push({ line: i + 1, kind: 'private term' });
+    // The same checks run on the line as written and on the line as a reader sees it (no invisible, direction-control or
+    // combining characters, look-alike letters folded), so a disguised spelling is found as well.
+    const seen = new Set();
+    const add = (kind) => { if (!seen.has(kind)) { seen.add(kind); findings.push({ line: i + 1, kind }); } };
+    const decoded = undoEscapes(line);
+    for (const text of new Set([line, foldDisguise(line), decoded, foldDisguise(decoded)])) {
+      if (/\/Users\/[A-Za-z0-9._-]+/.test(text) || /\/home\/[A-Za-z0-9._-]+/.test(text) || /C:\\Users\\[A-Za-z0-9._-]+/i.test(text)) add('personal home-directory path');
+      if (/[A-Za-z0-9._%+-]+@(gmail|outlook|hotmail|yahoo|icloud|qq|163)\.[a-z]{2,}/i.test(text)) add('personal e-mail address');
+      if (INTERNAL_CODE.test(text)) add('internal review codename');
+      if (PRIVATE_DOC_LINK.test(text)) add('private document link');
+      // full-width letters and zero-width characters are folded first, so a term cannot be hidden by disguising it
+      const low = text.normalize('NFKC').replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g, '').toLowerCase();
+      if (terms.some((t) => low.includes(t))) add('private term');
+    }
+    // A private term split over two lines (a hyphen or a plain line break inside it) is read as one word by a person.
+    if (i + 1 < lines.length && !seen.has('private term')) {
+      const joined = foldDisguise(`${line.trimEnd()}${lines[i + 1].trimStart()}`).normalize('NFKC').replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g, '').toLowerCase();
+      if (terms.some((t) => joined.includes(t))) add('private term');
+    }
   });
   return findings;
 }
@@ -188,7 +222,7 @@ export function exportPublic({ out, root = ROOT } = {}) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const i = process.argv.indexOf('--out');
   if (!PRIVATE_TERMS.length && !process.argv.includes('--no-names')) {
-    // Found in the red-team round of 2026-12-06: without the list the personal-handle check printed a warning and passed.
+    // Found in the review round of 2026-12-06: without the list the personal-handle check printed a warning and passed.
     console.error(`ERROR export refused: no private terms loaded (${PRIVATE_TERMS_FILE} is missing or empty), so personal handles and private names would not be checked`);
     console.error('ERROR create that file (one literal per line, # for a comment) or pass --no-names to export without that check');
     process.exit(2);

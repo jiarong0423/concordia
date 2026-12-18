@@ -134,13 +134,13 @@ ok('the current role is notified, marks the turn received, and still has to sign
 
 // The approval card says which file the person approves; with none bound it says so, and a bound version appears after a refresh.
 await page.click('Now');
-assert.match(text(), /Deliverable\s*No version set/, 'the approval card says that no version is bound');
-const bound = await pv.ui('setDeliverableVersion', { proposalId: p.proposalId, label: 'script-v2', url: 'https://docs.example.test/vid/v2' }, 'admin');
+assert.match(text(), /File to review\s*No file chosen yet/, 'the approval card says that no version is bound');
+const bound = await pv.ui('setDeliverableVersion', { proposalId: p.proposalId, label: 'Script v2', url: 'https://docs.example.test/vid/v2' }, 'admin');
 assert.equal(bound.error, undefined, JSON.stringify(bound));
 await page.fire('visibilitychange');
 await page.refresh();
 const approveCard = all(page.root, 'div').find((d) => /\bapprove\b/.test(d.className) && /Approve as/.test(d.textContent));
-assert.ok(approveCard && /Deliverable\s*script-v2/.test(approveCard.textContent) && /Open link/.test(approveCard.textContent), `the approval card shows the bound version and its link: ${approveCard?.textContent.slice(0, 300)}`);
+assert.ok(approveCard && /File to review\s*Script v2/.test(approveCard.textContent) && /Open link/.test(approveCard.textContent), `the approval card shows the bound version and its link: ${approveCard?.textContent.slice(0, 300)}`);
 ok('the approval card shows the bound deliverable version and link, or says none is set');
 
 await page.click('Approve plan');
@@ -150,30 +150,30 @@ assert.equal(p.signoffChain.steps[0].status, 'signed');
 // Changing the bound version voids the signature just given, so the first press only asks; nothing is sent until the second.
 {
   const field = (name) => all(page.root, 'input').find((e) => e.attrs['aria-label'] === name);
-  assert.ok(field('Deliverable label'), 'the deliverable form is on the seat map');
+  assert.ok(field('Name of the file'), 'the deliverable form is on the seat map');
   // The form starts from what is bound, so changing only the label cannot silently drop the link.
-  assert.equal(field('Deliverable label').value, 'script-v2', 'the label box is pre-filled');
-  assert.equal(field('Deliverable link').value, 'https://docs.example.test/vid/v2', 'the link box is pre-filled');
-  field('Deliverable label').value = 'script-v2b';
-  let renamed = await page.click('Save deliverable');
+  assert.equal(field('Name of the file').value, 'Script v2', 'the label box is pre-filled');
+  assert.equal(field('Link to the file').value, 'https://docs.example.test/vid/v2', 'the link box is pre-filled');
+  field('Name of the file').value = 'Script v2b';
+  let renamed = await page.click('Save file');
   assert.ok(!renamed.some((c) => c.name === 'setDeliverableVersion'), 'a changed label asks first');
-  assert.match(page.toast(), /Change: label script-v2 → script-v2b\./, 'the question names the change');
+  assert.match(page.toast(), /Change: name Script v2 → Script v2b\./, 'the question names the change');
   assert.ok(!/link/.test(page.toast()), 'the link is untouched, so the question does not mention it');
   await new Promise((r) => setTimeout(r, 6300));
   // A link that differs only by a trailing slash is a change for the server, so it must ask too.
-  field('Deliverable label').value = 'script-v2';
-  field('Deliverable link').value = 'https://docs.example.test/vid/v2/';
-  let sent = await page.click('Save deliverable');
+  field('Name of the file').value = 'Script v2';
+  field('Link to the file').value = 'https://docs.example.test/vid/v2/';
+  let sent = await page.click('Save file');
   assert.ok(!sent.some((c) => c.name === 'setDeliverableVersion'), 'a link changed by a trailing slash also asks first');
   assert.match(page.toast(), /voids 1 approval\(s\) or draft\(s\) and restarts step 1/);
   assert.ok(page.buttons().some((b) => b.textContent.trim() === 'Confirm'), 'the same button now reads Confirm');
   await new Promise((r) => setTimeout(r, 6300)); // the question lapses by itself
-  field('Deliverable label').value = 'script-v3';
-  field('Deliverable link').value = 'https://docs.example.test/vid/v2';
-  sent = await page.click('Save deliverable');
+  field('Name of the file').value = 'script-v3';
+  field('Link to the file').value = 'https://docs.example.test/vid/v2';
+  sent = await page.click('Save file');
   assert.ok(!sent.some((c) => c.name === 'setDeliverableVersion'), 'the first press sends nothing');
   assert.match(page.toast(), /voids 1 approval\(s\) or draft\(s\) and restarts step 1/);
-  assert.equal((await board()).deliverableVersion.label, 'script-v2', 'the bound version is unchanged until confirmed');
+  assert.equal((await board()).deliverableVersion.label, 'Script v2', 'the bound version is unchanged until confirmed');
   ok('changing a bound version asks for a second press before it voids an approval');
 }
 const why = all(page.root, 'input').find((e) => e.attrs.placeholder === 'Why is it sent back?' && String(e.attrs['aria-label'] ?? e.attrs.placeholder).length);
@@ -181,6 +181,15 @@ assert.ok(why, 'the send-back box asks why');
 await page.click('Send back');
 assert.match(page.toast(), /Give a reason for sending it back/);
 const box = all(page.root, 'div').find((d) => d.attrs['data-dept'] === 'pm_review' && d.className === 'deptpanel');
+// Grey guard: with no reason written the button shows it is off and a grey line says why; writing the reason lifts it.
+const sendBtn = all(box, 'button').find((x) => x.textContent.trim() === 'Send back' && x.className.includes('danger'));
+assert.equal(sendBtn.attrs['aria-disabled'], 'true', 'the send-back button is greyed while the reason is empty');
+assert.ok(/Write the reason first\./.test(box.textContent), 'a grey line says why');
+const whyBox = all(box, 'input').find((e) => e.attrs.placeholder === 'Why is it sent back?');
+whyBox.value = 'A number in the script needs a source';
+for (const f of whyBox.listeners.input ?? []) f({});
+assert.equal(sendBtn.attrs['aria-disabled'], undefined, 'writing a reason lifts the grey');
+assert.ok(!/Write the reason first\./.test(box.textContent), 'the grey line goes');
 all(box, 'input').find((e) => e.attrs.placeholder === 'Why is it sent back?').value = 'A number in the script needs a source';
 await page.click('Send back', { where: box });
 p = await board();

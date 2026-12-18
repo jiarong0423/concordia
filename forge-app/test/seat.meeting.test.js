@@ -9,7 +9,7 @@ import { meetingKey, minutesHash, SETTINGS_KEY_MAX, MAX_MEETINGS, MAX_OPEN } fro
 import { MAX_STORED } from '../src/core/service/meeting.js';
 
 let n = 0;
-// In turn (owner ruling 2026-12-18): the convener skips the seats before `role` so that a test can let that seat speak now.
+// In turn: the convener skips the seats before `role` so that a test can let that seat speak now.
 const turnTo = async (w, proposalId, role, { meeting = null, by = 'pm_lead', on } = {}) => {
   for (let k = 0; k < 10; k += 1) {
     const m = (await w.act('get-meeting-action', { proposalId, ...(meeting ? { meeting } : {}) }, 'pm_lead', on))?.meeting;
@@ -51,13 +51,13 @@ for (const kind of ['memory', 'sql']) {
 
     const two = await Promise.all([w.ui('openMeeting', { proposalId: id, topic: 'Is the final cut ready for Friday?' }, 'pm_lead'), w.ui('openMeeting', { proposalId: id, topic: 'Another one' }, 'dir_lead')]);
     assert.equal(two.filter((x) => !x.error).length, 1);
-    // People speak first (owner ruling 2026-12-17): the convener lets the assistants speak before the people who have not come.
+    // People speak first: the convener lets the assistants speak before the people who have not come.
     const convener = two[0].error ? 'dir_lead' : 'pm_lead';
-    // The convener's own seat is in person, always: no assistant speaks there (owner ruling 2026-12-17).
+    // The convener's own seat is in person, always: no assistant speaks there.
     const ownSeat = convener === 'pm_lead' ? 'pm_review' : 'director';
     const say = (dept, ...x) => (dept === ownSeat ? inPanel : speak)(dept, ...x);
     const goOn = (round) => w.must(w.ui('steerMeeting', { proposalId: id, step: 'go_on', round }, convener), 'go on');
-    // The convener has one seat (owner ruling 2026-12-17): when the PM convenes, their second role is held by AI and has the chair,
+    // The convener has one seat: when the PM convenes, their second role is held by AI and has the chair,
     // so the fourth person in the room is the second manager.
     const fourth = convener === 'pm_lead' ? 'manager_two' : 'pm_final';
     const pmFinal = (...x) => inPanel(fourth, ...x);
@@ -80,9 +80,9 @@ for (const kind of ['memory', 'sql']) {
 
     assert.match(await code(speak('peer_fa', 'concern', 'Too early.', 'fa_peer')) ?? '', /E_STATE_INVALID|E_SCHEMA/);
     assert.equal((await w.ui('steerMeeting', { proposalId: id, step: 'go_on', round: 1 }, convener === 'pm_lead' ? 'dir_lead' : 'pm_lead')).error?.code, 'E_FORBIDDEN', 'only the convener goes on');
-    // A seat in person takes its person's assistant only when they send it with a note (red-team round 2).
+    // A seat in person takes its person's assistant only when they send it with a note.
     for (const r of ['peer_fa', 'pm_review', 'director'].filter((x) => x !== ownSeat)) await w.must(inPanelSend(r), `send ${r}`);
-    // In turn (owner ruling 2026-12-18): one speaker at a time, the convener's own seat first, each with their own minutes.
+    // In turn: one speaker at a time, the convener's own seat first, each with their own minutes.
     const turnNow = async () => (await read()).turn?.role ?? null;
     const skip = async () => { const m0 = await read(); return w.must(w.ui('steerMeeting', { proposalId: id, step: 'skip', round: m0.round, dept: m0.turn?.role }, convener), 'skip'); };
     const untilTurn = async (role) => { for (let k = 0; k < 8; k += 1) { const t = await turnNow(); if (t === role || t === null) return t; await skip(); } return null; };
@@ -166,7 +166,7 @@ for (const kind of ['memory', 'sql']) {
     assert.equal((await w.must(w.ui('closeMeeting', { proposalId: id, cancel: true }, 'pm_lead'), 'cancel')).minutes, null);
     ok(`[${kind}] an outcome cannot be recorded when nobody was heard`);
 
-    // Nobody plays a seat and there is no dry run (owner ruling 2026-12-18): every seat is its person's, who speaks or sends their own assistant.
+    // Nobody plays a seat and there is no dry run: every seat is its person's, who speaks or sends their own assistant.
     assert.match((await w.ui('openMeeting', { proposalId: id, topic: 'Dry run', fillIn: true }, 'pm_lead')).error?.message ?? '', /no dry run/);
     assert.match((await w.ui('openMeeting', { proposalId: id, topic: 'AI seat', seats: 'pm_review,director:ai' }, 'pm_lead')).error?.message ?? '', /every seat is its person's/);
     await w.must(w.ui('openMeeting', { proposalId: id, topic: 'Every seat its own', seats: 'peer_fa,pm_review,director,manager_two' }, 'pm_lead'), 'open own');
@@ -267,7 +267,7 @@ for (const kind of ['memory', 'sql']) {
       doneWhen: wide(160),
       // Per role at most five statements: played in rounds 1 to i, by its own assistant in i to j, by its person in j to 3.
       turns: full.roles.flatMap((role) => ['simulated', 'assistant', 'assistant', 'assistant', 'person'].map((via) => ({ round: 3, role, stance: 'condition', text: wide(340), via, by: 'x'.repeat(43), at: 1e12, fix: wide(160), rule: 12, ...(via === 'person' ? {} : { aside: 3 }), ...(via === 'assistant' ? { label: 'l'.repeat(40) } : {}), version: wide(40), replyTo: 30 }))),
-      // The convener's choices (owner ruling 2026-12-17): the kind, the rounds gone on without people and paired roles. The chair's
+      // The convener's choices: the kind, the rounds gone on without people and paired roles. The chair's
       // proposal is kept only before round 1, when nothing has been said. A note a person sent their assistant with goes when that
       // person speaks, so a seat holds a note or its person's word, never both, and a note is smaller than a statement: the person's
       // word above stands for either.

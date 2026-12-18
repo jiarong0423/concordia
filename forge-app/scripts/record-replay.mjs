@@ -74,7 +74,7 @@ export async function recordReplay() {
   await scene('robin', { key: 'blocked', title: 'Robin’s assistant checks first, and is stopped', say: 'An assistant can prepare a sign-off. With no video version and no evidence it gets nothing but a list of what is missing.', mcp: { tool: 'draft-signoff', input: { dept: 'peer_fa', requireVerified: true }, reply: blocked } });
 
   later(20);
-  await ui('setDeliverableVersion', { proposalId: id, label: 'cut-v1', url: 'https://example.com/cut-v1', expectedVersion: (await board()).version }, 'pat');
+  await ui('setDeliverableVersion', { proposalId: id, label: '課程1-1', url: 'https://example.com/course-1-1', expectedVersion: (await board()).version }, 'pat');
   later(10);
   const attached = await mcp('attach-evidence', { proposalId: id, dept: 'peer_fa', check: 'content_review', url: 'https://example.com/review-notes', note: 'Checked against the review notes.' }, 'robin');
   need(!attached.error, `evidence: ${JSON.stringify(attached.error)}`);
@@ -105,7 +105,7 @@ export async function recordReplay() {
   await scene('sam', { key: 'sentback', title: 'The cut has a fault, so it goes back', say: 'Sam sends it back with a reason. Both approvals are cancelled, and the new cut will start again at step 1.', stuck: true, sentBack: { by: 'pm_final', cancelled: back.signoffChain.voided.map((x) => x.dept) } });
 
   later(180);
-  await ui('setDeliverableVersion', { proposalId: id, label: 'cut-v2', url: 'https://example.com/cut-v2', expectedVersion: (await board('sam')).version }, 'sam');
+  await ui('setDeliverableVersion', { proposalId: id, label: '課程1-2', url: 'https://example.com/course-1-2', expectedVersion: (await board('sam')).version }, 'sam');
   if ((await board('sam')).signoffChain?.rework) await ui('readyForReview', { proposalId: id }, 'sam');
   await isNow('PENDING_SIGNOFF', 'peer_fa');
   later(25); await sign('peer_fa', 'robin');
@@ -113,7 +113,7 @@ export async function recordReplay() {
   later(15); await sign('pm_final', 'sam');
   await isNow('PENDING_SIGNOFF', 'director');
   later(10);
-  await scene('alex', { key: 'director', title: 'New cut, signed again in order', say: 'cut-v2 went through steps 1 to 3 on the same day, with the PM still away. Now it is Alex’s turn, and only Alex’s.', press: 'Approve plan', stuck: true });
+  await scene('alex', { key: 'director', title: 'New cut, signed again in order', say: '課程1-2 went through steps 1 to 3 on the same day, with the PM still away. Now it is Alex’s turn, and only Alex’s.', press: 'Approve plan', stuck: true });
   await sign('director', 'alex');
 
   later(40);
@@ -124,7 +124,7 @@ export async function recordReplay() {
   at('2026-12-16T08:30:00Z');
   const allowed = await moveToDone();
   need(allowed.result === true, `the gate still refuses: ${allowed.errorMessage}`);
-  await scene('pat', { key: 'allowed', title: 'Pat is back from the trip. The issue can close now', say: 'The same move, the same validator. Five approvals on cut-v2 and an unbroken record, so it lets the issue through.', jira: { from: 'In Review', to: 'Done', allowed: true, message: '' } });
+  await scene('pat', { key: 'allowed', title: 'Pat is back from the trip. The issue can close now', say: 'The same move, the same validator. Five approvals on 課程1-2 and an unbroken record, so it lets the issue through.', jira: { from: 'In Review', to: 'Done', allowed: true, message: '' } });
 
   const report = scenes.at(-1).responses.getAuditReport;
   need(report.chain.valid === true, 'the record is not intact');

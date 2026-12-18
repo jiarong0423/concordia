@@ -1,5 +1,5 @@
 /**
- * Product/UX red team, 2026-11-09 (second pass): what people read in the panel.
+ * Product/UX review, 2026-11-09 (second pass): what people read in the panel.
  *   1. a refusal shows the message for people, never error.hint (written for AI agents); an escalation that needs Legal
  *      in person says so instead of offering an approval the server always refuses
  *   2. a committed proposal shows "Decided · release <local time>" and "Decided plan", not the old sign-off deadline

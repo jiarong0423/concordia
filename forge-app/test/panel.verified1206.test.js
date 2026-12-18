@@ -54,7 +54,7 @@ const me = await mountLive({ user: holderId, pv });
 const MCP = { accountId: holderId, via: 'mcp', channel: 'mcp' };
 const mine = (tag, re) => all(me.root, tag).filter((n) => re.test(n.className || ''));
 const relayDot = () => mine('span', /\brl-dot\b/)[0];
-await must('setDeliverableVersion', { proposalId: p.proposalId, label: 'cut-v1', expectedVersion: p.version });
+await must('setDeliverableVersion', { proposalId: p.proposalId, label: '課程1-1', expectedVersion: p.version });
 await pv.app.service.takeSeat(MCP, { proposalId: p.proposalId, dept, agentLabel: LABEL });
 // The checks to cover come from the role's own requirements, read back through the verify-only call.
 p = await board();

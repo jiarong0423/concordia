@@ -1,5 +1,5 @@
 /**
- * Security red team, 2026-11-09 (second pass), each finding pinned after the fix:
+ * Security review, 2026-11-09 (second pass), each finding pinned after the fix:
  *  F1 a plan re-built inside an unrelated person's request read Teamwork Graph as that person and wrote their
  *     private goal into another team's plan and Jira comment (settle on load, re-plans of other proposals)
  *  F2 a re-plan nobody triggered reused a goal target date that had already passed

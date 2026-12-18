@@ -1,5 +1,5 @@
 /**
- * Breakages three red teams reproduced on 2026-11-09, each pinned after the fix:
+ * Breakages three reviews reproduced on 2026-11-09, each pinned after the fix:
  *  A1 an agent of Legal removing Legal from a proposal         A2 a stand-in inheriting Legal the delegator joined later
  *  A3 read-only people triggering the plan / decision comments B1 a failed re-plan save leaving the old plan signable
  *  B2 an approval for an old plan accepted on a re-plan        B3 parallel creates bypassing the open-proposal limits

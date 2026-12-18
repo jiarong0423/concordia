@@ -107,7 +107,7 @@ steps.push(await step('Use draft + Submit for every role', async () => {
 let p = await board();
 if (p.state !== 'PENDING_SIGNOFF') fail(`expected PENDING_SIGNOFF, got ${p.state}`);
 const dept = p.requiredDepts[0];
-steps.push(await step('Add the deliverable (version)', async () => okRes(await pv.ui('setDeliverableVersion', { proposalId: p.proposalId, label: 'cut-v1', expectedVersion: p.version }, 'admin'), 'setDeliverableVersion')));
+steps.push(await step('Add the deliverable (version)', async () => okRes(await pv.ui('setDeliverableVersion', { proposalId: p.proposalId, label: '課程1-1', expectedVersion: p.version }, 'admin'), 'setDeliverableVersion')));
 steps.push(await step('MCP take-seat', async () => okRes(await mcp('take-seat-action', { proposalId: p.proposalId, dept, agentLabel: 'review-helper' }), 'take-seat')));
 p = await board();
 let missing = [];

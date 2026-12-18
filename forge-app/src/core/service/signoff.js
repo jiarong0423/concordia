@@ -11,19 +11,18 @@ import { admitFreeText, detect } from '../admission.js';
 import * as S from '../schema.js';
 import { asText, MINUTE, MAX_NOTIFY, decidedKey, isSample, sampleMark, ERASED, SIGNED_VERSION_TOOL, onBehalfKey, SYSTEM, iso, summarize, partyWords, flagOn, resultKey, GAP_HIDES_NO_WORK, auditResult, deliverableVersionKey, recordedSignings, TYPES_BY_CAPABILITY, VER_LABEL_MAX, voidedApprovals } from './shared.js';
 
-// Whose authority each stand-in approval used: sign-off id -> the person handed over from (final review F1).
+// Whose authority each stand-in approval used: sign-off id -> the person handed over from.
 /** In the same map, under `openedFor`: who handed over the role a request was opened with, when its opener held no role of their own. */
 export const openersOf = (onBehalf) => (Array.isArray(onBehalf?.openedFor) ? onBehalf.openedFor : []);
-// An approval the PM's deputy gave while covering the PM's leave is the PM role's, not the deputy's own (Fable attack test
-// 2026-12-15, B1): kept as "cover:<role>" in the on-behalf record, so a holder of that role cannot also sign another role.
+// An approval the PM's deputy gave while covering the PM's leave is the PM role's, not the deputy's own (kept as "cover:<role>" in the on-behalf record, so a holder of that role cannot also sign another role.
 export const COVER_PREFIX = 'cover:';
 export const MAX_STORED_SUBTASKS = 60;
-/** The commit as the system writes it, and nothing else: a reason typed by a person may contain the same words (red team r4-3 W03/W04). */
+/** The commit as the system writes it, and nothing else: a reason typed by a person may contain the same words. */
 export const COMMIT_ENTRY_RE = /^(PENDING_SIGNOFF|ESCALATED)→COMMITTED$/;
 export const isCommitEntry = (e) => e?.tool === 'transition' && e.actor === 'system' && COMMIT_ENTRY_RE.test(String(e.result ?? ''));
 /** Something a person said about a request without sending a requirement: a question, a reminder, an open point. A draft is not sent to anyone, so it is not one. */
 export const SAID_TOOLS = ['ask_department', 'send_reminder', 'settle_open_point'];
-/** Work done on a request: after any of these a withdrawn request no longer counts as "opened by mistake" (red team r4-3 H08). */
+/** Work done on a request: after any of these a withdrawn request no longer counts as "opened by mistake". */
 export const WORK_TOOLS = new Set(['submit_constraints', 'submit_release_window', 'submit_required_checks', 'submit_review_requirement', 'submit_draft', 'sign_off', 'draft_signoff', 'request_escalation', 'resolve_escalation', 'propose_scope', 'scope_propose', 'ack_scope', 'scope_ack', 'attach_evidence', 'set_deliverable_version', 'proxy_signature', 'proxy_send_back', 'signed_version', 'answer_request', 'adopt_suggestion', 'keep_requirements', 'record_result', ...SAID_TOOLS]);
 /** Stating one's own requirements: the person who opened a request may take these back with it, as long as nobody else worked on it. */
 export const OWN_STATEMENT_TOOLS = new Set(['submit_constraints', 'submit_release_window', 'submit_required_checks', 'submit_review_requirement', 'submit_draft', 'adopt_suggestion', ...SAID_TOOLS]);
@@ -120,7 +119,7 @@ export class Signoff {
       const accountId = this._requireCaller(caller);
       const input = S.parseSignOff(raw, this._reg.keys);
       // An approval reads the person's roles afresh, not from the 30 s cache: a stand-in whose delegation ran out a second
-      // ago, or someone just taken out of the Jira group, must not sign on a remembered role (r5 red team R03, R04, R04b).
+      // ago, or someone just taken out of the Jira group, must not sign on a remembered role.
       await this._requireDept(accountId, input.dept, { fresh: true });
       const p = await this._load(input.proposalId);
       this._requireState(p, States.PENDING_SIGNOFF);
@@ -134,14 +133,14 @@ export class Signoff {
       }
 
       const verBefore = input.decision === 'ack' ? await this._boundVersion(p) : null;
-      // S1: In fixedChain setups, sequential order and cross-review always follow configuration rather than per-proposal chain settings.
+      // In fixedChain setups, sequential order and cross-review always follow configuration rather than per-proposal chain settings.
       const rawChainCfg = await this._repo.getSetting(signoffChainKey(p.id));
       const isSequential = Boolean(this._cfg.fixedChain || rawChainCfg?.sequential);
       if (this._cfg.fixedChain && !rawChainCfg && (p.round ?? 0) > 0) {
         throw new ConcordiaError(Codes.STATE_INVALID, 'sign-off chain state is unavailable; refresh and try again');
       }
       // A request from before every role had to take part cannot be finished: said at the first press, with the way out, instead
-      // of at the step of a role that is not on it (review 2026-12-15, R5).
+      // of at the step of a role that is not on it.
       const absent = this._rolesMissing(p);
       if (absent.length) throw new ConcordiaError(Codes.STATE_INVALID, `this request was opened without ${this._deptNames(absent)}, and every role signs now: withdraw it and open a new request`);
       const chainOrder = this._cfg.fixedChain ? this._reg.keys : (rawChainCfg?.order ?? []);
@@ -150,11 +149,11 @@ export class Signoff {
       if (isSequential && chainCfg?.rework) {
         throw new ConcordiaError(Codes.STATE_INVALID, `sent back by ${this._deptNames([chainCfg.rework.by])}: approvals wait for a new video version, or for someone to press Ready for review`);
       }
-      // J21: the first step is the cross-review by the OTHER instructor, as long as there is another one. K03: holding
-      // every role does not lift it; only an administrator's own marked sample request (sampleMark) does (S3, S5 fail-closed).
-      // A stand-in signing with the role of the person who handed over signs as that person (r5 red team C08, S14).
+      // the first step is the cross-review by the OTHER instructor, as long as there is another one. holding
+      // every role does not lift it; only an administrator's own marked sample request (sampleMark) does (fail-closed).
+      // A stand-in signing with the role of the person who handed over signs as that person.
       const signer = isSequential && input.decision === 'ack' ? await this._signingAs(accountId, input.dept) : { as: new Set([accountId]), forWhom: null, mine: () => false };
-      // Who gave each approval already on file, kept when it was given; unreadable refuses the approval (final review F1).
+      // Who gave each approval already on file, kept when it was given; unreadable refuses the approval.
       let onBehalf = {};
       if (this._cfg.fixedChain && input.decision === 'ack') {
         try { onBehalf = await this._onBehalfOf(p.id); } catch (e) {
@@ -172,7 +171,7 @@ export class Signoff {
         if (coverNow?.accountId === accountId && !(await this._directory.deptsOf(accountId)).has(input.dept)) deputyCover = `${COVER_PREFIX}${input.dept}`;
         ownRoles = new Set(await (this._directory.ownDeptsOf ? this._directory.ownDeptsOf(accountId) : this._directory.deptsOf(accountId)));
         // Signing for someone else: their roles count as well, so a PM whose steps the deputy signed cannot sign another role
-        // through a stand-in either (review 2026-12-15, R3).
+        // through a stand-in either.
         if (signer.forWhom) for (const d of await (this._directory.ownDeptsOf ? this._directory.ownDeptsOf(signer.forWhom) : this._directory.deptsOf(signer.forWhom))) ownRoles.add(d);
       }
       // An administrator's own marked sample stays walkable with a deputy: its opener plays every role, so cover does not tie
@@ -181,7 +180,7 @@ export class Signoff {
       // The other order: a holder of the covered role already approved as another role, and the deputy now signs that role for them.
       const coveredPeople = new Set();
       if (deputyCover) {
-        // Both the person an approval stands for and the one who pressed: a PM who signed another role as a stand-in is covered too (R3).
+        // Both the person an approval stands for and the one who pressed: a PM who signed another role as a stand-in is covered too.
         for (const who of new Set((onFileForChain ?? []).filter((x) => x.status === 'final' && x.decision === 'ack').flatMap((x) => [personOf(x), x.accountId]))) {
           if (who === ERASED || String(who).startsWith(COVER_PREFIX) || (ownSample && who === p.createdBy)) continue;
           const held = await (this._directory.ownDeptsOf ? this._directory.ownDeptsOf(who) : this._directory.deptsOf(who));
@@ -193,22 +192,22 @@ export class Signoff {
         const isMarkedSample = Boolean(await this._repo.getSetting(sampleMark(p.id)));
         const sampleAdmin = isMarkedSample && isSample(p) && p.createdBy === accountId && Boolean(await this._directory.isAdmin?.(accountId));
         // A course request: never the opener, because the production directory cannot list a Jira group's members and so
-        // cannot prove nobody else holds the role (red team R4 A06b/S1: the other instructor was only in the Jira group).
+        // cannot prove nobody else holds the role.
         if (!sampleAdmin && (this._cfg.fixedChain || (await this._hasOtherHolder(input.dept, accountId)))) {
           throw new ConcordiaError(Codes.FORBIDDEN, `you opened this request: the cross-review is done by another ${this._deptNames([input.dept])} (an administrator can add one under People & access)`);
         }
       }
-      // Opened by a stand-in with a role handed over to them: whoever handed it over counts as the opener too (owner 2026-12-15, R16).
+      // Opened by a stand-in with a role handed over to them: whoever handed it over counts as the opener too.
       if (this._cfg.fixedChain && input.decision === 'ack' && this._policy.isCrossReview(input.dept) && openersOf(onBehalf).some((x) => signer.as.has(x))) {
         throw new ConcordiaError(Codes.FORBIDDEN, `this request was opened with the role you handed over: the cross-review is done by another ${this._deptNames([input.dept])}`);
       }
-      // Separation of duties (red team R4 B02, A09): in a course request one person signs the steps of one role only (the
+      // Separation of duties: in a course request one person signs the steps of one role only (the
       // PM's two steps are one role), whatever groups or cover they hold. Only an administrator's own sample is exempt.
       if (this._cfg.fixedChain && input.decision === 'ack') {
         const party = (d) => this._partyOf(d);
         const mineElsewhere = (onFileForChain ?? []).filter((x) => x.status === 'final' && x.decision === 'ack' && (signer.mine(x) || personOf(x) === effective || signer.as.has(personOf(x)) || inMyCover(x)) && party(x.dept) !== party(input.dept));
         if (mineElsewhere.length) {
-          // Only the administrator who opened the sample may play every role on it; another administrator may not (r5 red team C07).
+          // Only the administrator who opened the sample may play every role on it; another administrator may not.
           const isMarkedSample = isSample(p) && p.createdBy === accountId && mineElsewhere.every((x) => x.accountId === accountId) && Boolean(await this._repo.getSetting(sampleMark(p.id)).catch(() => null));
           const sampleAdmin = isMarkedSample && Boolean(await this._directory.isAdmin?.(accountId));
           if (!sampleAdmin) throw new ConcordiaError(Codes.FORBIDDEN, `one person signs one role's steps: ${deputyCover && !mineElsewhere.some((x) => x.accountId === accountId) ? 'a holder of the role you are covering' : 'you'} already signed as ${this._deptNames([...new Set(mineElsewhere.map((x) => x.dept))])} on this request`);
@@ -232,7 +231,7 @@ export class Signoff {
       const notTheApprover = Boolean(route) && !(caller.channel === 'ui' && caller.via !== 'approved-in-advance' && mayApprove(route, accountId));
       if (input.decision === 'ack' && (needsHuman || notTheApprover)) {
         // A draft names the version it was made for like any approval: a stale or made-up version is refused, not kept as a
-        // draft of a plan that has moved on (r5 red team, team 6: v4 and v1006 were both accepted).
+        // draft of a plan that has moved on.
         if (input.expectedVersion !== p.version) throw new ConcordiaError(Codes.VERSION_CONFLICT, 'the proposal changed since you loaded it; refresh and try again', { version: p.version });
         const onFile = await this._repo.listSignoffs(arb.id);
         if (route && onFile.some((x) => x.dept === input.dept && x.status === 'final' && x.decision === 'ack')) throw new ConcordiaError(Codes.STATE_INVALID, `${input.dept} has already approved this plan`);
@@ -265,24 +264,24 @@ export class Signoff {
       }
       const locked = await this._repo.updateProposal(p.id, input.expectedVersion, {});
       // Its time is taken before its record entries are written: the record counts for an approval only from that moment on, so
-      // a time taken after them left the version it was given for out of the decision (review 2026-12-15, R1: "0 of 5").
+      // a time taken after them left the version it was given for out of the decision ("0 of 5").
       const sigRec = this._signoffRecord(arb, input, accountId, 'final');
       // The approval or send-back is written to the record before it is stored: one that cannot be recorded is not given.
       await this._auditFirst(p.id, caller, 'sign_off', raw, locked.version);
-      // So is the version an approval was given for (red team R4 G03: lost, it lived only in an editable setting).
+      // So is the version an approval was given for.
       const signedFor = input.decision === 'ack' ? await this._boundVersion(p) : null;
       if (signedFor) await this._auditWrite(p.id, caller, SIGNED_VERSION_TOOL, `${input.dept} ${signedFor.label}`, locked.version);
       // A stand-in's approval with the handed-over role is kept as that person's before it is stored: if this cannot be
-      // kept, the approval is not given (final review F1: clearing the hand-over afterwards let one person sign two roles).
+      // kept, the approval is not given (clearing the hand-over afterwards let one person sign two roles).
       if (this._cfg.fixedChain && input.decision === 'ack' && (signer.forWhom || deputyCover)) {
         await this._repo.setSetting(onBehalfKey(p.id), { ...onBehalf, [sigRec.id]: signer.forWhom ?? deputyCover }, SYSTEM.accountId, this._clock());
       }
       await this._repo.addSignoff(sigRec);
       // A send-back stores its revised conditions and holds the chain right after it is on file, before anything else
-      // that can fail: whatever fails later, the sweeper carries it through with the NEW conditions (red team r4-5 P1-1,
-      // E08 again: a later read failed and the send-back went through with the old ones). If one of these two writes
+      // that can fail: whatever fails later, the sweeper carries it through with the NEW conditions (before this,
+      // a later read failed and the send-back went through with the old ones). If one of these two writes
       // fails, the whole send-back is undone so it can be sent again. Another department signing at the same moment
-      // never stores its (absent) conditions in place of the rejecter's (found in review, 2026-11-09).
+      // never stores its (absent) conditions in place of the rejecter's.
       if (input.decision === 'reject') {
         let stored = false;
         try {
@@ -300,10 +299,10 @@ export class Signoff {
           throw new ConcordiaError(Codes.INTERNAL, 'the revised conditions could not be stored, so nothing was sent back; try again');
         }
       }
-      // S6 TOCTOU guard: bypass per-call cache for acks and verify proposal state, arbitration, and bound deliverable did not race during addSignoff.
+      // Check-then-act guard: bypass per-call cache for acks and verify proposal state, arbitration, and bound deliverable did not race during addSignoff.
       if (input.decision === 'ack') {
         forgetCallCache();
-        // A check that cannot be read counts as changed: the approval is taken back (red team R4 S6: a failed read left it on file).
+        // A check that cannot be read counts as changed: the approval is taken back.
         let changed = true;
         try {
           const [afterP, afterVer, latestArb] = await Promise.all([
@@ -355,7 +354,19 @@ export class Signoff {
       }
       // The receipt is the record's own entry for this approval: its chain hash is what the receipt shows.
       if (route) await this._audit(p.id, caller, RECEIPT_TOOL, receiptNote(input.dept, arb.version, currentId), locked.version);
-      const signoffs = (await this._repo.listSignoffs(arb.id))
+      const stored = await this._repo.listSignoffs(arb.id);
+      // Two holders of one role pressing together (the second with the version the first one's lock made): both pass every
+      // check above, and each approval would count. The one stored second is taken back; storage order is the same for both.
+      // (Read here, with the step after the approval, so a failed read keeps the approval as before.)
+      if (input.decision === 'ack') {
+        const mine = stored.findIndex((x) => x.id === sigRec.id);
+        if (mine > 0 && stored.slice(0, mine).some((x) => x.status === 'final' && x.decision === 'ack' && x.dept === input.dept)) {
+          await this._takeBackSignoff(p.id, sigRec.id);
+          delete kept.signoffId; // taken back: nothing is stored, so the step-after-approval recovery has nothing to finish
+          throw new ConcordiaError(Codes.VERSION_CONFLICT, 'another approval for this role was stored at the same moment; refresh and try again');
+        }
+      }
+      const signoffs = stored
         .filter((s) => s.status === 'final')
         .map((s) => ({ dept: s.dept, solution_id: s.solutionId, decision: s.decision, account_id: s.accountId, reason: s.reason }));
 
@@ -380,7 +391,7 @@ export class Signoff {
             const now = await this._load(p.id);
             return { proposalId: p.id, state: now.state, version: now.version, replanned: true };
           }
-          // The rules are checked on the approvals as stored, not only as each was given (red team r4-2 L01-L04).
+          // The rules are checked on the approvals as stored, not only as each was given.
           const ruleBroken = await this._commitRuleBroken(p, arb);
           if (ruleBroken) {
             const esc = await this._escalate({ ...p, version: locked.version }, SYSTEM, `the approvals break the sign-off rules: ${ruleBroken}`);
@@ -396,11 +407,11 @@ export class Signoff {
             const priorAcks = voidedApprovals(onFileForChain, p.round, chainCfg.versions, { by: input.dept, reason: input.reason ?? '', at: iso(nowMs) });
             const nextVoided = [...(chainCfg.voided ?? []), ...priorAcks];
             const back = { by: input.dept, reason: input.reason ?? '', at: iso(nowMs) };
-            // J04: the chain waits for rework; a failed write here must not let step 1 sign the same video again.
+            // the chain waits for rework; a failed write here must not let step 1 sign the same video again.
             await this._repo.setSetting(signoffChainKey(p.id), { ...chainCfg, versions: {}, voided: nextVoided, lastSendBack: back, rework: back }, accountId, nowMs);
             const told = [...new Set([p.createdBy, ...priorAcks.map((x) => x.accountId), ...(await this._issuePeople(p.issueKey)), ...(await this._people(this._policy.lead ? [this._policy.lead] : []))])].filter((a) => a && a !== accountId);
             // Always on the issue, even when nobody else is left to tell (one person holding every role): the reason belongs
-            // to the issue's record at the moment it is sent back (production walk 2026-12-05, step 7).
+            // to the issue's record at the moment it is sent back (live check 2026-12-05).
             await this._sideEffect(p.id, () => this._jira.notify?.(p.issueKey, told.slice(0, MAX_NOTIFY), `"${p.title}" was sent back by ${this._deptNames([input.dept])}: ${input.reason ?? ''} Approvals wait for the new version: in the Concordia panel on ${p.issueKey}, add it as the deliverable under "Who signs off", or press Ready for review. The chain then starts again at step 1; earlier signatures are kept as voided.`));
           }
           const round = p.round + 1;
@@ -429,8 +440,7 @@ export class Signoff {
   }
 
   /**
-   * An approval that is stored counts, so a failure in the steps after it is not reported as "not saved" (review 2026-12-15,
-   * A1: the person was told it failed, and the sweeper committed on it later). What follows is tried once more; if that fails
+   * An approval that is stored counts, so a failure in the steps after it is not reported as "not saved" (the person was told it failed, and the sweeper committed on it later). What follows is tried once more; if that fails
    * too, the answer says the approval is kept and the sweeper finishes it. An approval that no longer stands keeps its error.
    */
   async _finishKept(caller, kept, fn) {
@@ -470,7 +480,7 @@ export class Signoff {
     }
     await this._audit(proposalId, SYSTEM, 'signoff_not_taken_back', signoffId);
     // The same marking as every other gap: a mark that cannot be read is added to, never replaced, and a database outage
-    // falls back to the key-value store (final review judge P2).
+    // falls back to the key-value store.
     await this._markGap(proposalId, 'signoff_not_taken_back');
     return false;
   }
@@ -516,13 +526,13 @@ export class Signoff {
       if (asked && asked !== 'ack' && asked !== 'approve') throw new ConcordiaError(Codes.SCHEMA, 'a draft can only be an approval; to reject, the person must do it in the Concordia panel on this issue');
       const dept = await this._actingDept(accountId, raw?.dept, (d) => this._reg.humanConfirm(d), partyWords(this._reg, 'draft a sign-off (other departments sign directly)'));
       const p = raw?.proposalId ? await this._repo.getProposal(String(raw.proposalId).trim()).catch(() => null) : null;
-      // Only a department on the request is told how its own checks stand (r5 red team, team 6: verifyOnly answered a
+      // Only a department on the request is told how its own checks stand (verifyOnly answered a
       // department that was not on the request with the deliverable and its evidence).
       if (p && !p.requiredDepts.includes(dept)) throw new ConcordiaError(Codes.STATE_INVALID, partyWords(this._reg, `${dept} is not a participant of this proposal`));
       const verification = p ? await this._preflightVerify(p, dept) : null;
       // Strict / verify-only mode: if deterministic checks fail, return missing items privately to the caller without writing a draft or commenting on Jira.
       // verifyOnly never drafts, even when everything passes. Nothing was written, so the record gets no "Drafted an approval"
-      // line either: the report goes to the caller alone (outside review of the 2026-12-05 change).
+      // line either: the report goes to the caller alone (after the 2026-12-05 change).
       if (verification && (flagOn(raw?.verifyOnly) || (!verification.verified && flagOn(raw?.requireVerified)))) {
         if (raw && typeof raw === 'object') this._auditedEarly.add(raw);
         return { proposalId: p.id, dept, drafted: false, verified: verification.verified, privateToCaller: true, verification };
@@ -540,7 +550,7 @@ export class Signoff {
         await this._syncSeatState(p, dept, 'draft_ready', { verified: verification.verified, evidenceCount: verification.evidenceCount });
       }
       // The approval draft is already on the record ("Drafted an approval — <role> (a person still confirms)"); the tool
-      // call itself would add a second, bare "Drafted an approval" line (live walk 12-03, P1-7). A failure is still recorded.
+      // call itself would add a second, bare "Drafted an approval" line. A failure is still recorded.
       if (raw && typeof raw === 'object') this._auditedEarly.add(raw);
       const wantReport = Boolean(flagOn(raw?.requireVerified) || flagOn(raw?.verifyOnly) || (p && await this._isChain(p.id)));
       return wantReport && verification ? { ...drafted, verified: verification.verified, verification } : drafted;
@@ -603,7 +613,7 @@ export class Signoff {
       const release = p.outcome?.plan?.release_at;
       const now = this._clock();
       if (!Number.isFinite(release)) throw new ConcordiaError(Codes.STATE_INVALID, 'this decision has no release time');
-      // J06: a video can go out before the planned time, and the record must be able to say so. It cannot be late yet.
+      // a video can go out before the planned time, and the record must be able to say so. It cannot be late yet.
       const early = now < release * MINUTE;
       if (early && result === 'late') throw new ConcordiaError(Codes.STATE_INVALID, `the release time (${humanUtc(release * MINUTE)}) has not come yet, so it cannot be late`);
       await this._repo.setSetting(resultKey(p.id), { result, note, by: accountId, at: now, ...(early ? { early: true } : {}) }, accountId, now);
@@ -617,7 +627,7 @@ export class Signoff {
       const input = S.parseEscalation(raw);
       const p = await this._load(input.proposalId);
       await this._requireParticipant(p, accountId);
-      // As for withdrawing: left open, the waiting team change blocked every later one on this request (review 2026-12-15, A2).
+      // As for withdrawing: left open, the waiting team change blocked every later one on this request.
       if (p.state === States.SCOPE_PENDING) throw new ConcordiaError(Codes.STATE_INVALID, 'a scope change is waiting for an answer: let it be answered or expire, then ask a person to decide');
       const done = await this._escalate(p, caller, input.reason);
       return { proposalId: p.id, state: States.ESCALATED, version: done.version };
@@ -640,7 +650,7 @@ export class Signoff {
       if (p.state === States.SCOPE_PENDING) throw new ConcordiaError(Codes.STATE_INVALID, 'a scope change is waiting for an answer: let it be answered or expire, then withdraw');
       if (![States.COLLECTING, States.PENDING_SIGNOFF, States.ESCALATED].includes(p.state)) throw new ConcordiaError(Codes.STATE_INVALID, `proposal is ${p.state} and cannot be withdrawn`, { state: p.state });
       assertTransition(p.state, States.REJECTED);
-      // Recorded before it happens: a withdrawal that cannot be recorded does not happen (red team r4-5 P1-3: an unrecorded
+      // Recorded before it happens: a withdrawal that cannot be recorded does not happen (before this, an unrecorded
       // withdrawal let an older decision open the gate again).
       const locked = await this._repo.updateProposal(p.id, p.version, {});
       await this._auditFirst(p.id, caller, 'withdraw_proposal', raw, locked.version);
@@ -661,7 +671,7 @@ export class Signoff {
     const marked = isSample(p) && Boolean(await this._repo.getSetting(sampleMark(p.id)));
     const withdrawn = p.state === States.REJECTED && p.outcome?.withdrawn === true && p.outcome?.withdrawnBy === p.createdBy;
     // Only the open-limit recount writes `discarded`; its opener was told the request failed and nobody can withdraw it, so
-    // counting it would hold the gate shut until a new full approval (final review F6).
+    // counting it would hold the gate shut until a new full approval.
     const discarded = p.state === States.REJECTED && p.outcome?.discarded === true;
     if (!marked && !withdrawn && !discarded) return 'real';
     const events = await this._repo.listAudit(p.id);
@@ -670,7 +680,7 @@ export class Signoff {
       return 'real';
     }
     // Withdrawn by its own opener (or discarded), recorded, with no work done on it. A gap in its record counts only when an
-    // entry that could be work went missing: the state change or anchor not being written hides no work (r5 fault team).
+    // entry that could be work went missing: the state change or anchor not being written hides no work (fault test).
     const gap = await this._readGap(p.id, p.issueKey);
     const explained = Boolean(gap?.count) && Array.isArray(gap.tools) && gap.tools.length > 0 && gap.tools.every((t) => GAP_HIDES_NO_WORK.has(t));
     if (gap?.count && !explained) return 'real';
@@ -681,11 +691,10 @@ export class Signoff {
     }
     if (!events.some((e) => e.tool === 'withdraw_proposal' && String(e.result ?? '').startsWith('ok'))) return 'real';
     // The withdrawal's own state change is on the record, or its absence is explained by the gap marker: a withdrawal whose
-    // state change left no trace at all (the store was down) does not open the gate (r5 fault team withdraw_newer outage).
+    // state change left no trace at all (the store was down) does not open the gate (fault test, withdraw_newer).
     if (!explained && !events.some((e) => e.tool === 'transition' && /→REJECTED: withdrawn/.test(String(e.result ?? '')))) return 'real';
-    // The opener's own requirements are taken back with the request (attack test 2026-12-15 B3: one stray request, withdrawn
-    // by its own opener, held the gate of a finished decision shut). Anything by somebody else, a question included (review
-    // 2026-12-15, R2), and any plan, approval, request for a decision or new version still counts. People are compared by the reference in the record, which stays apart
+    // The opener's own requirements are taken back with the request (one stray request, withdrawn
+    // by its own opener, held the gate of a finished decision shut). Anything by somebody else, a question included, and any plan, approval, request for a decision or new version still counts. People are compared by the reference in the record, which stays apart
     // for two people whose accounts were both erased.
     const okBy = (tool) => events.find((e) => e.tool === tool && String(e.result ?? '').startsWith('ok'))?.actor;
     const opener = okBy('withdraw_proposal');
@@ -725,7 +734,7 @@ export class Signoff {
       const myStandIns = new Set(dels.filter((x) => x.fromAccount === accountId).map((x) => x.toAccount));
       const own = await ownOf(accountId);
       // Whose authority this approval uses: the caller's own role, or else the one person who handed it over. Kept with
-      // the approval, so it still counts as that person's after the hand-over is cleared or runs out (final review F1).
+      // the approval, so it still counts as that person's after the hand-over is cleared or runs out.
       const handedOver = [...as].filter((x) => x !== accountId);
       if (!own.has(dept) && handedOver.length > 1) throw new ConcordiaError(Codes.FORBIDDEN, 'you stand in for more than one person who holds this role: ask an administrator to keep one hand-over');
       const forWhom = !own.has(dept) && handedOver.length === 1 ? handedOver[0] : null;
@@ -744,7 +753,7 @@ export class Signoff {
 
   /**
    * Course team: why this viewer cannot sign the step whose turn it is although they hold its role, so the panel says so
-   * instead of offering a button that is always refused (review 2026-12-15, R8). signOff decides; this only explains.
+   * instead of offering a button that is always refused. signOff decides; this only explains.
    */
   _whyNotYou(p, dept, signoffs, { accountId, sample }) {
     if (!this._cfg.fixedChain || sample) return null;
@@ -769,7 +778,7 @@ export class Signoff {
   _chainRuleBroken(p, finals, { sampleOwner = null, onBehalf = {} } = {}) {
     if (!this._cfg.fixedChain) return null;
     const party = (d) => this._partyOf(d);
-    // An approval a stand-in gave with the role of the person who handed over is that person's (final review F1).
+    // An approval a stand-in gave with the role of the person who handed over is that person's.
     const person = (x) => onBehalf[x.id] ?? x.accountId;
     const roles = new Map();
     for (const x of finals) {
@@ -777,7 +786,7 @@ export class Signoff {
       roles.set(person(x), (roles.get(person(x)) ?? new Set()).add(party(x.dept)));
     }
     if ([...roles.values()].some((r) => r.size > 1)) return 'one person signed the steps of more than one role';
-    // Two erased accounts share one placeholder, so they prove nothing about each other (review 2026-12-15, R13); the rule was
+    // Two erased accounts share one placeholder, so they prove nothing about each other; the rule was
     // checked with the real accounts when the approval was given.
     const opened = (id) => id !== ERASED && ((id === p.createdBy && id !== sampleOwner) || openersOf(onBehalf).includes(id));
     if (finals.some((x) => x.decision === 'ack' && this._policy.isCrossReview(x.dept) && opened(person(x)))) return 'the person who opened the request gave the cross-review';
@@ -796,7 +805,7 @@ export class Signoff {
    */
   async gateForIssue(issueKey, mode, issueId = null) {
     await this.followIssue(issueId, issueKey, { fresh: true });
-    // Same creation time: the uncommitted request counts as the newer one, whatever order the store returns (r5 H18).
+    // Same creation time: the uncommitted request counts as the newer one, whatever order the store returns.
     const all = (await this._repo.listProposalsByIssue(issueKey)).sort((a, b) => (a.createdAt - b.createdAt) || ((a.state === States.COMMITTED ? 0 : 1) - (b.state === States.COMMITTED ? 0 : 1)));
     // Best effort: a request that only agents have touched gets its note here; the answer below does not depend on it.
     if (all.length) await this.rememberIssueId(issueId, issueKey).catch((e) => console.error(`ERROR the issue id note failed for ${issueKey}: ${e?.message ?? e}`));
@@ -819,8 +828,8 @@ export class Signoff {
       let kindsHere = [];
       try {
         // A sample (the Try sample button) never counts, and only a real sample is left out: its mark, its title and its
-        // own record entry by the administrator who seeded it (red team r4-3 T19: a mark written into the store alone hid a
-        // newer request). A mark that cannot be read closes the gate (r4-3 F02: it used to count as a sample).
+        // own record entry by the administrator who seeded it (a mark written into the store alone hid a
+        // newer request). A mark that cannot be read closes the gate (it used to count as a sample).
         const kinds = await Promise.all(all.map((p) => this._gateKind(p)));
         kindsHere = kinds;
         real = all.filter((p, i) => kinds[i] === 'real');
@@ -832,7 +841,7 @@ export class Signoff {
       if (!committedAll.length) {
         return closed(`this issue has no committed sign-off decision${kindsHere.includes('sample') ? ' (a sample does not count)' : ''}. Open a proposal in the Concordia panel on this issue and get it approved before moving the issue on.`);
       }
-      // Only the newest decision on the issue counts (red team R4 A16), and only when nothing newer was tried after it.
+      // Only the newest decision on the issue counts, and only when nothing newer was tried after it.
       const last = committedAll.at(-1);
       if (real.at(-1).id !== last.id) {
         return closed('a newer request on this issue was not approved, so the earlier decision no longer covers it. Get the newer request approved in the Concordia panel before moving the issue on.');
@@ -857,17 +866,17 @@ export class Signoff {
           return closed('the committed decision does not have all five role sign-offs on record. Open a full five-role request in the Concordia panel on this issue and complete every sign-off before moving the issue on.');
         }
         // The rules are checked again on what is stored, not only when each person signed: requests from before a rule
-        // existed, restores and direct writes are all covered (red team r4-2 L01-L04).
+        // existed, restores and direct writes are all covered.
         const broken = this._chainRuleBroken(last, finals, { onBehalf: await this._onBehalfOf(last.id) });
         if (broken) return closed(`the committed decision breaks the sign-off rules (${broken}). Open a new request and have each role signed by its own person before moving the issue on.`);
-        // A course request is about a video: a decision that names no video version does not let the issue move on (r5 red
-        // team L09). The commit itself still stands as a record of who approved what.
+        // A course request is about a video: a decision that names no video version does not let the issue move on (a test
+        // covers it). The commit itself still stands as a record of who approved what.
         if (!last.outcome?.plan?.deliverable?.label && !(await this._boundVersion(last))) return closed('the committed decision names no video version. Bind the video version in the Concordia panel on a new request and get it approved before moving the issue on.');
         let people = events;
         try { people = await this._deref(events); } catch (e) { console.error(`ERROR gate could not read who signed ${last.id}: ${e?.message ?? e}`); return unread; }
-        // Every approval counted has its own entry in the record, by the same person (r4-3 H15/T20/T21: rows alone opened it).
+        // Every approval counted has its own entry in the record, by the same person (rows alone opened it).
         // A draft's entry ends in " (draft)". In 2.6.0 an approval whose own reason ended that way read the same: it is told
-        // apart by the reason stored with the approval (review 2026-12-15, R14). auditResult now writes "(draft)." for those.
+        // apart by the reason stored with the approval. auditResult now writes "(draft)." for those.
         const ownWords = (x, e) => `${e.result}.` === `ok · ${auditResult('sign_off', { dept: x.dept, decision: 'ack', reason: x.reason }, null).replace(/^ok · /, '')}`;
         const onRecord = (x) => people.some((e) => e.tool === 'sign_off' && e.actor === x.accountId && new RegExp(`^ok · ${x.dept} ack(:|$)`).test(String(e.result ?? '')) && (!/ \(draft\)$/.test(String(e.result ?? '')) || ownWords(x, e)));
         const missing = finals.filter((x) => this._reg.keys.includes(x.dept) && !onRecord(x));
@@ -894,7 +903,7 @@ export class Signoff {
       const ownDepts = new Set(await this._directory.deptsOf(accountId));
       const decider = Boolean(await this._directory.isDecider(accountId));
       const holdsAll = p.requiredDepts.every((d) => ownDepts.has(d));
-      // J19: the PM owns the release, so the PM (or the deputy covering their leave) may re-open or reject, never approve over.
+      // the PM owns the release, so the PM (or the deputy covering their leave) may re-open or reject, never approve over.
       const pmCloses = input.decision !== 'approve' && p.requiredDepts.includes(this._policy.lead) && mine.has(this._policy.lead);
       const may = decider || p.createdBy === accountId || holdsAll || pmCloses;
       if (!may) throw new ConcordiaError(Codes.NOT_DEPT_MEMBER, 'only a decision-maker, the person who opened the proposal, or someone holding all its departments can decide');
@@ -929,7 +938,7 @@ export class Signoff {
         // `reopened` holds the automatic re-plan back until the collection window ends, so departments really get the time
         // to change a condition (Collection Window Grace Period: prevents immediate premature re-planning with stale conditions).
         // Why a person was needed and why it was re-opened stay with the request, so the departments asked again can read
-        // them; `answered` lists those that have since sent or kept their requirements (2026-12-01 review, P0-1).
+        // them; `answered` lists those that have since sent or kept their requirements .
         const reopenedOutcome = { reopened: true, reopenedBy: accountId, reopenedAt: this._clock(), reopenReason: input.reason, ...(p.outcome?.reason ? { escalation: p.outcome.reason, ...(p.outcome.reasonByPerson ? { escalationByPerson: true } : {}) } : {}), answered: [] };
         const done = await this._repo.updateProposal(p.id, heldVersion, { state: States.COLLECTING, round: p.round + 1, collectDueAt: this._clock() + (await this._windows()).collectMinutes * MINUTE, outcome: reopenedOutcome });
         await this._audit(p.id, caller, 'transition', `${States.ESCALATED}→${States.COLLECTING} (re-opened: ${input.reason || 'change conditions'})`, done.version);
@@ -1051,10 +1060,10 @@ export class Signoff {
       const chainOn = Boolean(this._cfg.fixedChain || (await this._repo.getSetting(signoffChainKey(p.id)).catch(() => null))?.sequential);
       const versions = chainOn ? await this._recordedVersions(p) : null;
       const deliverable = bound ? { ...bound, ...(versions ? { approvedFor: p.requiredDepts.filter((d) => versions[d] === bound.label).length, of: p.requiredDepts.length } : {}) } : null;
-      // J03: a role that approved in a chain has done its check; only a decision-maker's override leaves checks to do.
+      // a role that approved in a chain has done its check; only a decision-maker's override leaves checks to do.
       const signed = chainOn ? Object.entries(plan.approvals ?? {}).filter(([d, a]) => d !== 'override' && a && a !== SYSTEM.accountId).map(([d]) => d) : [];
       const tasks = buildTasks(plan, p.requiredDepts, rows, { proposalId: p.id, signed, roles: this._policy.taskRoles });
-      // J19: the PM is on leave when the decision completes: the publish task goes to the deputy who can do it.
+      // the PM is on leave when the decision completes: the publish task goes to the deputy who can do it.
       const cover = chainOn ? (await this._covering()).get(this._policy.taskRoles.publisher) : null;
       for (const t of tasks) if (cover && t.dept === this._policy.taskRoles.publisher && t.kind === 'release') t.ownerAccountId = cover.accountId;
       return { ...plan, tasks, ...(deliverable ? { deliverable } : {}) };
@@ -1064,7 +1073,7 @@ export class Signoff {
     }
   }
 
-  /** Version taken first, then recorded, then changed: a conflict is found before the record says it happened (red team R4 G04). Returns the version held. */
+  /** Version taken first, then recorded, then changed: a conflict is found before the record says it happened. Returns the version held. */
   async _holdAndRecord(p, caller, tool, raw) {
     const held = await this._repo.updateProposal(p.id, p.version, {});
     await this._auditFirst(p.id, caller, tool, raw, held.version);
@@ -1111,7 +1120,7 @@ export class Signoff {
       return null;
     }
     try {
-      // The sweeper commits too: the same rules on the approvals as stored (red team r4-2 L03).
+      // The sweeper commits too: the same rules on the approvals as stored.
       const ruleBroken = await this._commitRuleBroken(p, arb);
       if (ruleBroken) {
         const esc = await this._escalate(p, SYSTEM, `the approvals break the sign-off rules: ${ruleBroken}`);
@@ -1270,7 +1279,7 @@ export class Signoff {
     await this._repo.setSetting(signoffChainKey(p.id), { ...cfg, rework: null }, caller.accountId, this._clock());
     await this._audit(p.id, caller, 'ready_for_review', why, bumped.version);
     // Stored from here on: a failure to open step 1's request is logged, not reported as a failed call, and the next sweep
-    // or panel load opens it (r5 fault team ready_for_review: E_INTERNAL with the change stored).
+    // or panel load opens it (fault test: E_INTERNAL with the change stored).
     await this._syncRequests(p.id).catch((e) => console.error(`ERROR step 1's request could not be opened for ${p.id} after it was marked ready; the next sweep opens it: ${e?.message ?? e}`));
     this._boardCache?.clear();
     return bumped.version;
@@ -1321,13 +1330,13 @@ export class Signoff {
         throw new ConcordiaError(Codes.FORBIDDEN, 'only a participant of this proposal or an administrator can update the deliverable version');
       }
       const label = this._admitLabel(raw?.label, 'label', VER_LABEL_MAX);
-      // K01: while sent back, a new version restarts step 1, so only those who may say "Ready for review" can add it.
+      // while sent back, a new version restarts step 1, so only those who may say "Ready for review" can add it.
       // Read without a fallback: if the chain cannot be read, nothing is written.
       const hold = p.state === States.PENDING_SIGNOFF ? await this._repo.getSetting(signoffChainKey(p.id)) : null;
       if (hold?.rework && !(await this._mayEndRework(p, hold.rework.by, accountId))) {
         throw new ConcordiaError(Codes.FORBIDDEN, `sent back: only the person who opened the request, ${this._deptNames([hold.rework.by])}, the PM or an administrator can add the new version`);
       }
-      // J31: binding a first version after approvals OR replacing the video takes everyone's approval away: only the opener, the PM or an administrator may do it (S7).
+      // binding a first version after approvals OR replacing the video takes everyone's approval away: only the opener, the PM or an administrator may do it.
       if (!isAdmin && p.createdBy !== accountId && p.requiredDepts.includes(this._policy.lead) && !this._policy.coordinators.some((d) => mine.has(d)) && p.state === States.PENDING_SIGNOFF) {
         const arb = await this._repo.getLatestArbitration(p.id);
         const acks = arb ? (await this._repo.listSignoffs(arb.id)).filter((x) => x.status === 'final' && x.decision === 'ack') : [];
@@ -1339,9 +1348,9 @@ export class Signoff {
       let url = null;
       if (asText(raw?.url, 'url').trim() !== '') {
         const u = asText(raw.url, 'url').trim();
-        if (u.length > 400 || /\s/.test(u)) throw new ConcordiaError(Codes.SCHEMA, '`url` must be a valid https link without spaces');
+        if (u.length > 400 || /\s/.test(u)) throw new ConcordiaError(Codes.SCHEMA, 'The link must be a valid https link without spaces');
         let parsed;
-        try { parsed = new URL(u); } catch { throw new ConcordiaError(Codes.SCHEMA, '`url` must be a valid https link'); }
+        try { parsed = new URL(u); } catch { throw new ConcordiaError(Codes.SCHEMA, 'The link must be a valid https link'); }
         if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
           throw new ConcordiaError(Codes.SCHEMA, '`url` must be a public https link without credentials');
         }
@@ -1366,7 +1375,7 @@ export class Signoff {
       const inSignoff = p.state === States.PENDING_SIGNOFF && (changed || !prev?.label);
       // What changed, in words for the record and the notices: the link itself is never copied into them.
       const what = labelChanged ? `from ${prev.label} to ${label}${linkChanged ? ' (link also changed)' : ''}` : linkChanged ? `link changed (still ${label})` : label;
-      // Acquire optimistic lock with replanPending BEFORE mutating settings while in PENDING_SIGNOFF so a concurrent signOff sees it and backs out cleanly (S6).
+      // Acquire optimistic lock with replanPending BEFORE mutating settings while in PENDING_SIGNOFF so a concurrent signOff sees it and backs out cleanly.
       const locked = await this._repo.updateProposal(p.id, p.version, inSignoff ? { outcome: { ...(p.outcome ?? {}), replanPending: true } } : {});
       const entry = { proposalId: p.id, label, url, updatedBy: accountId, updatedAt: now, previous: prev?.label ?? null };
       try {
@@ -1379,10 +1388,10 @@ export class Signoff {
       let voidedCount = 0;
       let voidedDrafts = 0;
       let version = locked.version;
-      // S6 & S7: re-read sign-offs inside the lock after mutating ver:. First-time binding AND later changes void any prior approvals/drafts so all 5 cover the bound file.
+      // re-read sign-offs inside the lock after mutating ver:. First-time binding AND later changes void any prior approvals/drafts so all 5 cover the bound file.
       // The version is stored from here on. If voiding or re-planning fails half way, the "re-plan pending" mark stays: no
       // approval counts and the sweeper rebuilds the plan, so the call reports the stored version instead of a failure
-      // (r5 fault team version_void: E_INTERNAL with the version bound and approvals voided).
+      // (fault test: E_INTERNAL with the version bound and approvals voided).
       let finishing = false;
       if (inSignoff) try {
         forgetCallCache();
@@ -1396,12 +1405,12 @@ export class Signoff {
           const chainCfg = await this._repo.getSetting(signoffChainKey(p.id));
           if (chainCfg?.sequential || this._cfg.fixedChain) {
             const baseCfg = chainCfg ?? { sequential: true, order: this._reg.keys, voided: [] };
-            const voidedEntries = voidedApprovals(priorAcks, p.round, baseCfg.versions, { by: 'version_update', reason: `Deliverable updated ${what}`, at: iso(now) });
+            const voidedEntries = voidedApprovals(priorAcks, p.round, baseCfg.versions, { by: 'version_update', reason: `File updated ${what}`, at: iso(now) });
             const nextChain = {
               ...baseCfg,
               versions: {},
               voided: [...(baseCfg.voided ?? []), ...voidedEntries],
-              lastSendBack: { by: 'version_update', reason: `Deliverable updated ${what}`, at: iso(now) },
+              lastSendBack: { by: 'version_update', reason: `File updated ${what}`, at: iso(now) },
             };
             await this._repo.setSetting(signoffChainKey(p.id), nextChain, accountId, now);
           }
@@ -1422,7 +1431,7 @@ export class Signoff {
         finishing = true;
         console.error(`ERROR version ${label} was bound to ${p.id} but voiding or re-planning failed; the sweeper finishes it: ${e?.message ?? e}`);
       }
-      // J04: a new version answers a send-back, so step 1 can review it.
+      // a new version answers a send-back, so step 1 can review it.
       const sentBack = p.state === States.PENDING_SIGNOFF && (changed || !prev?.label) ? await this._repo.getSetting(signoffChainKey(p.id)).catch(() => null) : null;
       if (sentBack?.rework) version = (await this._endRework(caller, p.id, `new version ${label}`)) ?? version;
       this._boardCache?.clear();

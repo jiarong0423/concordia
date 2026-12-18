@@ -1,4 +1,4 @@
-/** Error codes shared by every Concordia tool (see plan §6.3). */
+/** Error codes shared by every Concordia tool. */
 export const Codes = Object.freeze({
   SCHEMA: 'E_SCHEMA',
   ADMISSION: 'E_ADMISSION',

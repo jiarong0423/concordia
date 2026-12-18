@@ -7,13 +7,13 @@
  * - A person opens and closes a meeting in the panel. An assistant speaks only from the seat its own person gave it.
  * - A meeting approves nothing and changes no condition, plan, version or turn.
  * - People speak first: each seat is in person, and its person is told of the meeting before it starts. They come, or send their
- *   own assistant with a note of what to say (owner ruling 2026-12-18); a seat whose person did neither is waited for until the
+ *   own assistant with a note of what to say; a seat whose person did neither is waited for until the
  *   round's minutes are up or the convener goes on (waitingFor). A person may close it at any time; a role that said nothing is listed.
  * - It runs in rounds (seatCards.js). In each, a role's assistant and its person have one statement each, counted apart, so an
  *   assistant can never use up its person's turn. Once the person has spoken, their assistant no longer speaks for that role.
  * - The chair is one AI seat of its own, AI_CHAIR, called up by the convener (service/chair.js): it has no view and no vote and keeps
  *   the board. The convener has one seat, in person, and sends no assistant anywhere: their assistant only chairs.
- * - Nobody plays a seat and there is no dry run (owner ruling 2026-12-18). Only the convener, a person, turns what was said into a direction.
+ * - Nobody plays a seat and there is no dry run. Only the convener, a person, turns what was said into a direction.
  * - The minutes are put together by fixed rules from what was said; no language model writes them.
  * - It ends in one of two ways, both in a person's words: a direction, with who does what by when, or "next time", which needs
  *   nobody to have agreed and can be opened again with what was left.
@@ -40,10 +40,10 @@ const wf = (v) => (typeof v === 'string' ? v.toWellFormed() : v);
 import { defaultDeptName } from '../departments.js';
 import { asText, shortId, flagOn, isSample, sampleMark, ERASED, REVIEW_RULES_KEY, meetingPrefix, seatPrefix, deliverableVersionKey } from './shared.js';
 
-/** The four parts of a handover to an assistant sent to a seat (owner ruling 2026-12-18), as the panel asks for them. */
+/** The four parts of a handover to an assistant sent to a seat, as the panel asks for them. */
 export const HANDOVER = Object.freeze([['progress', 'Where it stands'], ['direction', 'Where it is going'], ['ability', 'What I can and cannot do'], ['say', 'What I want said']]);
 export const HANDOVER_PART_MAX = 160;
-/** The PM's summary of this meeting, sent with the notice, and the claim label of each seat (owner ruling 2026-12-18). */
+/** The PM's summary of this meeting, sent with the notice, and the claim label of each seat. */
 export const SUMMARY_MAX = 500;
 export const SEAT_LABEL_MAX = 80;
 const NOTE_MAX = SAY_MAX; // a note stands in for its person's statement, so the fullest meeting still fits its row (seat.meeting.test.js)
@@ -110,7 +110,7 @@ export class Meeting {
     throw stateErr('the meeting is busy at this moment; try again');
   }
 
-  /** A person with a role on this request opens a meeting, in the panel, and sits in that role's seat in person (owner ruling 2026-12-17). */
+  /** A person with a role on this request opens a meeting, in the panel, and sits in that role's seat in person. */
   openMeeting(caller, raw) {
     return this._run('open_meeting', caller, raw, async () => {
       const accountId = this._requireCaller(caller);
@@ -140,10 +140,10 @@ export class Meeting {
       const allowed = [...p.requiredDepts, ...extra];
       const unknown = asked.filter((r) => !allowed.includes(r));
       if (unknown.length) throw new ConcordiaError(Codes.SCHEMA, `\`invite\` names roles of this request: ${allowed.join(', ')}`);
-      // The convener's own pick of seats (owner ruling 2026-12-17): each role comes in person, is held by AI, or is not in this
+      // The convener's own pick of seats: each role comes in person, is held by AI, or is not in this
       // meeting at all. `seats` is "role:person,role:ai,..."; `invite` names the roles in person and AI holds the rest; a taken-up
       // meeting keeps its seats.
-      if (flagOn(raw?.fillIn)) throw new ConcordiaError(Codes.SCHEMA, 'there is no dry run (owner ruling 2026-12-18): every seat is its own person\'s');
+      if (flagOn(raw?.fillIn)) throw new ConcordiaError(Codes.SCHEMA, 'there is no dry run: every seat is its own person\'s');
       const picked = this._seatsFrom(raw, allowed);
       if (picked && asked.length) throw new ConcordiaError(Codes.SCHEMA, 'pass `seats` or `invite`, not both');
       // The convener speaks from a seat of their own, in person, always: someone with no role here does not convene.
@@ -152,27 +152,27 @@ export class Meeting {
       for (const r of [...(await this._freshDeptsOf(accountId))].filter((x) => p.requiredDepts.includes(x))) if (!(await this._ownReview(p, r, accountId))) mineIn.push(r);
       if (!mineIn.length) throw new ConcordiaError(Codes.FORBIDDEN, 'the convener speaks from their own seat: only a person with a role on this request opens a meeting');
       if (picked && !mineIn.some((r) => picked.person.includes(r))) throw new ConcordiaError(Codes.SCHEMA, `you convene this meeting, so your own seat comes in person: add ${mineIn[0]}:person`);
-      // The convener has one seat (owner ruling 2026-12-17): their other roles here are not in this meeting.
+      // The convener has one seat: their other roles here are not in this meeting.
       const ownSeat = allowed.find((r) => mineIn.includes(r) && (!picked || picked.person.includes(r)));
       const twice = mineIn.filter((r) => r !== ownSeat && (picked ? picked.person : asked).includes(r));
       if (twice.length) throw new ConcordiaError(Codes.SCHEMA, `the convener has one seat (${ownSeat}): leave out ${twice.join(', ')}`);
       const invited = (picked ? allowed.filter((r) => picked.person.includes(r)) : allowed.filter((r) => mineIn.includes(r) || (asked.length ? asked.includes(r) : before && Array.isArray(before.invited) ? before.invited.includes(r) : p.requiredDepts.includes(r)))).filter((r) => r === ownSeat || !mineIn.includes(r));
-      // Every seat is in person (owner ruling 2026-12-18): a role is in the meeting when it is invited, and nobody holds a seat for AI.
+      // Every seat is in person: a role is in the meeting when it is invited, and nobody holds a seat for AI.
       const roles = invited;
       // The kind of meeting: given by the convener, or left to the chair, who proposes it before round 1 for the convener to confirm.
       const kindRaw = asText(raw?.kind, 'kind').trim().toLowerCase();
       if (kindRaw && !KINDS.includes(kindRaw) && kindRaw !== 'chair') throw new ConcordiaError(Codes.SCHEMA, `\`kind\` is ${KINDS.join(' or ')}, or chair to let the chair propose it`);
-      // No kind by default (owner ruling 2026-12-17): a meeting goes on only from the convener's own proposal, the kind and the minutes
+      // No kind by default: a meeting goes on only from the convener's own proposal, the kind and the minutes
       // each round waits for the people (1 to 3). Given both on opening, round 1 begins; otherwise it waits in setup for their start.
       const kind = before ? before.kind ?? null : kindRaw === 'chair' ? null : kindRaw || null;
       const speakMin = numberIn(raw, 'minutes');
       if (speakMin !== null && !(speakMin >= 1 && speakMin <= SPEAK_MIN_MAX)) throw new ConcordiaError(Codes.SCHEMA, `\`minutes\` is how long each round waits for the people in person: 1 to ${SPEAK_MIN_MAX}`);
-      // The whole meeting (owner ruling 2026-12-18): 15 to 20 minutes; each speaker then has `minutes` in turn.
+      // The whole meeting: 15 to 20 minutes; each speaker then has `minutes` in turn.
       const totalMin = numberIn(raw, 'total');
       if (totalMin !== null && !(totalMin >= TOTAL_MIN_MIN && totalMin <= TOTAL_MIN_MAX)) throw new ConcordiaError(Codes.SCHEMA, `\`total\` is how long the whole meeting runs: ${TOTAL_MIN_MIN} to ${TOTAL_MIN_MAX} minutes`);
       const begins = Boolean(kind && speakMin && totalMin);
       const pairs = roles.flatMap((a, x) => roles.slice(x + 1).filter((b) => this._linked(a, b)).map((b) => [a, b]));
-      const doc = { proposalId: p.id, n, topic, doneWhen, status: 'open', openedBy: accountId, openedAt: now, invited, own: [ownSeat], /* the convener's one seat */ roles, chair: AI_CHAIR, ...(summary ? { summary } : {}), ...(Object.keys(labels).length ? { labels: this._labelsFor(labels, roles) } : {}), /* one fixed AI chair, called up by the convener (owner ruling 2026-12-18) */ ...(kind ? { kind } : {}), round: begins ? 1 : 0, ...(speakMin ? { speakMin } : {}), ...(totalMin ? { totalMin } : {}), ...(begins ? { roundAt: now, startedAt: now } : {}), /* minutes chosen on opening are kept for the start */ ...(pairs.length ? { pairs } : {}), turns: [], ...(before ? { continues: from } : {}), ...(rules.length ? { rules } : {}) };
+      const doc = { proposalId: p.id, n, topic, doneWhen, status: 'open', openedBy: accountId, openedAt: now, invited, own: [ownSeat], /* the convener's one seat */ roles, chair: AI_CHAIR, ...(summary ? { summary } : {}), ...(Object.keys(labels).length ? { labels: this._labelsFor(labels, roles) } : {}), /* one fixed AI chair, called up by the convener */ ...(kind ? { kind } : {}), round: begins ? 1 : 0, ...(speakMin ? { speakMin } : {}), ...(totalMin ? { totalMin } : {}), ...(begins ? { roundAt: now, startedAt: now } : {}), /* minutes chosen on opening are kept for the start */ ...(pairs.length ? { pairs } : {}), turns: [], ...(before ? { continues: from } : {}), ...(rules.length ? { rules } : {}) };
       // Two people opening at the same moment aim at the same number: the store keeps one.
       if (!(await this._repo.casSetting(meetingKey(p, n), null, doc, accountId, now))) throw stateErr('a meeting was just opened on this request; refresh and join it');
       this._boardCache?.clear();
@@ -192,7 +192,7 @@ export class Meeting {
       const role = asText(raw?.seat, 'seat').trim() && !asText(raw?.dept, 'dept').trim() ? await this._roleByLabel(p, raw) : S.str(raw, 'dept', { max: 20 }).trim().toLowerCase();
       if (!p.requiredDepts.includes(role) && !this._extraSeats(p).includes(role)) this._requirePartOf(p, role);
       const person = caller?.channel === 'ui';
-      if (flagOn(raw?.simulate)) throw new ConcordiaError(Codes.SCHEMA, 'nobody plays a seat (owner ruling 2026-12-18): leave `simulate` out; a person speaks, or sends their own assistant with a note');
+      if (flagOn(raw?.simulate)) throw new ConcordiaError(Codes.SCHEMA, 'nobody plays a seat: leave `simulate` out; a person speaks, or sends their own assistant with a note');
       await this._requireRole(accountId, role);
       await this._requireNotOwnReview(p, role, accountId);
       this._requireOpenRequest(p);
@@ -210,7 +210,7 @@ export class Meeting {
       const replyTo = numberIn(raw, 'replyTo');
       const meant = numberIn(raw, 'round');
       let label = null;
-      // The app's own delegate (built in, owner ruling 2026-12-18) holds no MCP seat: the person's sending it in the panel is its seat,
+      // The app's own delegate holds no MCP seat: the person's sending it in the panel is its seat,
       // checked below against the meeting (only the person who sent it, only in its turn).
       const byApp = caller?.channel === 'auto';
       if (byApp) label = 'AI delegate (Forge LLM)';
@@ -224,7 +224,7 @@ export class Meeting {
       const doc = await this._changeMeeting(p, accountId, numberIn(raw, 'meeting'), (m) => {
         if (rule !== null && !(Number.isInteger(rule) && m.rules?.[rule - 1])) throw new ConcordiaError(Codes.SCHEMA, m.rules?.length ? `\`rule\` must be a number from 1 to ${m.rules.length}` : 'this meeting has no rules from the PM; leave `rule` out');
         if (inSetup(m)) throw stateErr('the meeting has not started: the convener starts round 1 with its kind and the minutes each round waits for the people (the chair may propose the kind first)', 'Wait; read get-meeting-action again once round 1 has begun.');
-        // An assistant names the round it read, so a word sent again after that round ended is refused, not moved on (red-team round 2).
+        // An assistant names the round it read, so a word sent again after that round ended is refused, not moved on.
         if (!person && meant === null) throw new ConcordiaError(Codes.SCHEMA, 'pass the `round` you read in get-meeting-action', 'Call get-meeting-action and pass its round.');
         if (!stancesOf(m).includes(stance)) throw new ConcordiaError(Codes.SCHEMA, `this meeting is a ${m.kind ?? 'plan'}: \`stance\` is one of ${stancesOf(m).join(', ')}`);
         if (replyTo !== null && !(replyTo >= 1 && replyTo <= m.turns.length)) throw new ConcordiaError(Codes.SCHEMA, m.turns.length ? `\`replyTo\` is the number of a statement, from 1 to ${m.turns.length}` : 'nothing has been said yet; leave `replyTo` out');
@@ -236,7 +236,7 @@ export class Meeting {
         if (person && m.openedBy === accountId && (m.own ?? []).length && !convenerSeat(m, role)) throw stateErr(`you convene this meeting and have one seat: speak from ${this._policy.knownSupply(m.own[0])?.label ?? this._reg.get(m.own[0])?.name ?? defaultDeptName(m.own[0])}`, 'Say it from your own seat.');
         if (person && convenerSeat(m, role) && m.openedBy !== accountId) throw stateErr('this is the convener\'s own seat: only the convener speaks there', 'Speak in another meeting, or ask the convener.');
         if (silentChair(m, role) || (!person && role === m.chair)) throw stateErr('this seat has the chair: it gives no view and no vote of its own. Use chair-meeting-action', 'Call chair-meeting-action when the seats have spoken.');
-        // In turn (owner ruling 2026-12-18): one speaker at a time, in the order of the seats, each with their own minutes.
+        // In turn: one speaker at a time, in the order of the seats, each with their own minutes.
         if (inTurns(m)) {
           const now = this._clock();
           if (overTime(m, now)) throw stateErr('the meeting\'s time is over: nobody speaks any more; the convener ends it', 'Say nothing more.');
@@ -249,14 +249,14 @@ export class Meeting {
         // A seat is its person's: their own assistant speaks there only when they sent it with a note.
         if (byApp && !m.delegated?.[role]?.app) throw stateErr('only a seat whose person sent the app\'s own delegate is spoken for by the app');
         if (!person && invitedIn(m, role) && !m.delegated?.[role]) throw stateErr('this seat is in person: its person speaks here, or sends their assistant with a note in the panel', 'Say nothing for this role.');
-        // The note is for the assistant of the person who sent it, not for another holder of the role (red-team round 3, P2).
+        // The note is for the assistant of the person who sent it, not for another holder of the role.
         if (!person && invitedIn(m, role) && m.delegated[role].by !== accountId) throw stateErr('another person with this role sent their own assistant with the note for this seat: only that assistant speaks here', 'Say nothing for this role.');
         if (!person && roundsOver(m)) throw stateErr('the rounds are over; a person ends the meeting', 'Say nothing more. A person ends the meeting in the panel.');
-        // One seat (owner rulings 2026-12-17 and 2026-12-18): the convener's assistant speaks in no seat; it only chairs.
+        // One seat: the convener's assistant speaks in no seat; it only chairs.
         if (!person && m.openedBy === accountId) throw stateErr('you convene this meeting: you speak in person from your own seat, and your assistant only chairs (chair-meeting-action)', 'Say nothing for this role.');
         const twin = m.turns.find((t) => t.by === accountId && !isPlayed(t) && t.role !== role && this._linked(t.role, role));
         if (twin) throw stateErr(`you have spoken for ${twin.role} in this meeting: one person gives one voice for these two roles`, 'Say nothing for this role; another person with it speaks, or nobody does.');
-        // One person, one voice a round, however many seats they hold (owner ruling 2026-12-18, after Robert's Rules: one person, one
+        // One person, one voice a round, however many seats they hold (after Robert's Rules: one person, one
         // vote whatever offices they hold); their own assistant speaking for another seat counts as their voice too.
         const voiced = m.turns.find((t) => (t.round ?? 1) === roundOf(m) && t.by === accountId && t.role !== role && !isPlayed(t));
         if (voiced) throw stateErr(`you have already spoken in round ${roundOf(m)} for ${voiced.role}: one person gives one voice a round, whatever seats they hold`, 'Say nothing for this seat this round; the convener skips its turn.');
@@ -266,7 +266,7 @@ export class Meeting {
         // The person takes their seat back: the note they sent their assistant with goes, so a seat holds either a note or its
         // person's word, and the fullest meeting still fits its row (seat.meeting.test.js).
         if (person && m.delegated?.[role]) { const { [role]: _gone, ...rest } = m.delegated; m.delegated = rest; }
-        const onNote = !person && Boolean(m.delegated?.[role]); // said on its person's note: never set aside (owner ruling 2026-12-17)
+        const onNote = !person && Boolean(m.delegated?.[role]); // said on its person's note: never set aside
         m.turns.push({ round, role, stance, text, via, by: accountId, at: this._clock(), ...(onNote ? { onNote: true } : {}), ...(fix ? { fix } : {}), ...(rule ? { rule } : {}), ...(replyTo ? { replyTo } : {}), ...(label ? { label } : {}), ...(version ? { version } : {}) });
         return m;
       });
@@ -323,14 +323,14 @@ export class Meeting {
       this._requireOpenRequest(p);
       const role = S.str(raw, 'dept', { max: 20 }).trim().toLowerCase();
       await this._requireRole(accountId, role);
-      await this._requireNotOwnReview(p, role, accountId); // who gives no view in a seat sends no assistant to give one (red-team RUL-R1A-2)
-      // The handover (owner ruling 2026-12-18): an assistant comes to the meeting with no memory of its own, so whoever cannot come
+      await this._requireNotOwnReview(p, role, accountId); // who gives no view in a seat sends no assistant to give one
+      // The handover: an assistant comes to the meeting with no memory of its own, so whoever cannot come
       // hands it, before the meeting, where the work stands, where it is going, what they can and cannot do, and what they want said.
       const parts = HANDOVER.map(([key, label]) => [label, asText(raw?.[key], key).trim()]).filter(([, v]) => v);
       for (const [label, v] of parts) if (v.length > HANDOVER_PART_MAX) throw new ConcordiaError(Codes.SCHEMA, `${label} has at most ${HANDOVER_PART_MAX} characters, this has ${v.length}`);
       const typed = parts.length ? parts.map(([label, v]) => `${label}: ${v}`).join('\n') : asText(raw?.note, 'note').trim();
       if (parts.length && asText(raw?.note, 'note').trim()) throw new ConcordiaError(Codes.SCHEMA, 'pass the handover in its four parts or as one `note`, not both');
-      // B, the built-in delegate (owner ruling 2026-12-18): the person sends it with nothing typed, and it speaks from the PM's
+      // B, the built-in delegate: the person sends it with nothing typed, and it speaks from the PM's
       // summary and the seat's claim label. Only on the person's own press, never because they did not answer.
       const builtin = flagOn(raw?.builtin);
       if (builtin && typed) throw new ConcordiaError(Codes.SCHEMA, 'the built-in delegate speaks from the PM\'s summary and your seat\'s label: type nothing, or leave `builtin` out');
@@ -340,9 +340,9 @@ export class Meeting {
       const doc = await this._changeMeeting(p, accountId, numberIn(raw, 'meeting'), (m) => {
         if (!m.roles.includes(role) || !invitedIn(m, role)) throw stateErr('this role is not invited to this meeting; it is not in the meeting');
         if (convenerSeat(m, role)) throw stateErr('you convene this meeting: your own seat is in person, so no assistant takes it');
-        // The convener has one seat (owner ruling 2026-12-17; red-team RUL-R1A-1): their assistant takes no other seat either.
+        // The convener has one seat: their assistant takes no other seat either.
         if (m.openedBy === accountId) throw stateErr('you convene this meeting and have one seat: you send no assistant with a note to another seat', 'Speak from your own seat.');
-        // A note is its sender's: nobody else with the role rewrites or withdraws it (red-team RUL-R1A-2).
+        // A note is its sender's: nobody else with the role rewrites or withdraws it.
         if (m.delegated?.[role] && m.delegated[role].by !== accountId) throw stateErr('another person with this role sent their assistant with a note for this seat: only they change or withdraw it');
         if (m.turns.some((t) => t.role === role && t.via === 'person')) throw stateErr('this role has spoken in person; the seat stays with its person');
         const delegated = { ...(m.delegated ?? {}) };
@@ -359,7 +359,7 @@ export class Meeting {
    * The convener steers, in the panel: `start` confirms the kind and how it ends (the chair's proposal, or their own) and begins
    * round 1; `go_on` ends the wait for the people who have not spoken in this round;
    * `set_aside` keeps an assistant's statement that the AI chair marked as steering the assistants out of the count and of what
-   * later boards name (owner rulings 2026-12-17 and 2026-12-18: the chair only marks; the PM or an administrator other than the convener decides). A concern in it stays open.
+   * later boards name. A concern in it stays open.
    */
   steerMeeting(caller, raw) {
     return this._run('steer_meeting', caller, raw, async () => {
@@ -367,7 +367,7 @@ export class Meeting {
       this._requirePanel(caller, 'the convener steers a meeting in the Concordia panel');
       const { proposalId } = S.parseProposalRef(raw);
       const p = await this._load(proposalId);
-      // An administrator may set a marked statement aside without a role on the request (owner ruling 2026-12-18; ledger #19),
+      // An administrator may set a marked statement aside without a role on the request,
       // as they may close a meeting whose time is over; every other step needs the convener, who is a participant.
       if (!(await this._directory.isAdmin?.(accountId))) await this._requireParticipant(p, accountId);
       this._requireOpenRequest(p);
@@ -383,7 +383,7 @@ export class Meeting {
       const [admin, mine] = step === 'set_aside' ? await Promise.all([this._directory.isAdmin?.(accountId), this._freshDeptsOf(accountId)]) : [false, new Set()];
       const mayAside = Boolean(admin) || this._policy.coordinators.some((d) => p.requiredDepts.includes(d) && mine.has(d));
       const doc = await this._changeMeeting(p, accountId, numberIn(raw, 'meeting'), (m) => {
-        // The convener calls up the chair that marks; someone else sets aside (owner ruling 2026-12-18): the PM or an administrator.
+        // The convener calls up the chair that marks; someone else sets aside: the PM or an administrator.
         if (step === 'set_aside' ? m.openedBy === accountId || !mayAside : m.openedBy !== accountId) throw new ConcordiaError(Codes.FORBIDDEN, step === 'set_aside' ? (m.openedBy === accountId ? 'you called up the chair that marked it: the PM or an administrator other than you sets it aside' : 'only the PM or an administrator sets a marked statement aside') : 'only the person who opened this meeting steers it');
         if (step === 'start') {
           if (!inSetup(m)) throw stateErr('this meeting has already started');
@@ -413,13 +413,13 @@ export class Meeting {
         if (step === 'extend') {
           if (!inTurns(m)) throw stateErr('this meeting is from before the time rules: it has no whole-meeting time to extend');
           if (m.extended) throw stateErr(`the meeting was already extended once, by ${EXTEND_MIN} minutes`);
-          if (overTime(m, this._clock())) throw stateErr('the meeting\'s time is over: it is extended before its end, not after; the convener ends it'); // red team 2026-12-18
+          if (overTime(m, this._clock())) throw stateErr('the meeting\'s time is over: it is extended before its end, not after; the convener ends it');
           return { ...m, extended: true };
         }
         if (step === 'skip') {
           const t = inTurns(m) ? turnOf(m, this._clock()) : null;
           if (!t) throw stateErr('nobody has the turn now');
-          // A double click must not skip two speakers (red team 2026-12-18): the click names the seat it meant to skip.
+          // A double click must not skip two speakers: the click names the seat it meant to skip.
           const whom = asText(raw?.dept, 'dept').trim().toLowerCase();
           if (!whom) throw new ConcordiaError(Codes.SCHEMA, `say whose turn you skip in \`dept\` (now: ${t.role}), so a second click does not skip the next speaker`);
           if (whom !== t.role) throw stateErr(`${whom} no longer has the turn (now: ${t.role}); nothing was skipped`);
@@ -447,13 +447,13 @@ export class Meeting {
   _labelsFor(labels, roles) {
     for (const r of Object.keys(labels)) if (!roles.includes(r)) throw new ConcordiaError(Codes.SCHEMA, `\`labels\` names ${r}, which has no seat in this meeting`);
     const seen = new Set();
-    // A label mixing Latin with Cyrillic or Greek letters looks like another one (red team 2026-12-18); labels are compared after NFKC.
+    // A label mixing Latin with Cyrillic or Greek letters looks like another one; labels are compared after NFKC.
     for (const v of Object.values(labels)) if (/[A-Za-z]/.test(v) && /[\u0370-\u03FF\u0400-\u04FF]/.test(v)) throw new ConcordiaError(Codes.SCHEMA, `the label "${v}" mixes Latin with Cyrillic or Greek letters, so it looks like another label: write it in one alphabet`);
     for (const v of Object.values(labels)) { const k = labelKey(v); if (seen.has(k)) throw new ConcordiaError(Codes.SCHEMA, `two seats have the label "${v}": an assistant claims a seat by its label, so each is different`); seen.add(k); }
     return labels;
   }
 
-  /** The seat an assistant claimed by its label (owner ruling 2026-12-18: it clicks the seat's label, not a role key). */
+  /** The seat an assistant claimed by its label. */
   async _roleByLabel(p, raw) {
     const want = labelKey(asText(raw?.seat, 'seat').trim());
     const open = (await this._meetingsOf(p)).filter((m) => m.status === 'open' && (numberIn(raw, 'meeting') === null || m.n === numberIn(raw, 'meeting')));
@@ -470,7 +470,7 @@ export class Meeting {
     for (const part of text.split(/[\s,]+/).filter(Boolean)) {
       const [role, how = 'person'] = part.toLowerCase().split(':');
       if (!allowed.includes(role)) throw new ConcordiaError(Codes.SCHEMA, `\`seats\` names roles of this request: ${allowed.join(', ')}`);
-      // Whether an assistant comes is its person's choice, not the convener's (owner ruling 2026-12-18).
+      // Whether an assistant comes is its person's choice, not the convener's.
       if (how !== 'person') throw new ConcordiaError(Codes.SCHEMA, '`seats` names the roles invited, each as role or role:person: every seat is its person\'s, who comes or sends their own assistant; a role left out is not in this meeting');
       if (person.includes(role)) throw new ConcordiaError(Codes.SCHEMA, `\`seats\` names ${role} twice`);
       person.push(role);
@@ -514,8 +514,8 @@ export class Meeting {
     const earlier = at < 0 ? null : { statement: at + 1, stance: m.turns[at].stance, text: m.turns[at].text, ...(m.turns[at].fix ? { fix: m.turns[at].fix } : {}) };
     const sentWith = via === 'person' || (reader && m.delegated?.[role] && m.delegated[role].by !== reader) ? null : m.delegated?.[role]?.note ?? null; // a note is for its sender's assistant
     const note = seatBrief({ role, name, via, silent, meeting, earlier, record, sentWith, aiSeat: Array.isArray(m.invited) && m.roles.includes(role) && !invitedIn(m, role), inPerson: Array.isArray(m.invited) && invitedIn(m, role), own: convenerSeat(m, role), question: m.boards?.find((b) => b.round === roundOf(m) - 1)?.ask?.[role] ?? null });
-    // The AI chair reads this meeting and the handovers the seats were given, and nothing else (owner ruling 2026-12-18).
-    // Every seat reads the PM's summary and its own claim label (owner ruling 2026-12-18).
+    // The AI chair reads this meeting and the handovers the seats were given, and nothing else.
+    // Every seat reads the PM's summary and its own claim label.
     if (m.summary || m.labels?.[role]) Object.assign(note, { ...(m.summary ? { summary: m.summary } : {}), ...(m.labels?.[role] ? { seatLabel: m.labels[role] } : {}) });
     return role === AI_CHAIR && via === 'assistant' ? { ...note, labels: m.labels ?? {}, handovers: Object.entries(m.delegated ?? {}).map(([r, d]) => ({ seat: nameOf(r), note: d.note })) } : note;
   }
@@ -553,7 +553,7 @@ export class Meeting {
       this._requireOpenRequest(p);
       const cancel = flagOn(raw?.cancel);
       const result = flagOn(raw?.nextTime) ? 'next_time' : 'direction';
-      // "Next time: ..." typed into a topic left for next time would read twice in the Jira comment (red-team round 2, P2).
+      // "Next time: ..." typed into a topic left for next time would read twice in the Jira comment.
       const typed = wf(raw?.outcome);
       const outcome = cancel ? null : this._admitLabel(result === 'next_time' && typeof typed === 'string' ? typed.replace(/^\s*next time\s*[:：]\s*/i, '') || typed : typed, 'outcome', OUTCOME_MAX);
       const steps = cancel ? [] : this._stepsFrom(p, raw?.steps);
@@ -562,7 +562,7 @@ export class Meeting {
       const coordinates = this._policy.coordinators.some((d) => p.requiredDepts.includes(d) && mine.has(d));
       const doc = await this._changeMeeting(p, accountId, numberIn(raw, 'meeting'), (m) => {
         // The convener, or the PM as the request's co-organizer, closes a meeting; a site administrator only one whose time is over and
-        // nobody closed (owner ruling 2026-12-18, after Teams: only the organizer and named co-organizers end a meeting for everyone).
+        // nobody closed.
         const stuck = inTurns(m) ? overTime(m, this._clock()) : roundsOver(m);
         if (m.openedBy !== accountId && !coordinates && !(admin && stuck)) throw new ConcordiaError(Codes.FORBIDDEN, admin ? 'an administrator closes only a meeting whose time is over; until then the person who opened it or the PM closes it' : 'only the person who opened the meeting or the PM can close it');
         const closedAt = this._clock();
@@ -574,7 +574,7 @@ export class Meeting {
         return { ...done, minutesHash: minutesHash(minutesOf(done)) };
       }, { room: ROW_BYTES });
       // The chair's summary goes out after every meeting that ends with words: a direction to each role with its steps, a topic
-      // left for next time once, with what is still open (owner ruling 2026-12-17).
+      // left for next time once, with what is still open.
       const routed = doc.minutes?.result === 'direction' || doc.minutes?.result === 'next_time' ? await this._routeSteps(p, doc) : [];
       return { proposalId: p.id, meeting: doc.n, status: doc.status, minutes: doc.minutes ? minutesOf(doc) : null, minutesHash: doc.minutesHash ?? null, routed };
     });
@@ -592,8 +592,8 @@ export class Meeting {
     const head = `"${p.title}", meeting ${doc.n} "${doc.topic}" ${next ? 'left for next time' : 'decided'}: ${doc.minutes.outcome}`;
     const open = minutesOf(doc).stillOpen ?? [];
     // A meeting since kinds always has an AI chair (an AI seat's, or its own); an older row may name a role's chair.
-    // Credit follows who wrote the boards: none at all, or the AI chair, the only one that writes them (owner ruling 2026-12-17);
-    // when a person moved a round on without one, it says how many of the rounds the chair summed up (red-team round 3, P2).
+    // Credit follows who wrote the boards: none at all, or the AI chair, the only one that writes them;
+    // when a person moved a round on without one, it says how many of the rounds the chair summed up.
     const boards = doc.boards ?? [];
     const ended = Math.min(Math.max((doc.round ?? 1) - 1, 0), ROUNDS.length);
     const part = boards.length && boards.length < ended ? ` The AI chair wrote ${boards.length} of ${ended} boards; a person moved the other rounds on without one.` : '';
@@ -714,9 +714,9 @@ export class Meeting {
       const kept = short ? view.turns.filter((t) => t.round === view.round || !summed.has(t.round) || toName.has(t.n)) : view.turns;
       if (seat && seat !== AI_CHAIR && !this._extraSeats(p).includes(seat)) this._requirePartOf(p, seat);
       const live = view.status === 'open' ? doc : null;
-      // The convener's assistant chairs (owner ruling 2026-12-18): the AI chair's seat is theirs to read.
+      // The convener's assistant chairs: the AI chair's seat is theirs to read.
       const yours = [...view.roles.filter((r) => mine.has(r)), ...(live?.chair === AI_CHAIR && live.openedBy === accountId ? [AI_CHAIR] : [])];
-      const viaOf = async () => (caller?.channel === 'ui' ? 'person' : 'assistant'); // nobody plays a seat (owner ruling 2026-12-18)
+      const viaOf = async () => (caller?.channel === 'ui' ? 'person' : 'assistant'); // nobody plays a seat
       const notes = await Promise.all((seat ? [seat] : yours).map(async (role) => { const via = await viaOf(role); return this._briefFor(role, via, live, { reader: accountId, record: via === 'person' || role === AI_CHAIR || role === live?.chair || !mine.has(role) ? null : await this._recordFor(p, role, all), silent: caller?.channel !== 'ui' && role !== AI_CHAIR && (await this._ownReview(p, role, accountId)) }); }));
       // A direction is routed by department: an assistant reads the steps of its own roles; the panel and the PM read them all.
       const steps = stepsIn(views).map((x) => ({ ...x, done: x.done ? { by: nameOf(x.done.by), at: x.done.at } : null, yours: mine.has(x.owner) }));

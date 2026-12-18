@@ -49,7 +49,7 @@ const person = (id) => ({ accountId: id, via: 't', channel: 'ui' });
   const report = await must('getAuditReport', { proposalId: p.proposalId });
   const lines = report.entries.map((e) => e.what);
   assert.ok(lines.some((x) => /^AI record updated — sample Security required checks \+\d/.test(x)), lines.join('\n'));
-  assert.deepEqual(lines.filter((x) => x.includes('was refused')), ['Submitted required checks was refused (E_VERSION_CONFLICT)']);
+  assert.deepEqual(lines.filter((x) => x.includes('not accepted')), ['Submitted required checks: not accepted (the page was out of date)']);
   assert.ok(lines.includes('Waiting for a person — waiting for a person to confirm: Legal'));
   ok('B1: events Concordia records in words are shown as they happened; only error codes read as refused');
 }

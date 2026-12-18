@@ -1,7 +1,7 @@
 /**
  * The read-only outside review of 2026-12-05: one check per finding that was confirmed
  * and fixed. G01 a re-opened release past its window, G02 request sync failures logged, G08 the PM offered once in the
- * leave form, G09 the approval card's way to add the deliverable. (G10 is fixed inside redteam.list.matrix.test.js.)
+ * leave form, G09 the approval card's way to add the deliverable.
  */
 import { serviceSource } from './helpers/serviceSource.js';
 import assert from 'node:assert/strict';
@@ -97,13 +97,13 @@ await t('G08', 'the leave form offers the PM once, as both steps, and noting it 
   assert.deepEqual([...(cover.active ?? [])].sort(), ['pm_final', 'pm_review'], 'one leave covers both PM steps');
 });
 
-await t('G09', 'an approval card with no version set has "Add the deliverable", which opens the form under Who signs off', async () => {
+await t('G09', 'an approval card with no version set has "Choose the file to review", which opens the form under Who signs off', async () => {
   const pv = await course();
   const robin = await mountLive({ user: 'fa_peer', pv });
-  const add = all(robin.root, 'button').filter((b) => b.textContent.trim() === 'Add the deliverable');
+  const add = all(robin.root, 'button').filter((b) => b.textContent.trim() === 'Choose the file to review');
   assert.equal(add.length, 1, 'one button, in the approval card');
   assert.match(add[0].className, /\bac-veradd\b/);
-  await robin.click('Add the deliverable');
+  await robin.click('Choose the file to review');
   const fold = all(robin.root, 'details').find((d) => d.attrs.id?.startsWith('verfold-'));
   assert.ok(fold, 'the deliverable form exists');
   assert.equal(fold.open === true || fold.attrs.open !== undefined, true, 'and is open');

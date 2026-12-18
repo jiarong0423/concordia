@@ -44,7 +44,7 @@ export class People {
    */
   async _dispatchTurn(p, chain, dept, arbitrationId) {
     try {
-      if (chain.rework) return; // J04: sent back and not yet ready again: nobody's turn
+      if (chain.rework) return; // sent back and not yet ready again: nobody's turn
       const cover = (await this._covering()).get(dept) ?? null;
       const route = cover ? null : await this._routeFor(dept);
       const to = (cover ? [cover.accountId] : route ? routePeople(route) : await this._turnPeople(dept)).slice(0, MAX_NOTIFY);
@@ -274,7 +274,7 @@ export class People {
       if (!team) throw new ConcordiaError(Codes.FORBIDDEN, 'pick one of your own Atlassian teams (shown under "Assign from your teams")');
       const r = await this._twg.teamMembers({ site: caller.site, teamId });
       if (r?.source !== 'teamwork-graph') throw new ConcordiaError(Codes.STATE_INVALID, 'Teamwork Graph did not return the team\'s members; try again or assign people one by one');
-      // Every id is checked the way addMember checks one (reserved and malformed ids are skipped, 2026-11-09 red team), and
+      // Every id is checked the way addMember checks one, and
       // the limits are checked for the whole team before anything is written: a team that does not fit adds nobody.
       const all = await this._repo.listMembers();
       const held = new Set(all.filter((m) => m.dept === dept).map((m) => m.accountId));
@@ -305,7 +305,7 @@ export class People {
         if (added.length) await this._redispatchTurns([dept]);
       }
       // Nothing added: the refusal stands. Some added before a parallel change filled the department: say so instead of
-      // reporting a failure for people who now hold the department (main-agent review of the red-team fix, 2026-11-09).
+      // reporting a failure for people who now hold the department.
       if (failure && !added.length) throw failure;
       return { team: team.name, dept, added: added.length, alreadyThere: already, skipped, ...(failure ? { stoppedEarly: true, notice: `Added ${added.length}; stopped because ${this.words(failure.message)}` } : {}) };
     });
@@ -324,7 +324,7 @@ export class People {
     });
   }
 
-  /** One press to leave demo mode: the administrator gives up every role they hold themself (J37). */
+  /** One press to leave demo mode: the administrator gives up every role they hold themself. */
   leaveAllRoles(caller) {
     return this._run('leave_all_roles', caller, {}, async () => {
       const admin = await this._requireAdmin(caller);
@@ -641,7 +641,7 @@ export class People {
       if (site) await this._repo.setSetting(standInAdminKey(from), { setBy: me, createdAt: now }, me, now);
       this._deptCache.delete(input.toAccountId);
       await this._audit(null, caller, 'delegate_set', `${from} -> ${input.toAccountId} until ${iso(untilAt)}`, null, [from, input.toAccountId]);
-      await this._redispatchTurns([...held]); // J08: the stand-in hears about a step already waiting
+      await this._redispatchTurns([...held]); // the stand-in hears about a step already waiting
       return { fromAccountId: from, toAccountId: input.toAccountId, until: iso(untilAt) };
     });
   }
@@ -667,7 +667,7 @@ export class People {
     try {
       const raw = (await this._directory.displayNames?.([...new Set(ids.filter((x) => typeof x === 'string' && x && x !== ERASED))].slice(0, 200))) ?? {};
       // A Jira display name is text anyone can set on their own profile: it passes the same gate as typed text before it
-      // reaches a panel or an assistant (red team r4-1 E11: an override sentence came back as a name in get-blockers).
+      // reaches a panel or an assistant.
       const out = {};
       for (const [id, name] of Object.entries(raw)) {
         if (typeof name !== 'string') continue;
@@ -874,7 +874,7 @@ export class People {
     return [...out].sort().slice(0, MAX_NOTIFY);
   }
 
-  /** Strict check for whether another account holds a role (S5: propagates directory/SQL errors instead of failing open). */
+  /** Strict check for whether another account holds a role (propagates directory/SQL errors instead of failing open). */
   async _hasOtherHolder(dept, accountId) {
     const out = this._directory.strictMembersOf
       ? new Set(await this._directory.strictMembersOf(dept))

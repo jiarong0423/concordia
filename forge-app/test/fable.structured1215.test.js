@@ -110,7 +110,7 @@ for (const kind of ['memory', 'sql']) {
     await w.must(w.act('ask-department-action', { proposalId: id, fromDept: 'pm_review', toDept: 'peer_fa', question: 'Is the caption timing fixed in this cut?' }, 'pm_lead'), 'question');
     assert.deepEqual(await seen(), [false, false], `${kind}: a question is open`);
     const q = (await w.repo.listRequests({ proposalId: id, kind: 'clarify', status: 'OPEN' }))[0];
-    await w.must(w.act('answer-request-action', { proposalId: id, requestId: q.id, answer: 'Yes, fixed in cut-v1.' }, 'fa_peer'), 'answer');
+    await w.must(w.act('answer-request-action', { proposalId: id, requestId: q.id, answer: 'Yes, fixed in 課程1-1.' }, 'fa_peer'), 'answer');
     assert.deepEqual(await seen(), [true, true], `${kind}: answered`);
     ok(`A4 ${kind}: a seat reads verified only while no question to its role is open`);
   }

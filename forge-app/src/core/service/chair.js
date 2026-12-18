@@ -1,7 +1,7 @@
 /**
  * The chair of a seat meeting (prototype). One part of ConcordiaService; `this` is the service.
  *
- * Every meeting has one chair, and it is AI (owner rulings 2026-12-17 and 2026-12-18): a seat of its own, AI_CHAIR, that belongs to
+ * Every meeting has one chair, and it is AI: a seat of its own, AI_CHAIR, that belongs to
  * no role and does not go round. The convener calls it up: the Rovo chair agent where the site has Rovo, otherwise their own assistant
  * over MCP, and the rules below hold whichever it is, because the server checks them. It gives no view and no vote. When the convener
  * leaves the kind to it, it proposes before round 1 the kind of meeting and how it ends, for the convener to confirm. After a round it
@@ -16,7 +16,7 @@
  *   their note, is never set aside;
  * - approve anything or end the meeting: the last board carries a draft, and a person decides on it in the panel.
  *
- * Nobody plays a seat (owner ruling 2026-12-18). Whoever opened the meeting, the PM or an administrator can move on to the next round
+ * Nobody plays a seat. Whoever opened the meeting, the PM or an administrator can move on to the next round
  * in the panel without a board, so an absent chair holds up nobody.
  */
 import { ConcordiaError, Codes } from '../errors.js';
@@ -47,7 +47,7 @@ export class Chair {
       const { proposalId } = S.parseProposalRef(raw);
       const p = await this._load(proposalId);
       const person = caller?.channel === 'ui';
-      if (!person && flagOn(raw?.simulate)) throw new ConcordiaError(Codes.SCHEMA, 'nobody plays a seat (owner ruling 2026-12-18): leave `simulate` out');
+      if (!person && flagOn(raw?.simulate)) throw new ConcordiaError(Codes.SCHEMA, 'nobody plays a seat: leave `simulate` out');
       const skip = flagOn(raw?.skip);
       const [admin, mine] = await Promise.all([this._directory.isAdmin?.(accountId), this._freshDeptsOf(accountId)]);
       if (!admin) await this._requireParticipant(p, accountId);
@@ -65,7 +65,7 @@ export class Chair {
         return { kind: hit[1].toLowerCase(), doneWhen: this._admitLabel(hit[2].trim().toWellFormed(), 'outcome', DONE_MAX) };
       };
       const nth = asText(raw?.meeting, 'meeting').trim();
-      if (nth && !/^\d{1,4}$/.test(nth)) throw new ConcordiaError(Codes.SCHEMA, '`meeting` is a whole number'); // not "meeting NaN is not open" (red-team round 3, P2)
+      if (nth && !/^\d{1,4}$/.test(nth)) throw new ConcordiaError(Codes.SCHEMA, '`meeting` is a whole number'); // not "meeting NaN is not open"
       // What the chair's assistant calls itself, as the panel shows it.
       const label = person ? null : (asText(raw?.agentLabel, 'agentLabel').trim().slice(0, 40) || 'AI chair');
       let wrote = null;
@@ -73,11 +73,11 @@ export class Chair {
         if (!m.chair) { if (!skip) throw stateErr('this meeting has no chair'); }
         if (person) {
           if (m.openedBy !== accountId && !admin && !coordinates) throw new ConcordiaError(Codes.FORBIDDEN, 'only whoever opened the meeting, the PM or an administrator moves the meeting on in the panel');
-          // The chair is AI (owner ruling 2026-12-17): a person never writes its board, and only moves the meeting on without one.
+          // The chair is AI: a person never writes its board, and only moves the meeting on without one.
           if (!skip) throw new ConcordiaError(Codes.SCHEMA, 'the chair is AI: only its assistant writes the board; in the panel a round ends without one (`skip`)');
           if (inSetup(m)) throw stateErr('before round 1 the chair proposes and the convener starts the meeting', 'Start round 1 in the panel.');
         } else if (m.chair !== AI_CHAIR) throw stateErr('this meeting is from before the fixed AI chair: a person moves it on in the panel', 'Say nothing; a person moves the meeting on.');
-        // The convener calls up the chair (owner ruling 2026-12-18): only their assistant writes its board.
+        // The convener calls up the chair: only their assistant writes its board.
         else if (m.openedBy !== accountId) throw new ConcordiaError(Codes.FORBIDDEN, 'the convener calls up the AI chair: only their assistant chairs this meeting');
         if (roundsOver(m)) throw stateErr('the rounds are over; a person ends the meeting');
         if (inSetup(m)) {
@@ -87,7 +87,7 @@ export class Chair {
           return { ...m, proposal: { ...proposal, via: 'assistant', label, by: accountId, at: this._clock() } };
         }
         const round = roundOf(m);
-        // People speak first (owner ruling 2026-12-17): while a seat in person is still waited for, the chair writes no board and no
+        // People speak first: while a seat in person is still waited for, the chair writes no board and no
         // round ends, unless the convener moves it on, without a board, which goes on without them.
         const owed = () => { const wait = waitingFor(m, this._clock()); if (wait.length && !(person && m.openedBy === accountId)) throw stateErr(`people speak first: round ${round} waits for ${wait.join(', ')} in person; the board comes once they have spoken or the convener goes on`, 'Wait, and read get-meeting-action again later.'); };
         // Two people, or a person and the chair, ending one round at the same moment must not end two.

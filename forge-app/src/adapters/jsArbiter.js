@@ -19,7 +19,7 @@ function round4(x) {
 const namer = (input) => (d) => input.dept_names?.[d] ?? defaultDeptName(d);
 
 /**
- * D1: explain a refusal. Finds the smallest group of departments whose hard conditions cannot be met together (checking
+ * explain a refusal. Finds the smallest group of departments whose hard conditions cannot be met together (checking
  * every subset; at most 7 departments, so at most 127 checks over the same candidate list), then, for each department in
  * that group, the smallest change to its own hard condition that would make a plan possible, cheapest first.
  */
@@ -49,7 +49,7 @@ function diagnose(candidates, submissions, satisfiesHard, { now = null, checkHou
         if (Number.isFinite(early)) relaxations.push({ dept: s.dept, cost_hours: early / 60, text: `${nameOf(s.dept)} accepts a release up to ${(early / 60).toFixed(0)} h earlier (from ${fmt(k.earliest - early)})` });
       } else if (k.type === 'review_duration') {
         // The longest whole-hour review that still fits a release slot the other departments accept, not the longest of
-        // the offered review lengths (Candidate Review Duration Optimization: the hint said "4 h instead of 8 h" while 5 h fitted).
+        // the offered review lengths (the hint said "4 h instead of 8 h" while 5 h fitted).
         const slack = now == null ? -Infinity : Math.max(...room.map((c) => Math.floor((c.release_at - now) / 60 - checkHours)));
         const best = Math.min((k.min_hours || 0) - 1, Math.max(slack, ...room.map((c) => c.review_hours)));
         if (best >= 1 && best < (k.min_hours || 0)) relaxations.push({ dept: s.dept, cost_hours: (k.min_hours || 0) - best, text: `${nameOf(s.dept)} accepts a ${best} h review instead of ${k.min_hours} h` });
@@ -146,7 +146,7 @@ export class JsArbiter {
         if (input.now + signoffWindow + lead * 60 > slot) continue;
         candidates.push({
           // The release time is part of the id: a re-plan that lands in the same slot index at another time must not
-          // accept approvals given for the old time (red team 2026-11-09).
+          // accept approvals given for the old time.
           id: `s${String(si).padStart(3, '0')}-r${ri}-${Number(slot).toString(36)}`,
           release_at: slot,
           review_hours: review,
@@ -388,7 +388,7 @@ export class JsArbiter {
     const passedText = goalAim ? ` The Jira ${passed[0].from ?? 'due date'} (${passed[0].date}) has already passed, so the plan aims at the goal's target date instead.` : passedNote;
     const explanation = `Release ${when.slice(0, 10)} ${when.slice(11, 16)} UTC (${humanDuration(chosen.candidate.release_at - input.now)} after planning), with a ${chosen.candidate.review_hours}h review${checkText}. ${partyWords("It meets every department's hard conditions and fits their preferences best.")}${ctxList.length ? ` ${ctxList.map((k) => (chosen.candidate.release_at <= k.latest_minute ? `Meets ${ctxName(k)}` : `${humanDuration(chosen.candidate.release_at - k.latest_minute)} after ${ctxName(k)}`) + ` (${k.date})`).join('; ')}.` : ''}${capacityNote}${aimNote}${passedText}${riskNote}`;
 
-    // Why this time and not another, in facts only (audit 2026-12-01, B5): either nothing earlier meets every hard
+    // Why this time and not another, in facts only: either nothing earlier meets every hard
     // condition (then say what work has to fit before it), or an earlier time does and lost on whose preferences.
     const whyThisTime = () => {
       const c = chosen.candidate;

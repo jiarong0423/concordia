@@ -10,7 +10,7 @@ export const States = Object.freeze({
   SCOPE_PENDING: 'SCOPE_PENDING',
 });
 
-/** Allowed transitions — mirrors the state diagram in plan §5. */
+/** Allowed transitions. */
 const TRANSITIONS = Object.freeze({
   COLLECTING: ['ARBITRATED', 'REJECTED', 'ESCALATED', 'SCOPE_PENDING'],
   SCOPE_PENDING: ['COLLECTING', 'ESCALATED'],
