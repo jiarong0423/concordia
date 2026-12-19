@@ -65,7 +65,7 @@ const act = (k, i, w) => app.handleAction({ action: k, inputs: i, context: { acc
     if (last.error) break;
   }
   assert.equal(last.error?.code, 'E_STATE_INVALID', JSON.stringify(last));
-  assert.match(last.error.message, /open proposals on this site/);
+  assert.match(last.error.message, /open requests on this site/);
   ok('one person is stopped at 15 open proposals across the site');
 }
 

@@ -719,7 +719,7 @@ ok('L03: one made-up quote and five dismissals at once: each state change applie
   comments = saved;
   const r = await act('suggest-conditions-action', { proposalId: two, dept: 'security', kind: 'required_checks', checks: 'key_rotation', commentRef: commentRef(ONLY, '2026-12-29'), quote: ONLY }, 'sam');
   assert.equal(r.error?.code, 'E_QUOTE_UNVERIFIED');
-  assert.match(r.error?.message ?? '', /belongs to another issue/);
+  assert.match(r.error?.message ?? '', /belongs to another work item/);
   const t = await trustOf(two, 'security');
   assert.deepEqual([t.score, t.paused], [0, false], 'L62: a real ref on the wrong issue is not made up');
   const fake = await suggestSec(two, 1, 'sam', { commentRef: FAKE_REF });

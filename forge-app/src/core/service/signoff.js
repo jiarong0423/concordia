@@ -137,7 +137,7 @@ export class Signoff {
       const rawChainCfg = await this._repo.getSetting(signoffChainKey(p.id));
       const isSequential = Boolean(this._cfg.fixedChain || rawChainCfg?.sequential);
       if (this._cfg.fixedChain && !rawChainCfg && (p.round ?? 0) > 0) {
-        throw new ConcordiaError(Codes.STATE_INVALID, 'sign-off chain state is unavailable; refresh and try again');
+        throw new ConcordiaError(Codes.STATE_INVALID, 'sign-off order state is unavailable; refresh and try again');
       }
       // A request from before every role had to take part cannot be finished: said at the first press, with the way out, instead
       // of at the step of a role that is not on it.
@@ -232,7 +232,7 @@ export class Signoff {
       if (input.decision === 'ack' && (needsHuman || notTheApprover)) {
         // A draft names the version it was made for like any approval: a stale or made-up version is refused, not kept as a
         // draft of a plan that has moved on.
-        if (input.expectedVersion !== p.version) throw new ConcordiaError(Codes.VERSION_CONFLICT, 'the proposal changed since you loaded it; refresh and try again', { version: p.version });
+        if (input.expectedVersion !== p.version) throw new ConcordiaError(Codes.VERSION_CONFLICT, 'the request changed since you loaded it; refresh and try again', { version: p.version });
         const onFile = await this._repo.listSignoffs(arb.id);
         if (route && onFile.some((x) => x.dept === input.dept && x.status === 'final' && x.decision === 'ack')) throw new ConcordiaError(Codes.STATE_INVALID, `${input.dept} has already approved this plan`);
         const already = onFile.some((x) => x.dept === input.dept && x.status === 'draft');
@@ -325,7 +325,7 @@ export class Signoff {
         }
         if (changed) {
           await this._takeBackSignoff(p.id, sigRec.id);
-          throw new ConcordiaError(Codes.VERSION_CONFLICT, 'the deliverable version or proposal changed while signing; refresh and try again');
+          throw new ConcordiaError(Codes.VERSION_CONFLICT, 'the deliverable version or request changed while signing; refresh and try again');
         }
         Object.assign(kept, { proposalId: p.id, arbitrationId: arb.id, signoffId: sigRec.id, version: locked.version });
       }
@@ -535,7 +535,7 @@ export class Signoff {
       const p = raw?.proposalId ? await this._repo.getProposal(String(raw.proposalId).trim()).catch(() => null) : null;
       // Only a department on the request is told how its own checks stand (verifyOnly answered a
       // department that was not on the request with the deliverable and its evidence).
-      if (p && !p.requiredDepts.includes(dept)) throw new ConcordiaError(Codes.STATE_INVALID, partyWords(this._reg, `${dept} is not a participant of this proposal`));
+      if (p && !p.requiredDepts.includes(dept)) throw new ConcordiaError(Codes.STATE_INVALID, partyWords(this._reg, `${dept} is not a participant of this request`));
       const verification = p ? await this._preflightVerify(p, dept) : null;
       // Strict / verify-only mode: if deterministic checks fail, return missing items privately to the caller without writing a draft or commenting on Jira.
       // verifyOnly never drafts, even when everything passes. Nothing was written, so the record gets no "Drafted an approval"
@@ -584,7 +584,7 @@ export class Signoff {
       await this._requireIssue(accountId, p.issueKey);
       this._requireState(p, States.PENDING_SIGNOFF);
       const cfg = await this._repo.getSetting(signoffChainKey(p.id)).catch(() => null);
-      if (!cfg?.sequential) throw new ConcordiaError(Codes.STATE_INVALID, 'this request has no sign-off chain');
+      if (!cfg?.sequential) throw new ConcordiaError(Codes.STATE_INVALID, 'this request has no sign-off order');
       const arb = await this._repo.getLatestArbitration(p.id);
       const dept = await this._waitingStep(cfg, arb);
       if (!dept) throw new ConcordiaError(Codes.STATE_INVALID, 'nobody is waited for in this chain');
@@ -615,7 +615,7 @@ export class Signoff {
       const note = S.str(raw, 'note', { required: false, max: RESULT_NOTE_MAX, free: true }) ?? '';
       const p = await this._load(proposalId);
       await this._requireIssue(accountId, p.issueKey);
-      if (!(await this._mayRecordResult(p, accountId))) throw new ConcordiaError(Codes.NOT_PARTICIPANT, partyWords(this._reg, 'only a decision-maker, the person who opened the proposal or a member of its departments records the result'));
+      if (!(await this._mayRecordResult(p, accountId))) throw new ConcordiaError(Codes.NOT_PARTICIPANT, partyWords(this._reg, 'only a decision-maker, the person who opened the request or a member of its departments records the result'));
       this._requireState(p, States.COMMITTED);
       const release = p.outcome?.plan?.release_at;
       const now = this._clock();
@@ -648,14 +648,14 @@ export class Signoff {
   withdrawProposal(caller, raw) {
     return this._run('withdraw_proposal', caller, raw, async () => {
       const accountId = this._requireCaller(caller);
-      this._requirePanel(caller, 'a proposal can only be withdrawn by a person in the panel', Codes.NOT_DEPT_MEMBER);
+      this._requirePanel(caller, 'a request can only be withdrawn by a person in the panel', Codes.NOT_DEPT_MEMBER);
       const input = S.parseWithdraw(raw);
       const p = await this._load(input.proposalId);
       const asPm = p.requiredDepts.includes(this._policy.lead) && (await this._deptsOf(accountId)).has(this._policy.lead);
-      if (p.createdBy !== accountId && !asPm && !(await this._directory.isAdmin?.(accountId))) throw new ConcordiaError(Codes.NOT_DEPT_MEMBER, 'only the person who opened the proposal, the PM or an administrator can withdraw it');
+      if (p.createdBy !== accountId && !asPm && !(await this._directory.isAdmin?.(accountId))) throw new ConcordiaError(Codes.NOT_DEPT_MEMBER, 'only the person who opened the request, the PM or an administrator can withdraw it');
       if (asPm) await this._requireIssue(accountId, p.issueKey);
       if (p.state === States.SCOPE_PENDING) throw new ConcordiaError(Codes.STATE_INVALID, 'a scope change is waiting for an answer: let it be answered or expire, then withdraw');
-      if (![States.COLLECTING, States.PENDING_SIGNOFF, States.ESCALATED].includes(p.state)) throw new ConcordiaError(Codes.STATE_INVALID, `proposal is ${p.state} and cannot be withdrawn`, { state: p.state });
+      if (![States.COLLECTING, States.PENDING_SIGNOFF, States.ESCALATED].includes(p.state)) throw new ConcordiaError(Codes.STATE_INVALID, `request is ${p.state} and cannot be withdrawn`, { state: p.state });
       assertTransition(p.state, States.REJECTED);
       // Recorded before it happens: a withdrawal that cannot be recorded does not happen (before this, an unrecorded
       // withdrawal let an older decision open the gate again).
@@ -663,7 +663,7 @@ export class Signoff {
       await this._auditFirst(p.id, caller, 'withdraw_proposal', raw, locked.version);
       const done = await this._repo.updateProposal(p.id, locked.version, { state: States.REJECTED, outcome: { withdrawn: true, withdrawnBy: accountId, reason: input.reason } });
       await this._audit(p.id, caller, 'transition', `${p.state}→${States.REJECTED}: withdrawn: ${input.reason.slice(0, 160)}`, done.version);
-      await this._sideEffect(p.id, () => this._jira.comment(p.issueKey, `Concordia proposal "${p.title}" was withdrawn: ${input.reason}`));
+      await this._sideEffect(p.id, () => this._jira.comment(p.issueKey, `Concordia request "${p.title}" was withdrawn: ${input.reason}`));
       await this._notify(p, await this._people(p.requiredDepts, { exclude: [accountId] }), `"${p.title}" was withdrawn: ${input.reason}`);
       return { proposalId: p.id, state: States.REJECTED, version: done.version, withdrawn: true };
     });
@@ -846,7 +846,7 @@ export class Signoff {
       }
       const committedAll = real.filter((p) => p.state === States.COMMITTED);
       if (!committedAll.length) {
-        return closed(`this work item has no committed sign-off decision${kindsHere.includes('sample') ? ' (a sample does not count)' : ''}. Open a proposal in the Concordia panel on this work item and get it approved before moving the work item on.`);
+        return closed(`this work item has no committed sign-off decision${kindsHere.includes('sample') ? ' (a sample does not count)' : ''}. Open a request in the Concordia panel on this work item and get it approved before moving the work item on.`);
       }
       // Only the newest decision on the issue counts, and only when nothing newer was tried after it.
       const last = committedAll.at(-1);
@@ -887,10 +887,10 @@ export class Signoff {
         const ownWords = (x, e) => `${e.result}.` === `ok · ${auditResult('sign_off', { dept: x.dept, decision: 'ack', reason: x.reason }, null).replace(/^ok · /, '')}`;
         const onRecord = (x) => people.some((e) => e.tool === 'sign_off' && e.actor === x.accountId && new RegExp(`^ok · ${x.dept} ack(:|$)`).test(String(e.result ?? '')) && (!/ \(draft\)$/.test(String(e.result ?? '')) || ownWords(x, e)));
         const missing = finals.filter((x) => this._reg.keys.includes(x.dept) && !onRecord(x));
-        if (missing.length) return closed(`the record has no entry for the approval by ${this._deptNames([...new Set(missing.map((x) => x.dept))])}. Ask an administrator to check the Concordia audit before moving the issue on.`);
+        if (missing.length) return closed(`the record has no entry for the approval by ${this._deptNames([...new Set(missing.map((x) => x.dept))])}. Ask an administrator to check the Concordia record before moving the work item on.`);
       }
       if (!chain.valid || !events.some(isCommitEntry)) {
-        return closed('the record of the committed decision is incomplete or was changed (an entry could not be written, or does not match). Ask an administrator to check the Concordia audit before moving the issue on.');
+        return closed('the record of the committed decision is incomplete or was changed (an entry could not be written, or does not match). Ask an administrator to check the Concordia record before moving the work item on.');
       }
     }
     return { result: true, errorMessage: '' };
@@ -913,14 +913,14 @@ export class Signoff {
       // the PM owns the release, so the PM (or the deputy covering their leave) may re-open or reject, never approve over.
       const pmCloses = input.decision !== 'approve' && p.requiredDepts.includes(this._policy.lead) && mine.has(this._policy.lead);
       const may = decider || p.createdBy === accountId || holdsAll || pmCloses;
-      if (!may) throw new ConcordiaError(Codes.NOT_DEPT_MEMBER, 'only a decision-maker, the person who opened the proposal, or someone holding all its departments can decide');
+      if (!may) throw new ConcordiaError(Codes.NOT_DEPT_MEMBER, 'only a decision-maker, the person who opened the request, or someone holding all its departments can decide');
       if (input.decision === 'approve') {
         // Approving overrides the departments, so the person who opened the proposal cannot do it (Separation of Duties / SoD Guard: preventing
         // self-escalation and approval with no departmental sign-off). And a department whose approval must come
         // from a person (Legal) is never overridden by someone outside it: re-open instead so that person can confirm.
         if (!decider && !holdsAll) throw new ConcordiaError(Codes.NOT_DEPT_MEMBER, partyWords(this._reg, 'approving overrides every department, so only a decision-maker (or someone holding all its departments) can do it; you can re-open or reject it'));
         if (this._cfg.fixedChain) {
-          throw new ConcordiaError(Codes.FORBIDDEN, 'this team has a fixed five-role sign-off chain: escalated requests cannot be approved over the plan — re-open or reject instead');
+          throw new ConcordiaError(Codes.FORBIDDEN, 'this team has a fixed five-role sign-off order: escalated requests cannot be approved over the plan — re-open or reject instead');
         }
         const personal = p.requiredDepts.filter((d) => this._reg.humanConfirm(d) && !ownDepts.has(d));
         if (personal.length) throw new ConcordiaError(Codes.FORBIDDEN, `${this._deptNames(personal)} must approve in person and cannot be overridden by someone outside it: re-open it so ${this._deptNames(personal)} can confirm, or have a decision-maker who is in ${this._deptNames(personal)} decide`);
@@ -988,7 +988,7 @@ export class Signoff {
         reason: input.reason,
       };
       const committed = await this._commitPlan(caller, p, plan, { approvals: plan.approvals, version: () => this._holdAndRecord(p, caller, 'resolve_escalation', raw), explanation: `Human override: ${input.reason}` });
-      await this._notify(p, await this._people(p.requiredDepts, { exclude: [accountId] }), `"${p.title}" was approved by a decision-maker${input.reason ? ` (${input.reason})` : ''}: release ${humanUtc(c.release_at * MINUTE)}. Your ${partyWords(this._reg, 'department')}'s task is on the issue.`);
+      await this._notify(p, await this._people(p.requiredDepts, { exclude: [accountId] }), `"${p.title}" was approved by a decision-maker${input.reason ? ` (${input.reason})` : ''}: release ${humanUtc(c.release_at * MINUTE)}. Your ${partyWords(this._reg, 'department')}'s task is on the work item.`);
       // Plans with a later deadline that this approval displaced re-plan around it (fuzz-decisions seed 1010: an
       // approved escalation and a pending plan then committed the same Legal slot).
       if (yielded.length) await this._replanYielded({ ...p, version: committed.version }, c, yielded);
@@ -1324,17 +1324,17 @@ export class Signoff {
       const { proposalId } = S.parseProposalRef(raw);
       const p = await this._load(proposalId);
       await this._requireIssue(accountId, p.issueKey);
-      if (!OPEN_STATES.includes(p.state)) throw new ConcordiaError(Codes.STATE_INVALID, 'cannot change deliverable version on a closed proposal');
+      if (!OPEN_STATES.includes(p.state)) throw new ConcordiaError(Codes.STATE_INVALID, 'cannot change deliverable version on a closed request');
       if (p.state === States.ESCALATED) throw new ConcordiaError(Codes.STATE_INVALID, 'a person has to decide this request first: the deliverable version stays as it is until it is re-opened');
       if (p.outcome?.replanPending) throw new ConcordiaError(Codes.STATE_INVALID, 'the plan is being recalculated: try again in a minute');
       if (raw?.expectedVersion != null && Number(asText(raw.expectedVersion, 'expectedVersion')) !== p.version) {
-        throw new ConcordiaError(Codes.VERSION_CONFLICT, 'the proposal changed before your update landed; refresh and try again');
+        throw new ConcordiaError(Codes.VERSION_CONFLICT, 'the request changed before your update landed; refresh and try again');
       }
       const isAdmin = Boolean(await this._directory.isAdmin?.(accountId));
       const mine = await this._freshDeptsOf(accountId);
       const isParticipant = p.requiredDepts.some((d) => mine.has(d));
       if (!isAdmin && !isParticipant) {
-        throw new ConcordiaError(Codes.FORBIDDEN, 'only a participant of this proposal or an administrator can update the deliverable version');
+        throw new ConcordiaError(Codes.FORBIDDEN, 'only a participant of this request or an administrator can update the deliverable version');
       }
       const label = this._admitLabel(raw?.label, 'label', VER_LABEL_MAX);
       // while sent back, a new version restarts step 1, so only those who may say "Ready for review" can add it.

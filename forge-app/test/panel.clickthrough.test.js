@@ -202,7 +202,7 @@ let second;
   const [file, report] = N.downloads.at(-1) ?? [];
   assert.match(file ?? '', /^meeting-\d+-minutes\.md$/);
   assert.match(report ?? '', /## Still open\n- [^\n]*, person: /, 'a person\'s open concern is not called AI in the kept minutes');
-  for (const part of ['## Conclusion', 'Direction: Friday stands once the load test passes.', '## Steps by role', '## What each role said', 'person', 'Checksum']) assert.ok((report ?? '').includes(part), `the downloaded minutes have ${part}`);
+  for (const part of ['## Conclusion', 'Direction: Friday stands once the load test passes.', '## Steps by role', '## What each role said', 'person', 'Fingerprint']) assert.ok((report ?? '').includes(part), `the downloaded minutes have ${part}`);
   labelled('Meeting topic').value = 'Opened by mistake';
   only(await press(alice, 'Open meeting'), 'openMeeting');
   labelled('Outcome').value = 'Waits for the load test.';

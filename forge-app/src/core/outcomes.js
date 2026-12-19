@@ -79,12 +79,12 @@ export function summarizeTasks(items, releaseMs, now) {
  * from the issue context. Only keys and a fixed wording for the relation are kept (no Jira free text).
  */
 export function relatedIssues(issueKey, context) {
-  const out = new Map([[issueKey, 'same issue']]);
+  const out = new Map([[issueKey, 'same work item']]);
   for (const e of context?.edges ?? []) {
     if (e?.from !== `issue:${issueKey}` || !String(e.to ?? '').startsWith('issue:')) continue;
     const key = e.to.slice('issue:'.length);
-    const relation = e.rel === 'child_of' ? 'parent issue' : 'linked issue';
-    if (!out.has(key) || relation === 'parent issue') out.set(key, key === issueKey ? 'same issue' : relation);
+    const relation = e.rel === 'child_of' ? 'parent work item' : 'linked work item';
+    if (!out.has(key) || relation === 'parent work item') out.set(key, key === issueKey ? 'same work item' : relation);
   }
   return out;
 }

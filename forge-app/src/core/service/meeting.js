@@ -143,19 +143,19 @@ export class Meeting {
       // The convener's own pick of seats: each role comes in person, is held by AI, or is not in this
       // meeting at all. `seats` is "role:person,role:ai,..."; `invite` names the roles in person and AI holds the rest; a taken-up
       // meeting keeps its seats.
-      if (flagOn(raw?.fillIn)) throw new ConcordiaError(Codes.SCHEMA, 'there is no dry run: every seat is its own person\'s');
+      if (flagOn(raw?.fillIn)) throw new ConcordiaError(Codes.SCHEMA, 'there is no dry run: every role is its own person\'s');
       const picked = this._seatsFrom(raw, allowed);
       if (picked && asked.length) throw new ConcordiaError(Codes.SCHEMA, 'pass `seats` or `invite`, not both');
       // The convener speaks from a seat of their own, in person, always: someone with no role here does not convene.
       // Not the cross-review of a request they opened: they give no view there.
       const mineIn = [];
       for (const r of [...(await this._freshDeptsOf(accountId))].filter((x) => p.requiredDepts.includes(x))) if (!(await this._ownReview(p, r, accountId))) mineIn.push(r);
-      if (!mineIn.length) throw new ConcordiaError(Codes.FORBIDDEN, 'the convener speaks from their own seat: only a person with a role on this request opens a meeting');
-      if (picked && !mineIn.some((r) => picked.person.includes(r))) throw new ConcordiaError(Codes.SCHEMA, `you convene this meeting, so your own seat comes in person: add ${mineIn[0]}:person`);
+      if (!mineIn.length) throw new ConcordiaError(Codes.FORBIDDEN, 'the convener speaks for their own role: only a person with a role on this request opens a meeting');
+      if (picked && !mineIn.some((r) => picked.person.includes(r))) throw new ConcordiaError(Codes.SCHEMA, `you convene this meeting, so your own role comes in person: add ${mineIn[0]}:person`);
       // The convener has one seat: their other roles here are not in this meeting.
       const ownSeat = allowed.find((r) => mineIn.includes(r) && (!picked || picked.person.includes(r)));
       const twice = mineIn.filter((r) => r !== ownSeat && (picked ? picked.person : asked).includes(r));
-      if (twice.length) throw new ConcordiaError(Codes.SCHEMA, `the convener has one seat (${ownSeat}): leave out ${twice.join(', ')}`);
+      if (twice.length) throw new ConcordiaError(Codes.SCHEMA, `the convener has one role (${ownSeat}): leave out ${twice.join(', ')}`);
       const invited = (picked ? allowed.filter((r) => picked.person.includes(r)) : allowed.filter((r) => mineIn.includes(r) || (asked.length ? asked.includes(r) : before && Array.isArray(before.invited) ? before.invited.includes(r) : p.requiredDepts.includes(r)))).filter((r) => r === ownSeat || !mineIn.includes(r));
       // Every seat is in person: a role is in the meeting when it is invited, and nobody holds a seat for AI.
       const roles = invited;
@@ -192,7 +192,7 @@ export class Meeting {
       const role = asText(raw?.seat, 'seat').trim() && !asText(raw?.dept, 'dept').trim() ? await this._roleByLabel(p, raw) : S.str(raw, 'dept', { max: 20 }).trim().toLowerCase();
       if (!p.requiredDepts.includes(role) && !this._extraSeats(p).includes(role)) this._requirePartOf(p, role);
       const person = caller?.channel === 'ui';
-      if (flagOn(raw?.simulate)) throw new ConcordiaError(Codes.SCHEMA, 'nobody plays a seat: leave `simulate` out; a person speaks, or sends their own assistant with a note');
+      if (flagOn(raw?.simulate)) throw new ConcordiaError(Codes.SCHEMA, 'nobody plays a role: leave `simulate` out; a person speaks, or sends their own assistant with a note');
       await this._requireRole(accountId, role);
       await this._requireNotOwnReview(p, role, accountId);
       this._requireOpenRequest(p);
@@ -216,7 +216,7 @@ export class Meeting {
       if (byApp) label = 'AI delegate (Forge LLM)';
       else if (!person) {
         const seat = await this._seatHeldBy(p, role, accountId);
-        if (!seat) throw stateErr('an assistant speaks from its seat: take the seat of this role first', 'Call take-seat-action for this role, then read get-meeting-action and speak.');
+        if (!seat) throw stateErr('an assistant speaks for a role it has joined: join this role first', 'Call take-seat-action for this role, then read get-meeting-action and speak.');
         label = seat.agentLabel ?? 'agent';
       }
       const version = await this._versionLabel(p);
@@ -228,38 +228,38 @@ export class Meeting {
         if (!person && meant === null) throw new ConcordiaError(Codes.SCHEMA, 'pass the `round` you read in get-meeting-action', 'Call get-meeting-action and pass its round.');
         if (!stancesOf(m).includes(stance)) throw new ConcordiaError(Codes.SCHEMA, `this meeting is a ${m.kind ?? 'plan'}: \`stance\` is one of ${stancesOf(m).join(', ')}`);
         if (replyTo !== null && !(replyTo >= 1 && replyTo <= m.turns.length)) throw new ConcordiaError(Codes.SCHEMA, m.turns.length ? `\`replyTo\` is the number of a statement, from 1 to ${m.turns.length}` : 'nothing has been said yet; leave `replyTo` out');
-        if (!m.roles.includes(role)) throw stateErr(OUTSIDE_ROLES.includes(role) ? 'the convener did not invite this role to this meeting, and nobody holds its seat' : 'this role joined the request after the meeting opened; it speaks in the next meeting', OUTSIDE_ROLES.includes(role) ? 'Say nothing for this role in this meeting.' : READ_AGAIN);
+        if (!m.roles.includes(role)) throw stateErr(OUTSIDE_ROLES.includes(role) ? 'the convener did not invite this role to this meeting, and nobody speaks for it' : 'this role joined the request after the meeting opened; it speaks in the next meeting', OUTSIDE_ROLES.includes(role) ? 'Say nothing for this role in this meeting.' : READ_AGAIN);
         if (meant !== null && meant !== roundOf(m)) throw stateErr(`round ${meant} ${meant < roundOf(m) ? 'is over' : 'has not started'}; the meeting is in round ${roundOf(m)}: read it again before you speak`, 'Call get-meeting-action, read the new round, and speak with that `round`.');
         const own = m.turns.filter((t) => t.role === role);
         if (person && !invitedIn(m, role)) throw stateErr('the convener did not invite this role to this meeting', 'Speak in a meeting your role is invited to.');
-        if (!person && convenerSeat(m, role)) throw stateErr('this is the convener\'s own seat: they speak there in person, and no assistant does', 'Say nothing for this role.');
-        if (person && m.openedBy === accountId && (m.own ?? []).length && !convenerSeat(m, role)) throw stateErr(`you convene this meeting and have one seat: speak from ${this._policy.knownSupply(m.own[0])?.label ?? this._reg.get(m.own[0])?.name ?? defaultDeptName(m.own[0])}`, 'Say it from your own seat.');
-        if (person && convenerSeat(m, role) && m.openedBy !== accountId) throw stateErr('this is the convener\'s own seat: only the convener speaks there', 'Speak in another meeting, or ask the convener.');
-        if (silentChair(m, role) || (!person && role === m.chair)) throw stateErr('this seat has the chair: it gives no view and no vote of its own. Use chair-meeting-action', 'Call chair-meeting-action when the seats have spoken.');
+        if (!person && convenerSeat(m, role)) throw stateErr('this is the convener\'s own role: they speak there in person, and no assistant does', 'Say nothing for this role.');
+        if (person && m.openedBy === accountId && (m.own ?? []).length && !convenerSeat(m, role)) throw stateErr(`you convene this meeting and have one role: speak from ${this._policy.knownSupply(m.own[0])?.label ?? this._reg.get(m.own[0])?.name ?? defaultDeptName(m.own[0])}`, 'Say it from your own role.');
+        if (person && convenerSeat(m, role) && m.openedBy !== accountId) throw stateErr('this is the convener\'s own role: only the convener speaks there', 'Speak in another meeting, or ask the convener.');
+        if (silentChair(m, role) || (!person && role === m.chair)) throw stateErr('this role has the chair: it gives no view and no vote of its own. Use chair-meeting-action', 'Call chair-meeting-action when the roles have spoken.');
         // In turn: one speaker at a time, in the order of the seats, each with their own minutes.
         if (inTurns(m)) {
           const now = this._clock();
           if (overTime(m, now)) throw stateErr('the meeting\'s time is over: nobody speaks any more; the convener ends it', 'Say nothing more.');
           const t = turnOf(m, now);
-          if (!t) throw stateErr(`every seat has had its turn in round ${roundOf(m)}: the chair sums up`, 'Say nothing yet; read get-meeting-action again after the board.');
+          if (!t) throw stateErr(`every role has had its turn in round ${roundOf(m)}: the chair sums up`, 'Say nothing yet; read get-meeting-action again after the board.');
           if (t.role !== role) throw stateErr(`it is not your turn: ${this._policy.knownSupply(t.role)?.label ?? this._reg.get(t.role)?.name ?? defaultDeptName(t.role)} speaks until ${new Date(t.endsAt).toISOString()}`, 'Wait for your turn; read get-meeting-action again.');
         }
         const wait = person || inTurns(m) ? [] : waitingFor(m, this._clock());
         if (wait.length) throw stateErr(`people speak first: round ${roundOf(m)} waits for ${wait.join(', ')} in person`, 'Say nothing yet. Read get-meeting-action again later; the convener may go on without them.');
         // A seat is its person's: their own assistant speaks there only when they sent it with a note.
-        if (byApp && !m.delegated?.[role]?.app) throw stateErr('only a seat whose person sent the app\'s own delegate is spoken for by the app');
-        if (!person && invitedIn(m, role) && !m.delegated?.[role]) throw stateErr('this seat is in person: its person speaks here, or sends their assistant with a note in the panel', 'Say nothing for this role.');
+        if (byApp && !m.delegated?.[role]?.app) throw stateErr('only a role whose person sent the app\'s own delegate is spoken for by the app');
+        if (!person && invitedIn(m, role) && !m.delegated?.[role]) throw stateErr('this role is in person: its person speaks here, or sends their assistant with a note in the panel', 'Say nothing for this role.');
         // The note is for the assistant of the person who sent it, not for another holder of the role.
-        if (!person && invitedIn(m, role) && m.delegated[role].by !== accountId) throw stateErr('another person with this role sent their own assistant with the note for this seat: only that assistant speaks here', 'Say nothing for this role.');
+        if (!person && invitedIn(m, role) && m.delegated[role].by !== accountId) throw stateErr('another person with this role sent their own assistant with the note for this role: only that assistant speaks here', 'Say nothing for this role.');
         if (!person && roundsOver(m)) throw stateErr('the rounds are over; a person ends the meeting', 'Say nothing more. A person ends the meeting in the panel.');
         // One seat: the convener's assistant speaks in no seat; it only chairs.
-        if (!person && m.openedBy === accountId) throw stateErr('you convene this meeting: you speak in person from your own seat, and your assistant only chairs (chair-meeting-action)', 'Say nothing for this role.');
+        if (!person && m.openedBy === accountId) throw stateErr('you convene this meeting: you speak in person from your own role, and your assistant only chairs (chair-meeting-action)', 'Say nothing for this role.');
         const twin = m.turns.find((t) => t.by === accountId && !isPlayed(t) && t.role !== role && this._linked(t.role, role));
         if (twin) throw stateErr(`you have spoken for ${twin.role} in this meeting: one person gives one voice for these two roles`, 'Say nothing for this role; another person with it speaks, or nobody does.');
         // One person, one voice a round, however many seats they hold (after Robert's Rules: one person, one
         // vote whatever offices they hold); their own assistant speaking for another seat counts as their voice too.
         const voiced = m.turns.find((t) => (t.round ?? 1) === roundOf(m) && t.by === accountId && t.role !== role && !isPlayed(t));
-        if (voiced) throw stateErr(`you have already spoken in round ${roundOf(m)} for ${voiced.role}: one person gives one voice a round, whatever seats they hold`, 'Say nothing for this seat this round; the convener skips its turn.');
+        if (voiced) throw stateErr(`you have already spoken in round ${roundOf(m)} for ${voiced.role}: one person gives one voice a round, whatever roles they hold`, 'Say nothing for this role this round; the convener skips its turn.');
         if (!person && own.some((t) => t.via === 'person')) throw stateErr('the person in this role has spoken for it; their assistant no longer speaks in this meeting', 'Say nothing more in this meeting.');
         const round = roundOf(m);
         if (own.some((t) => (t.round ?? 1) === round && t.via === via)) throw stateErr(`this role's ${person ? 'person' : 'assistant'} has already spoken in round ${round}${roundsOver(m) ? ', the last one' : '; wait for the next one'}`, 'Wait for the chair\'s board, then read get-meeting-action for the next round.');
@@ -333,25 +333,25 @@ export class Meeting {
       // B, the built-in delegate: the person sends it with nothing typed, and it speaks from the PM's
       // summary and the seat's claim label. Only on the person's own press, never because they did not answer.
       const builtin = flagOn(raw?.builtin);
-      if (builtin && typed) throw new ConcordiaError(Codes.SCHEMA, 'the built-in delegate speaks from the PM\'s summary and your seat\'s label: type nothing, or leave `builtin` out');
+      if (builtin && typed) throw new ConcordiaError(Codes.SCHEMA, 'the built-in delegate speaks from the PM\'s summary and your role\'s label: type nothing, or leave `builtin` out');
       const note = typed ? this._admitLabel(wf(typed), 'note', NOTE_MAX) : '';
       // Who runs the delegate: the app's own AI (Forge LLM) when `byApp` is set or the delegate is built in; otherwise the person's own assistant.
       const byApp = builtin || flagOn(raw?.byApp);
       const doc = await this._changeMeeting(p, accountId, numberIn(raw, 'meeting'), (m) => {
         if (!m.roles.includes(role) || !invitedIn(m, role)) throw stateErr('this role is not invited to this meeting; it is not in the meeting');
-        if (convenerSeat(m, role)) throw stateErr('you convene this meeting: your own seat is in person, so no assistant takes it');
+        if (convenerSeat(m, role)) throw stateErr('you convene this meeting: your own role is in person, so no assistant takes it');
         // The convener has one seat: their assistant takes no other seat either.
-        if (m.openedBy === accountId) throw stateErr('you convene this meeting and have one seat: you send no assistant with a note to another seat', 'Speak from your own seat.');
+        if (m.openedBy === accountId) throw stateErr('you convene this meeting and have one role: you send no assistant with a note to another role', 'Speak from your own role.');
         // A note is its sender's: nobody else with the role rewrites or withdraws it.
-        if (m.delegated?.[role] && m.delegated[role].by !== accountId) throw stateErr('another person with this role sent their assistant with a note for this seat: only they change or withdraw it');
-        if (m.turns.some((t) => t.role === role && t.via === 'person')) throw stateErr('this role has spoken in person; the seat stays with its person');
+        if (m.delegated?.[role] && m.delegated[role].by !== accountId) throw stateErr('another person with this role sent their assistant with a note for this role: only they change or withdraw it');
+        if (m.turns.some((t) => t.role === role && t.via === 'person')) throw stateErr('this role has spoken in person; the role stays with its person');
         const delegated = { ...(m.delegated ?? {}) };
         if (builtin) delegated[role] = { by: accountId, builtin: true, app: true, note: [m.labels?.[role] ? `Seat label: ${m.labels[role]}` : null, m.summary ? `PM summary: ${m.summary}` : 'The PM wrote no summary: keep to the topic.'].filter(Boolean).join('\n'), at: this._clock() };
         else if (note) delegated[role] = { by: accountId, note, at: this._clock(), ...(byApp ? { app: true } : {}) };
         else delete delegated[role];
         return { ...m, delegated };
       });
-      return { proposalId: p.id, meeting: doc.n, dept: role, sent: Boolean(note) || builtin, builtin, next: note ? 'Your assistant takes this seat: it says what your note asks when it fits the topic, and stays silent otherwise. Speak yourself at any time; the assistant then gives way.' : 'Your note is taken back; the seat waits for you.' };
+      return { proposalId: p.id, meeting: doc.n, dept: role, sent: Boolean(note) || builtin, builtin, next: note ? 'Your assistant takes this role: it says what your note asks when it fits the topic, and stays silent otherwise. Speak yourself at any time; the assistant then gives way.' : 'Your note is taken back; the role waits for you.' };
     });
   }
 
@@ -427,7 +427,7 @@ export class Meeting {
         }
         return { ...m, goneOn: [...new Set([...(m.goneOn ?? []), roundOf(m)])] };
       });
-      return { proposalId: p.id, meeting: doc.n, step, kind: doc.kind, doneWhen: doc.doneWhen, round: roundOf(doc), ...(step === 'set_aside' ? { statement } : {}), next: step === 'start' ? `Round 1 has begun: people speak first, then the seats held by AI.` : step === 'set_aside' ? `Statement #${statement} is set aside: it is out of the count and later boards, and a concern in it stays open in the minutes.` : `The seats held by AI may speak in round ${roundOf(doc)} now.` };
+      return { proposalId: p.id, meeting: doc.n, step, kind: doc.kind, doneWhen: doc.doneWhen, round: roundOf(doc), ...(step === 'set_aside' ? { statement } : {}), next: step === 'start' ? `Round 1 has begun: people speak first, then the roles held by AI.` : step === 'set_aside' ? `Statement #${statement} is set aside: it is out of the count and later boards, and a concern in it stays open in the minutes.` : `The roles held by AI may speak in round ${roundOf(doc)} now.` };
     });
   }
 
@@ -445,11 +445,11 @@ export class Meeting {
   }
 
   _labelsFor(labels, roles) {
-    for (const r of Object.keys(labels)) if (!roles.includes(r)) throw new ConcordiaError(Codes.SCHEMA, `\`labels\` names ${r}, which has no seat in this meeting`);
+    for (const r of Object.keys(labels)) if (!roles.includes(r)) throw new ConcordiaError(Codes.SCHEMA, `\`labels\` names ${r}, which has no role in this meeting`);
     const seen = new Set();
     // A label mixing Latin with Cyrillic or Greek letters looks like another one; labels are compared after NFKC.
     for (const v of Object.values(labels)) if (/[A-Za-z]/.test(v) && /[\u0370-\u03FF\u0400-\u04FF]/.test(v)) throw new ConcordiaError(Codes.SCHEMA, `the label "${v}" mixes Latin with Cyrillic or Greek letters, so it looks like another label: write it in one alphabet`);
-    for (const v of Object.values(labels)) { const k = labelKey(v); if (seen.has(k)) throw new ConcordiaError(Codes.SCHEMA, `two seats have the label "${v}": an assistant claims a seat by its label, so each is different`); seen.add(k); }
+    for (const v of Object.values(labels)) { const k = labelKey(v); if (seen.has(k)) throw new ConcordiaError(Codes.SCHEMA, `two roles have the label "${v}": an assistant joins a role by its label, so each is different`); seen.add(k); }
     return labels;
   }
 
@@ -458,8 +458,8 @@ export class Meeting {
     const want = labelKey(asText(raw?.seat, 'seat').trim());
     const open = (await this._meetingsOf(p)).filter((m) => m.status === 'open' && (numberIn(raw, 'meeting') === null || m.n === numberIn(raw, 'meeting')));
     const hits = open.flatMap((m) => Object.entries(m.labels ?? {}).filter(([, v]) => labelKey(v) === want).map(([r]) => r));
-    if (!hits.length) throw new ConcordiaError(Codes.SCHEMA, `no open meeting has a seat labelled "${raw.seat}": read get-meeting-action for the labels`);
-    if (new Set(hits).size > 1) throw new ConcordiaError(Codes.SCHEMA, 'several open meetings have a seat with this label: pass `meeting`');
+    if (!hits.length) throw new ConcordiaError(Codes.SCHEMA, `no open meeting has a role labelled "${raw.seat}": read get-meeting-action for the labels`);
+    if (new Set(hits).size > 1) throw new ConcordiaError(Codes.SCHEMA, 'several open meetings have a role with this label: pass `meeting`');
     return hits[0];
   }
 
@@ -471,11 +471,11 @@ export class Meeting {
       const [role, how = 'person'] = part.toLowerCase().split(':');
       if (!allowed.includes(role)) throw new ConcordiaError(Codes.SCHEMA, `\`seats\` names roles of this request: ${allowed.join(', ')}`);
       // Whether an assistant comes is its person's choice, not the convener's.
-      if (how !== 'person') throw new ConcordiaError(Codes.SCHEMA, '`seats` names the roles invited, each as role or role:person: every seat is its person\'s, who comes or sends their own assistant; a role left out is not in this meeting');
+      if (how !== 'person') throw new ConcordiaError(Codes.SCHEMA, '`seats` names the roles invited, each as role or role:person: every role is its person\'s, who comes or sends their own assistant; a role left out is not in this meeting');
       if (person.includes(role)) throw new ConcordiaError(Codes.SCHEMA, `\`seats\` names ${role} twice`);
       person.push(role);
     }
-    if (person.length < 2) throw new ConcordiaError(Codes.SCHEMA, 'a meeting needs at least two seats');
+    if (person.length < 2) throw new ConcordiaError(Codes.SCHEMA, 'a meeting needs at least two roles');
     return { person, ai: [] };
   }
 
@@ -597,7 +597,7 @@ export class Meeting {
     const boards = doc.boards ?? [];
     const ended = Math.min(Math.max((doc.round ?? 1) - 1, 0), ROUNDS.length);
     const part = boards.length && boards.length < ended ? ` The AI chair wrote ${boards.length} of ${ended} boards; a person moved the other rounds on without one.` : '';
-    const summary = `${!boards.length ? ' No board was written: the outcome is the words of the person who ended the meeting.' : doc.chair === AI_CHAIR ? ' Sent by the AI chair.' : doc.chair && doc.kind ? ` Sent by the AI chair (seat of ${nameOf(doc.chair)}).` : doc.chair ? ` Sent for the chair (${nameOf(doc.chair)}).` : ''}${part} Still open: ${open.length ? `${open.length} (${[...new Set(open.map((x) => nameOf(x.role)))].join(', ')})` : 'nothing'}.`;
+    const summary = `${!boards.length ? ' No board was written: the outcome is the words of the person who ended the meeting.' : doc.chair === AI_CHAIR ? ' Sent by the AI chair.' : doc.chair && doc.kind ? ` Sent by the AI chair (for ${nameOf(doc.chair)}).` : doc.chair ? ` Sent for the chair (${nameOf(doc.chair)}).` : ''}${part} Still open: ${open.length ? `${open.length} (${[...new Set(open.map((x) => nameOf(x.role)))].join(', ')})` : 'nothing'}.`;
     if (next) {
       const sent = await this._sideEffect(p.id, () => this._jira.comment(p.issueKey, `Concordia: ${head}${summary}`));
       return [{ dept: null, steps: 0, people: 0, sent }];

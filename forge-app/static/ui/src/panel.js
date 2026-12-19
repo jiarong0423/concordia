@@ -803,7 +803,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     if (e.key !== 'Escape') return;
     for (const t of document.querySelectorAll?.('.tip') ?? []) { if (t.classList.contains('open') || t.matches?.(':hover, :focus-within')) t.classList.add('shut'); t.classList.remove('open'); }
   });
-  const SEAT_EXPLAIN = 'Seat: an assistant gathers progress and checks this step’s evidence. Only the person in this role approves.';
+  const SEAT_EXPLAIN = 'Assistant: it gathers progress and checks this step’s evidence. Only the person in this role approves.';
   const RELAY_DOT = { you: 'Waiting for you', waiting: 'Waiting', back: 'Sent back', stuck: 'Needs a decision', done: 'Done', taken: 'Taken back' };
   const STEP_WORD = { signed: 'Signed', waiting: 'Waiting' };
   // A seated assistant whose fixed checks passed and whose approval draft waits for the person (2026-12-06: shown in the
@@ -2083,10 +2083,10 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       after,
       linkRow);
 
-    const chainEl = cm ? h('div', { class: 'card chain-card', role: 'region', 'aria-label': 'Sign-off chain' },
+    const chainEl = cm ? h('div', { class: 'card chain-card', role: 'region', 'aria-label': 'Sign-off order' },
       h('h3', {}, 'Chain'),
       cm.currentStep ? h('p', { class: 'small', style: 'margin:0 0 4px' }, `Step ${cm.currentStep} of ${(p.requiredDepts ?? []).length}`) : null,
-      (p.requiredDepts ?? []).every((d) => (S.board?.config.departments ?? []).find((x) => x.key === d)?.humanConfirm) ? h('p', { class: 'small muted', style: 'margin:0 0 4px' }, 'About seats', tip(SEAT_EXPLAIN)) : null,
+      (p.requiredDepts ?? []).every((d) => (S.board?.config.departments ?? []).find((x) => x.key === d)?.humanConfirm) ? h('p', { class: 'small muted', style: 'margin:0 0 4px' }, 'About assistants', tip(SEAT_EXPLAIN)) : null,
       h('ol', { class: 'chain-list' }, ...cm.steps.map((st) => h('li', { class: `chain-step${st.active ? ' active' : ''}` },
         h('div', { class: 'row' },
           h('strong', {}, `${st.step}. ${st.stepLabel}`),
@@ -2358,14 +2358,14 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     const d = h('details', { class: 'connect small', open: S.open.has(key) },
       h('summary', { onclick: () => { const [add, drop] = d.open ? [S.shut, S.open] : [S.open, S.shut]; add.add(key); drop.delete(key); } },
         h('strong', {}, 'Connect an assistant'), ' ',
-        plan.mySeat ? pill(`Seated: ${plan.mySeat.agentLabel || 'Agent'}`, 'purple') : pill('No keys to type', 'blue')),
+        plan.mySeat ? pill(`Assistant joined: ${plan.mySeat.agentLabel || 'Agent'}`, 'purple') : pill('No keys to type', 'blue')),
       switchNote,
       h('ol', { class: 'connect-steps' },
         step('1', 'Add Concordia to your assistant',
           S.connectUrl ? copy(S.connectUrl, 'Copy link', 'Connection link') : h('div', { class: 'muted' }, 'The link could not be read in this view. Reload the page to try again.'),
           h('div', { class: 'muted' }, 'Paste it into your AI assistant as a remote tool server (MCP) and sign in once. Your assistant may remember the sign-in, like a key on a keyring.')),
         step('2', 'Give it the job',
-          plan.taken ? h('div', { class: 'muted' }, `Another person’s assistant is seated as ${plan.roleName}. That seat has to be vacated first.`) : null,
+          plan.taken ? h('div', { class: 'muted' }, `Another person’s assistant already acts as ${plan.roleName}. It has to leave first.`) : null,
           copy(plan.say, 'Copy message', 'Message'),
           h('div', { class: 'muted' }, plan.after))));
     return d;
@@ -2389,7 +2389,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       }
       const [word, tone] = seatReady(seat)
         ? [SEAT_READY, 'green']
-        : (SEAT_STATE[seat.state] || ['Seated', 'purple']);
+        : (SEAT_STATE[seat.state] || ['Joined', 'purple']);
       return h('div', { class: 'seat-agent' },
         h('div', { class: 'seat-agent-head' },
           h('strong', { class: 'small' }, agentName(seat)),
@@ -2397,7 +2397,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         h('div', { class: 'seat-agent-meta small muted' },
           seat.evidenceCount > 0 ? `${seat.evidenceCount} evidence link${seat.evidenceCount === 1 ? '' : 's'} · Cannot approve` : 'Cannot approve',
           seat.lastActivityAt ? [' · ', tm(seat.lastActivityAt)] : null,
-          canVacate(role, seat) ? [' ', h('button', { class: 'quiet seat-leave', disabled: S.busy, onclick: () => act('leaveSeat', { proposalId: p.proposalId, dept: role }, 'Agent seat vacated') }, 'Vacate')] : null));
+          canVacate(role, seat) ? [' ', h('button', { class: 'quiet seat-leave', disabled: S.busy, onclick: () => act('leaveSeat', { proposalId: p.proposalId, dept: role }, 'Assistant left') }, 'Remove')] : null));
     };
 
     const renderSeat = (dept, compactPm = false) => {
@@ -2436,8 +2436,8 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         h('div', { class: 'supply-main' },
           h('strong', {}, `${f.r.label}: `),
           pct,
-          seat ? [' ', pill(`Agent: ${seat.agentLabel}`, 'purple'), canVacate('author_fa', seat) ? [' ', h('button', { class: 'quiet seat-leave', disabled: S.busy, onclick: () => act('leaveSeat', { proposalId: p.proposalId, dept: 'author_fa' }, 'Agent seat vacated') }, 'Vacate')] : null] : null),
-        key === 'video_editor' ? h('div', { class: 'supply-note muted' }, 'Between steps 2 & 3 · no agent seat') : null);
+          seat ? [' ', pill(`Agent: ${seat.agentLabel}`, 'purple'), canVacate('author_fa', seat) ? [' ', h('button', { class: 'quiet seat-leave', disabled: S.busy, onclick: () => act('leaveSeat', { proposalId: p.proposalId, dept: 'author_fa' }, 'Assistant left') }, 'Remove')] : null] : null),
+        key === 'video_editor' ? h('div', { class: 'supply-note muted' }, 'Between steps 2 & 3 · no assistant') : null);
     }).filter(Boolean);
 
     const pmGroup = h('div', { class: `pm-group${pmCovered ? ' proxy-on' : ''}` },
@@ -2451,8 +2451,8 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       h('div', { class: 'pm-seats' }, renderSeat('pm_review', true), renderSeat('pm_final', true)),
       h('div', { class: 'pm-proxy-bar small muted' },
         m.cover.deputy
-          ? `PM deputy seat: ${who(m.cover.deputy)} · ${pmCovered ? 'Covering steps 2 & 3' : 'Standby for steps 2 & 3'}`
-          : 'PM deputy seat: not set (steps 2 & 3)'));
+          ? `PM deputy: ${who(m.cover.deputy)} · ${pmCovered ? 'Covering steps 2 & 3' : 'Standby for steps 2 & 3'}`
+          : 'PM deputy: not set (steps 2 & 3)'));
 
     const signingSteps = cm.steps.filter((s) => s.dept && s.dept !== 'publish');
     const trailingSteps = cm.steps.filter((s) => !s.dept || s.dept === 'publish');
@@ -2547,12 +2547,12 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         h('span', { class: 'row' },
           ver ? pill(`File: ${ver.label}`, 'blue') : null,
           ver?.url ? extLink(ver.url, 'Open link ↗', 'tap') : null,
-          h('span', { class: 'small muted' }, 'About seats', tip(SEAT_EXPLAIN)))),
+          h('span', { class: 'small muted' }, 'About assistants', tip(SEAT_EXPLAIN)))),
       // nothing entered and no assistant seated: the row would only say "Not entered" twice (Progress keeps it)
       supplyItems.length && (factByKey.get('author_fa')?.e || factByKey.get('video_editor')?.e || seats.author_fa) ? h('div', { class: 'supply-strip' }, ...supplyItems) : null,
       gridNodes.length ? h('div', { class: `seat-grid${pmIsActive ? ' has-pm-group' : ''}` }, ...gridNodes.filter(Boolean)) : null,
       restNodes.filter(Boolean).length ? drawer(`seatrest-${p.proposalId}`, { class: 'small seatrest', style: 'margin-top:8px' },
-        h('summary', {}, `${gridNodes.length ? 'Other steps' : 'All steps'} · ${signedCount} of ${signingSteps.length} approved${relayShown && seatedCount ? ` · ${seatedCount} assistant${seatedCount > 1 ? 's' : ''} seated` : ''}`),
+        h('summary', {}, `${gridNodes.length ? 'Other steps' : 'All steps'} · ${signedCount} of ${signingSteps.length} approved${relayShown && seatedCount ? ` · ${seatedCount} assistant${seatedCount > 1 ? 's' : ''} joined` : ''}`),
         h('div', { class: `seat-grid${hasPmPair && !pmIsActive ? ' has-pm-group' : ''}`, style: 'margin-top:6px' }, ...restNodes.filter(Boolean)), relayShown ? trail : null) : null,
       relayShown ? null : trail,
       p.state !== 'COMMITTED' && p.state !== 'REJECTED' && p.state !== 'ESCALATED' ? connectCard(p, seats, signingSteps, mine, m.admin) : null,
@@ -2684,16 +2684,16 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       // A statement a person set aside keeps its words in the record, marked, and loses its fix, so no reader follows it.
       const words = (q) => (q.setAside ? ` [set aside by a person: ${q.setAside}; not to be followed]${q.text ? `: ${q.text}` : ''}` : `${q.text ? `: ${q.text}` : ''}${q.fix ? ` How to fix: ${q.fix}` : ''}`);
       const one = (q) => `${label(q.role)} (${q.via}${q.label ? `, ${q.label}` : ''}): ${STANCE[q.stance][0]}${words(q)}`;
-      const tally = x.kind ? [`${KIND_NAME[x.kind]}. Last words counted (information only; AI includes seats an assistant played): ${votesText(x.votes, x.kind)}`] : [];
+      const tally = x.kind ? [`${KIND_NAME[x.kind]}. Last words counted (information only; AI includes roles an assistant played): ${votesText(x.votes, x.kind)}`] : [];
       const text = [`Meeting ${x.number}: ${x.topic}`, `${next ? 'Left for next time' : 'Direction'}: ${x.outcome}`, ...tally, ...x.steps.map((q, i) => `Step ${i + 1}: ${label(q.owner)}: ${q.what}${q.due ? ` (by ${q.due})` : ''}`), ...x.positions.map(one),
-        ...(silent.length ? [`No word from: ${silent.map(label).join(', ')}`] : []), ...(x.simulated ?? []).map((q) => `Simulated, not their word: ${one(q)}`), `Closed ${x.closedAt}`, `Checksum ${m.minutesHash}`].join('\n');
+        ...(silent.length ? [`No word from: ${silent.map(label).join(', ')}`] : []), ...(x.simulated ?? []).map((q) => `Simulated, not their word: ${one(q)}`), `Closed ${x.closedAt}`, `Fingerprint ${m.minutesHash}`].join('\n');
       const copy = async () => { try { await navigator.clipboard.writeText(text); toast('Minutes copied'); } catch { toast('Copy is not available here', true); } };
       // The report to keep: the conclusion first, then each department's steps, what is still open, and who said what (a person or AI).
       const byDept = [...new Set(x.steps.map((q) => q.owner))].map((d) => [`### ${label(d)}`, ...x.steps.filter((q) => q.owner === d).map((q) => `- ${q.what}${q.due ? ` (by ${q.due})` : ''}`)]).flat();
       const said = (q) => `- ${label(q.role)}, ${q.via === 'person' ? 'person' : q.via === 'simulated' ? 'AI, played by the person who opened it' : 'AI'}: ${STANCE[q.stance][0]}${words(q)}`;
       const report = [`# Meeting ${x.number}: ${x.topic}`, '', '## Conclusion', `${next ? 'Left for next time' : 'Direction'}: ${x.outcome}`, ...tally, '', '## Steps by role', ...(byDept.length ? byDept : ['None.']), '',
         '## Still open', ...(x.stillOpen.length ? x.stillOpen.map((q) => { const o = x.positions.find((v) => v.role === q.role); return said({ via: o?.via, ...(o?.setAside ? { setAside: o.setAside } : {}), ...q }); }) : ['Nothing.']), '', '## What each role said', ...x.positions.map(said), ...(x.simulated ?? []).map(said), ...(silent.length ? ['', `No word from: ${silent.map(label).join(', ')}`] : []), '',
-        `Closed ${x.closedAt}. Checksum ${m.minutesHash}${m.minutesMatch ? ', matching the Record' : ', NOT matching the Record'}.`].join('\n');
+        `Closed ${x.closedAt}. Fingerprint ${m.minutesHash}${m.minutesMatch ? ', matching the Record' : ', NOT matching the Record'}.`].join('\n');
       const download = () => {
         try {
           const url = URL.createObjectURL(new Blob([report], { type: 'text/markdown' }));
@@ -2712,7 +2712,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         x.simulated?.length ? h('div', { class: 'mtg-played' }, h('strong', {}, 'Simulated, to check with the person'), h('ul', {}, ...x.simulated.map((q) => h('li', {}, tag(q.role), ` ${STANCE[q.stance][0]}${q.text ? ': ' : ''}`, named(q.text), ...extra(q))))) : null,
         again ? h('button', { disabled: S.busy, onclick: () => act('openMeeting', { proposalId: p.proposalId, continues: m.number, fillIn: Boolean(m.fillIn) }, 'Topic taken up again') }, 'Take it up again') : null,
         drawer(`mtgsaid-${p.proposalId}-${m.number}`, { class: 'small' }, h('summary', {}, 'What each role said'), table(m), ...(m.boards ?? []).map(boardView(m))),
-        h('div', { class: 'row small' }, h('button', { class: 'quiet', onclick: download }, 'Download minutes'), h('button', { class: 'quiet', onclick: copy }, 'Copy minutes'), m.minutesMatch ? h('span', { class: 'muted' }, `Checksum ${String(m.minutesHash).slice(0, 12)} is in the Record`) : pill('Minutes altered', 'red')));
+        h('div', { class: 'row small' }, h('button', { class: 'quiet', onclick: download }, 'Download minutes'), h('button', { class: 'quiet', onclick: copy }, 'Copy minutes'), m.minutesMatch ? h('span', { class: 'muted' }, `Fingerprint ${String(m.minutesHash).slice(0, 12)} is in the Record`) : pill('Minutes altered', 'red')));
     };
 
     const closeForm = (m, k) => {
@@ -2754,7 +2754,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     /** The turn, the time left and the warning two minutes before the end; counted down each second. */
     const clock = (m) => (!m.totalMin || m.setup || m.status !== 'open' ? null : h('div', { class: `mtg-clock small${m.warn ? ' warn' : ''}`, role: 'status' },
       m.timeOver ? [pill('Time is over', 'red'), ' Nobody speaks any more; the convener ends the meeting.']
-        : [m.turn ? [h('strong', {}, 'Now: '), tag(m.turn.role), ' · ', h('span', { 'data-left': m.turn.endsAt }, mmss(m.turn.endsAt)), ' left · '] : [h('strong', {}, 'Every seat has spoken'), ' · '],
+        : [m.turn ? [h('strong', {}, 'Now: '), tag(m.turn.role), ' · ', h('span', { 'data-left': m.turn.endsAt }, mmss(m.turn.endsAt)), ' left · '] : [h('strong', {}, 'Every role has spoken'), ' · '],
           'Meeting ends in ', h('span', { 'data-left': m.endsAt }, mmss(m.endsAt)), ` (${m.totalMin}${m.extended ? ' + 5' : ''} min)`, m.warn ? [' ', pill('2 minutes left', 'red')] : null,
           m.order ? h('div', { class: 'muted' }, 'Order: ', ...m.order.map((r, i) => [i ? ' → ' : '', label(r)])) : null]));
     const chairLine = (m) => (m.setup ? 'The AI chair proposes the kind of meeting: Rovo first, then the app\u2019s AI after two minutes.' : 'The AI chair sums up each round: Rovo first, then the app\u2019s AI (at most $2 a day for this site).');
@@ -2766,18 +2766,18 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         h('p', { class: 'small muted' }, m.setup ? 'Not started' : m.roundsOver ? 'All rounds are over' : `Round ${m.round} of ${m.rounds}`, m.kind ? ` · ${KIND_NAME[m.kind]}` : null, ' · Chair: AI', ` · Opened by ${who(m.openedBy)} · `, tm(m.openedAt)),
         m.summary ? h('p', { class: 'small' }, h('strong', {}, 'PM summary: '), named(m.summary)) : null,
         clock(m),
-        !m.setup && m.turns.length ? h('p', { class: 'small muted' }, 'Last words counted (information only; AI includes seats an assistant played): ', votesText(m.votes, m.kind)) : null,
+        !m.setup && m.turns.length ? h('p', { class: 'small muted' }, 'Last words counted (information only; AI includes roles an assistant played): ', votesText(m.votes, m.kind)) : null,
         ...boardsOf(m, k),
         before ? h('div', { class: 'small' }, h('strong', {}, 'Last time: '), named(before.outcome), before.stillOpen.length ? openItems(before.stillOpen) : null) : null,
         m.rules?.length ? drawer(`${k}-rules`, { class: 'small' }, h('summary', {}, `PM rules (${m.rules.length})`), h('ol', {}, ...m.rules.map((r) => h('li', {}, named(r))))) : null,
-        m.openedBy === S.board.me.accountId && m.fillIn && m.turns.length === 0 ? h('p', { class: 'small' }, 'Ask your assistant: ', h('q', {}, `Hold meeting ${m.number} on ${p.issueKey || S.board.issueKey} and play the empty seats.`)) : null,
+        m.openedBy === S.board.me.accountId && m.fillIn && m.turns.length === 0 ? h('p', { class: 'small' }, 'Ask your assistant: ', h('q', {}, `Hold meeting ${m.number} on ${p.issueKey || S.board.issueKey} and speak for the empty roles.`)) : null,
         table(m)];
       // The convener invited the roles that come in person; AI holds the other seats.
       const invited = m.invited ?? m.roles;
       const speakAs = myRoles.filter((d) => invited.includes(d));
       const aiHeld = m.roles.filter((r) => !invited.includes(r));
       const uninvited = myRoles.filter((d) => !invited.includes(d));
-      if (aiHeld.length) kids.push(h('p', { class: 'small muted' }, `Invited: ${invited.map(label).join(', ')}. AI holds the seat of ${aiHeld.map(label).join(', ')}; what it says is information only.`));
+      if (aiHeld.length) kids.push(h('p', { class: 'small muted' }, `Invited: ${invited.map(label).join(', ')}. AI speaks for ${aiHeld.map(label).join(', ')}; what it says is information only.`));
       if (uninvited.length && !m.roundsOver) kids.push(h('p', { class: 'small muted' }, `The convener did not invite your ${uninvited.map(label).join(' and ')} role this time.`));
       const quietRoles = p.requiredDepts.filter((d) => mine.has(d) && (p.ownReview ?? []).includes(d));
       if (!speakAs.length && quietRoles.length && !m.roundsOver) kids.push(h('p', { class: 'small muted' }, `You opened this request, so another person with the ${quietRoles.map(label).join(' and ')} role gives its view here.`));
@@ -2812,7 +2812,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
           ...mineSent.map((d) => h('p', {}, `You sent a delegate for ${label(d)}. `, h('button', { class: 'quiet', disabled: S.busy, onclick: () => act('sendMyAssistant', { proposalId: p.proposalId, meeting: m.number, dept: d }, 'Stand-in taken back') }, mineSent.length > 1 ? `Take back ${label(d)}` : 'Take it back'))),
           h('fieldset', {}, h('legend', {}, 'A. Your own handover'), ...parts.map(([, el]) => counted(el, 160)), h('label', { class: 'tickline' }, byApp, " Let the app's AI speak it (marked as AI)"),
             h('button', { disabled: S.busy, onclick: () => { const typed = Object.fromEntries(parts.map(([key, el]) => [key, el.value.trim()]).filter(([, v]) => v)); if (!Object.keys(typed).length) return toast('Fill in at least one part of the handover', true); return act('sendMyAssistant', { proposalId: p.proposalId, meeting: m.number, dept: as.value, ...typed, ...(byApp.checked ? { byApp: true } : {}) }, 'Your stand-in has your handover').then(clearHand); } }, 'Send my handover')),
-          h('fieldset', {}, h('legend', {}, 'B. AI stand-in'), h('p', { class: 'muted' }, "The app's AI speaks for your seat from the PM's summary and your seat's label, marked as AI."),
+          h('fieldset', {}, h('legend', {}, 'B. AI stand-in'), h('p', { class: 'muted' }, "The app's AI speaks for your role from the PM's summary and your role's label, marked as AI."),
             h('button', { class: 'quiet', disabled: S.busy, onclick: () => act('sendMyAssistant', { proposalId: p.proposalId, meeting: m.number, dept: as.value, builtin: true }, 'The AI stand-in takes your place').then(clearHand) }, 'Send the AI stand-in')),
           h('p', { class: 'muted' }, 'Nothing is sent unless you press a button. Speak yourself in your turn and the stand-in gives way.')));
       }
@@ -2836,7 +2836,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         const myTurn = !m.totalMin || (m.turn && speakAs.includes(m.turn.role));
         if (m.turn && speakAs.includes(m.turn.role) && S.typed?.[`${k}-as`] === undefined) role.value = m.turn.role;
         kids.push(drawer(`${k}-speak`, { class: 'small' }, h('summary', {}, myTurn && m.totalMin ? 'Your turn: speak now' : 'Speak yourself'), h('div', { class: 'mtg-say' }, note,
-          !myTurn ? h('p', { class: 'muted' }, m.timeOver ? 'The meeting\u2019s time is over.' : m.turn ? `Wait for your turn: ${label(m.turn.role)} speaks now.` : 'Every seat has had its turn: the chair sums up.') : null,
+          !myTurn ? h('p', { class: 'muted' }, m.timeOver ? 'The meeting\u2019s time is over.' : m.turn ? `Wait for your turn: ${label(m.turn.role)} speaks now.` : 'Every role has had its turn: the chair sums up.') : null,
           h('div', { class: 'row' }, role, stance, rule, reply), counted(text, 500), counted(fix, 160), h('button', { disabled: S.busy || !myTurn, onclick: add }, 'Add your view'))));
       }
       const leads = (pm && !(admin && !mine.has('pm_review') && !mine.has('pm_final') && !m.timeOver)) || m.openedBy === S.board.me.accountId; // an administrator closes once the time is over
@@ -2867,22 +2867,22 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       const seatRows = [...p.requiredDepts, ...extraSeats].map((r) => {
         const own = r === ownSeat;
         const other = !own && mine.has(r) && p.requiredDepts.includes(r) && !(p.ownReview ?? []).includes(r);
-        const on = own ? h('input', { type: 'checkbox', checked: true, disabled: true, 'aria-label': `Seat of ${label(r)} (you convene)` }) : keptTick(`${tk}-seat-${r}`, h('input', { type: 'checkbox', checked: !other, disabled: other, 'aria-label': `Seat of ${label(r)}` }));
+        const on = own ? h('input', { type: 'checkbox', checked: true, disabled: true, 'aria-label': `${label(r)} (you convene)` }) : keptTick(`${tk}-seat-${r}`, h('input', { type: 'checkbox', checked: !other, disabled: other, 'aria-label': `${label(r)}` }));
         const tagLine = kept(`${tk}-label-${r}`, h('input', { type: 'text', maxlength: 80, style: 'width:100%', placeholder: 'What this person covers, for example: Finance course', 'aria-label': `What this person covers: ${label(r)}` }));
         return { r, own, on, tagLine, el: h('div', { class: 'mtg-seat' }, h('label', { class: 'tickline' }, on, ` ${label(r)}${own ? ' (you)' : other ? ' (your other role: out)' : ''}`), tagLine) };
       });
-      const summary = kept(`${tk}-summary`, h('textarea', { placeholder: 'PM summary of this meeting: what it is about and what each seat should bring', 'aria-label': 'PM summary' }));
+      const summary = kept(`${tk}-summary`, h('textarea', { placeholder: 'PM summary of this meeting: what it is about and what each role should bring', 'aria-label': 'PM summary' }));
       const keys = [tk, `${tk}-goal`, `${tk}-d`, `${tk}-kind`, `${tk}-mins`, `${tk}-total`, `${tk}-summary`, ...seatRows.flatMap((x) => [`${tk}-seat-${x.r}`, `${tk}-label-${x.r}`])];
       const openIt = () => {
         const inSeats = seatRows.filter((x) => x.own || x.on.checked);
-        if (inSeats.length < 2) return toast('A meeting needs at least two seats', true);
+        if (inSeats.length < 2) return toast('A meeting needs at least two roles', true);
         if (!topic.value.trim()) return toast('Write a topic first', true);
         const labels = inSeats.filter((x) => x.tagLine.value.trim()).map((x) => `${x.r}=${x.tagLine.value.trim()}`).join('\n');
-        return act('openMeeting', { proposalId: p.proposalId, seats: inSeats.map((x) => `${x.r}:person`).join(','), topic: topic.value.trim(), ...(goal.value.trim() ? { doneWhen: goal.value.trim() } : {}), ...(summary.value.trim() ? { summary: summary.value.trim() } : {}), ...(labels ? { labels } : {}), kind: kindPick.value, minutes: minsPick.value, total: totalSel.value }, 'Meeting opened: the ticked seats get the notice').then(forget(...keys));
+        return act('openMeeting', { proposalId: p.proposalId, seats: inSeats.map((x) => `${x.r}:person`).join(','), topic: topic.value.trim(), ...(goal.value.trim() ? { doneWhen: goal.value.trim() } : {}), ...(summary.value.trim() ? { summary: summary.value.trim() } : {}), ...(labels ? { labels } : {}), kind: kindPick.value, minutes: minsPick.value, total: totalSel.value }, 'Meeting opened: the ticked roles get the notice').then(forget(...keys));
       };
       kids.push(drawer(`${tk}-d`, { class: 'small' }, h('summary', {}, 'Open a new topic'), counted(topic, 160), counted(goal, 160), counted(summary, 500),
         h('fieldset', { class: 'mtg-seats' }, h('legend', {}, 'Who joins (ticked people get an email)'), ...seatRows.map((x) => x.el),
-          h('p', { class: 'muted' }, 'Write a claim label for each seat: an assistant takes a seat by its label. The chair is AI: it keeps order and writes the board, with no view or vote.')),
+          h('p', { class: 'muted' }, 'Write a label for each role: an assistant joins a role by its label. The chair is AI: it keeps order and writes the board, with no view or vote.')),
         h('div', { class: 'row' }, h('label', { class: 'tickline' }, 'Kind ', kindPick), h('label', { class: 'tickline' }, 'Each speaker ', minsPick), h('label', { class: 'tickline' }, 'Whole meeting ', totalSel)),
         h('button', { disabled: S.busy, onclick: openIt }, 'Open meeting')));
     }
@@ -3029,7 +3029,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       layout.closed ? h('span', {}, h('i', { class: 'dot', style: 'background:var(--gray)' }), 'Closed') : null,
       layout.teams.some((t) => t.kind === 'mentioned') ? h('span', {}, h('i', { class: 'dot', style: 'background:var(--gray)' }), 'Dashed: mentioned in a comment, not added') : null,
       h('span', {}, 'Goal and comments linked to this work item'));
-    const waiting = layout.closed ? h('div', { class: 'small', style: 'margin-top:4px' }, h('strong', {}, 'Closed: '), 'this proposal was withdrawn or rejected, so nobody is waiting.')
+    const waiting = layout.closed ? h('div', { class: 'small', style: 'margin-top:4px' }, h('strong', {}, 'Closed: '), 'this request was withdrawn or rejected, so nobody is waiting.')
       : layout.allAgreed ? h('div', { class: 'small', style: 'margin-top:4px' }, h('strong', {}, 'Every team has agreed.'))
       : layout.waitingFor.length ? h('div', { class: 'small', style: 'margin-top:4px' }, h('strong', {}, 'Waiting for: '), layout.waitingFor.join(', ')) : null;
     const noGoal = layout.goals.length ? null : h('div', { class: 'small muted' }, 'Company goal: none linked');
@@ -4233,7 +4233,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         add ? h('div', {}, h('label', {}, 'Bring in'), add) : null,
         rem ? h('div', {}, h('label', {}, 'Take out'), rem) : null,
         h('div', {}, h('label', {}, 'Hand a check over'), hChk, h('div', { class: 'small' }, 'from ', hFrom, ' to ', hTo))),
-      h('label', {}, 'Reason *'), counted(reason, 500), h('p', { class: 'small muted' }, fixed ? 'Fixed five-role chain: roles stay fixed; both roles in the handover must agree.' : (courseTeam() ? 'Every affected role must agree.' : 'All affected departments must agree.')),
+      h('label', {}, 'Reason *'), counted(reason, 500), h('p', { class: 'small muted' }, fixed ? 'Fixed five-role order: roles stay fixed; both roles in the handover must agree.' : (courseTeam() ? 'Every affected role must agree.' : 'All affected departments must agree.')),
       h('button', { disabled: S.busy, onclick: () => reason.value.trim() ? act('proposeScope', { proposalId: p.proposalId, expectedVersion: p.version, addDepts: vals(add), removeDepts: vals(rem), handover: hChk.value ? `${hChk.value}:${hFrom.value}>${hTo.value}` : '', reason: reason.value.trim(), dept: myDepts[0] }, 'Team change proposed').then(forget(sk)) : toast('Give a reason', true) }, 'Propose change'));
   }
 
@@ -4256,7 +4256,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     const seqKey = `seq-${S.board.issueKey}`;
     // The course team is always a chain (the server decides), so there is nothing to tick.
     const seqBox = isCourse ? h('input', { type: 'checkbox', checked: true }) : keptTick(seqKey, h('input', { type: 'checkbox', checked: false }));
-    const seqRow = isCourse ? h('div', { class: 'small tickline' }, 'Roles approve one at a time, in order.') : h('label', { class: 'small tickline' }, seqBox, ' Sign off in order (sequential chain)');
+    const seqRow = isCourse ? h('div', { class: 'small tickline' }, 'Roles approve one at a time, in order.') : h('label', { class: 'small tickline' }, seqBox, ' Sign off in order');
     const why = h('div', { class: 'small muted', style: 'margin-top:6px' });
     const reasons = (list, heading) => drawer('why-suggested', {}, h('summary', { class: 'small' }, heading), ...list.map((d) => h('div', { class: 'small muted' }, `${deptName(d.dept)} — ${d.because.join('; ')}`)));
     const suggest = async () => {
@@ -4495,7 +4495,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       S.busy = false;
       if (pre?.ok === false) { toast(say(pre.error), true); render(); return null; }
       if (!pre?.feasible) { toast(pre?.message ? `Not moved: ${plainText(pre.message)}` : 'This release cannot move earlier.', true); render(); return null; }
-      const text = `${fmt(pre.previousReleaseAt)} → ${fmt(pre.newReleaseAt)} (${pre.movedHours}h earlier). ${pre.willVoid ? `${pre.willVoid} sign-off(s) will be voided and ` : ''}${pre.sequential ? 'the chain restarts at step 1.' : 'approvals are asked for again.'}${pre.replacesPmEarliest ? ` The PM’s own earliest time (${fmt(pre.replacesPmEarliest)}) is replaced.` : ''}${pre.replacesPmTarget ? ' The PM’s aim of a buffer before the deadline is replaced by “as early as allowed”.' : ''}${pre.dueDateIsLatest ? ' The Jira due date is kept as the latest time because of the PM’s preparation time.' : ''} Press Confirm move to go ahead.`;
+      const text = `${fmt(pre.previousReleaseAt)} → ${fmt(pre.newReleaseAt)} (${pre.movedHours}h earlier). ${pre.willVoid ? `${pre.willVoid} sign-off(s) will be voided and ` : ''}${pre.sequential ? 'the sign-off restarts at step 1.' : 'approvals are asked for again.'}${pre.replacesPmEarliest ? ` The PM’s own earliest time (${fmt(pre.replacesPmEarliest)}) is replaced.` : ''}${pre.replacesPmTarget ? ' The PM’s aim of a buffer before the deadline is replaced by “as early as allowed”.' : ''}${pre.dueDateIsLatest ? ' The Jira due date is kept as the latest time because of the PM’s preparation time.' : ''} Press Confirm move to go ahead.`;
       S.armed = key; S.moveInfo = { key, text }; render();
       setTimeout(() => { if (S.armed === key) { S.armed = null; S.moveInfo = null; render(); } }, 20000);
       return null;

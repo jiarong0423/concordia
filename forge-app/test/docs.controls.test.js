@@ -925,8 +925,8 @@ claim('open-caps', () => {
   // a withdrawn proposal is no longer open, so its place is free again; creating and withdrawing each post a comment; nothing deletes a proposal
   assert.ok(!stateMachine.OPEN_STATES.includes(stateMachine.States.REJECTED), 'a withdrawn proposal still counts as open');
   grab(methodText('withdrawProposal'), /\{ state: States\.REJECTED, outcome: \{ withdrawn: true,/, 'withdrawing closes the proposal');
-  grab(methodText('withdrawProposal'), /this\._jira\.comment\(p\.issueKey, `Concordia proposal "\$\{p\.title\}" was withdrawn:/, 'withdrawing posts a comment');
-  grab(create, /this\._jira\.comment\(p\.issueKey, `Concordia proposal "\$\{p\.title\}" opened\./, 'opening posts a comment');
+  grab(methodText('withdrawProposal'), /this\._jira\.comment\(p\.issueKey, `Concordia request "\$\{p\.title\}" was withdrawn:/, 'withdrawing posts a comment');
+  grab(create, /this\._jira\.comment\(p\.issueKey, `Concordia request "\$\{p\.title\}" opened\./, 'opening posts a comment');
   for (const f of srcFiles) assert.doesNotMatch(code(f), /deleteProposal|DELETE FROM proposals/i, `src/${f} now deletes proposals: update item 12 of docs/THREAT_MODEL.md`);
 });
 
@@ -1894,7 +1894,7 @@ claim('withdraw-rules', async () => {
       const event = (await act('get-audit-action', { proposalId: pid }, 'root')).events.filter((e) => e.tool === 'transition' && /withdrawn/.test(e.result)).at(-1);
       assert.equal(event?.result, `COLLECTING→REJECTED: withdrawn: ${reason}`, `the audit entry of the withdrawal of ${title} is not the states and the reason`);
       assert.equal(event?.actor, e10A(who), `the audit entry of the withdrawal of ${title} does not say who withdrew it`);
-      assert.ok(comments.some(([k, text]) => k === issueKey && text === `Concordia proposal "${title}" was withdrawn: ${reason}`), `the withdrawal of ${title} is not written to the issue`);
+      assert.ok(comments.some(([k, text]) => k === issueKey && text === `Concordia request "${title}" was withdrawn: ${reason}`), `the withdrawal of ${title} is not written to the issue`);
     }
     // a committed proposal cannot be withdrawn, by anyone
     const general = await e10Build({ people: { eli: 'engineering', raj: 'security' }, admins: ['root'] });
@@ -4432,7 +4432,7 @@ claim('limits-counted', () => d9Quiet(async () => {
     }
     const over = await t.svc.proposeScope(f66Caller('alice'), { proposalId: pid, expectedVersion: await version(), addDepts: 'legal', reason: 'one too many' }).catch((e) => e);
     assert.equal(over.code, 'E_ROUND_LIMIT', 'a change over the limit was accepted');
-    assert.match(over.message, new RegExp(`this proposal already had ${scopes} scope changes`), 'the refusal does not name the limit');
+    assert.match(over.message, new RegExp(`this request already had ${scopes} scope changes`), 'the refusal does not name the limit');
   }
 
   // send-backs: the limit, then the escalation, and a re-open counts as one more
@@ -4484,7 +4484,7 @@ claim('timeout-details', () => d9Quiet(async () => {
     assert.equal(await code(t.svc.setClock(f66Caller('root'), { collectMinutes: 7, signoffMinutes: 11, scopeMinutes: 13 })), 'E_FORBIDDEN', 'setClock was open to the agent channel');
     assert.equal(await code(t.svc.setClock(f66Caller('alice', 'ui'), { collectMinutes: 7, signoffMinutes: 11, scopeMinutes: 13 })), 'E_FORBIDDEN', 'setClock was open to someone who is not an administrator');
     const set = await t.svc.setClock(f66Caller('root', 'ui'), { collectMinutes: 7, signoffMinutes: 11, scopeMinutes: 13 });
-    assert.match(set.notice, /Applies to deadlines set from now on; proposals already open keep their deadlines\./, 'setClock no longer says it applies to later deadlines only');
+    assert.match(set.notice, /Applies to deadlines set from now on; requests already open keep their deadlines\./, 'setClock no longer says it applies to later deadlines only');
     assert.equal((await t.repo.getProposal(first.proposalId)).collectDueAt, firstDue, 'a proposal already open had its deadline moved');
     // collection (7), sign-off (11) and a team change (13) on proposals and changes opened after the setting
     const second = await f66Open(t, 'OPS-2');

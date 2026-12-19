@@ -50,8 +50,8 @@ export class Planning {
       if (!built) throw new ConcordiaError(Codes.SCHEMA, 'kind must be release_window, required_checks or review_requirement');
       // The name is checked as a short string before it is quoted back: a 100 KB or object `dept` was echoed whole.
       const dept = typeof raw?.dept === 'string' ? raw.dept.trim() : '';
-      if (!dept || dept.length > 64) throw new ConcordiaError(Codes.SCHEMA, '`dept` must be the key of a department on this proposal');
-      if (!p.requiredDepts.includes(dept)) throw new ConcordiaError(Codes.SCHEMA, `${dept} is not part of this proposal`);
+      if (!dept || dept.length > 64) throw new ConcordiaError(Codes.SCHEMA, '`dept` must be the key of a department on this request');
+      if (!p.requiredDepts.includes(dept)) throw new ConcordiaError(Codes.SCHEMA, `${dept} is not part of this request`);
       if (!this._reg.can(dept, built.capability)) throw new ConcordiaError(Codes.SCHEMA, `${dept} cannot set a ${kind.replace('_', ' ')}`);
       const subs = await this._repo.listConstraints(p.id);
       // Parsed as a real submission is: the planner compares times as minutes, and an ISO string binds nothing.
@@ -699,7 +699,7 @@ export class Planning {
       const { proposalId } = S.parseProposalRef(raw);
       const p = await this._load(proposalId);
       await this._requireIssue(accountId, p.issueKey);
-      if (!OPEN_STATES.includes(p.state)) throw new ConcordiaError(Codes.STATE_INVALID, 'cannot change milestones on a closed proposal');
+      if (!OPEN_STATES.includes(p.state)) throw new ConcordiaError(Codes.STATE_INVALID, 'cannot change milestones on a closed request');
       await this._requireScheduler(accountId, p);
       const now = this._clock();
       const clear = flagOn(raw?.clear);
@@ -754,7 +754,7 @@ export class Planning {
     }
     const timingDept = this._policy.coordinators.find((d) => p.requiredDepts.includes(d) && this._reg.get(d)?.can?.includes('release_window'))
       ?? p.requiredDepts.find((d) => this._reg.get(d)?.can?.includes('release_window'));
-    if (!timingDept) throw new ConcordiaError(Codes.STATE_INVALID, 'no timing role on this proposal');
+    if (!timingDept) throw new ConcordiaError(Codes.STATE_INVALID, 'no timing role on this request');
 
     const prevReleaseMin = arb.result.chosen.release_at;
     const now = this._clock();
@@ -858,7 +858,7 @@ export class Planning {
       await this._requireScheduler(accountId, p);
       this._requireState(p, States.PENDING_SIGNOFF);
       if (raw?.expectedVersion != null && Number(asText(raw.expectedVersion, 'expectedVersion')) !== p.version) {
-        throw new ConcordiaError(Codes.VERSION_CONFLICT, 'the proposal changed before your reschedule landed; refresh and try again');
+        throw new ConcordiaError(Codes.VERSION_CONFLICT, 'the request changed before your reschedule landed; refresh and try again');
       }
       const plan = await this._planEarlier(p, raw);
       const { arb, timingDept, prevReleaseMin, earlierHours } = plan;

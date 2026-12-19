@@ -166,9 +166,9 @@ for (const kind of ['memory', 'sql']) {
   const report = await ui('getAuditReport', { proposalId: pid }, 'pm_lead');
   assert.equal(report.chain.valid, true);
   const whats = report.entries.map((e) => e.what).join('\n');
-  assert.match(whats, /Agent took a seat/);
-  assert.match(whats, /Agent seat cleared/);
-  assert.match(whats, /Agent left a seat/);
+  assert.match(whats, /Assistant joined a role/);
+  assert.match(whats, /Assistant removed/);
+  assert.match(whats, /Assistant left a role/);
   await ui('withdrawProposal', { proposalId: pid, reason: 'Done testing' }, 'pm_lead');
   assert.equal((await act('take-seat-action', { proposalId: pid, dept: 'peer_fa', agentLabel: 'late-bot' }, 'fa_peer')).error?.code, 'E_STATE_INVALID');
   assert.equal((await ui('leaveSeat', { proposalId: pid, dept: 'peer_fa' }, 'fa_peer')).error?.code, 'E_STATE_INVALID');

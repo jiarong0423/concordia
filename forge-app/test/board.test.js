@@ -54,7 +54,7 @@ async function run(impl, makeRepo) {
     assert.match(texts[0], /Legal answered Security: “Yes, section 4\.”/);
     assert.ok(texts.some((t) => /Security asked Legal: “Does the DPIA cover the log export\?”/.test(t)));
     assert.ok(texts.some((t) => /Engineering submitted its constraints/.test(t)));
-    assert.match(texts.at(-1), /Proposal opened for Engineering, Security, Legal/);
+    assert.match(texts.at(-1), /Request opened for Engineering, Security, Legal/);
     const times = b.proposals[0].activity.map((a) => Date.parse(a.at));
     assert.deepEqual(times, [...times].sort((x, y) => y - x), 'newest first');
     assert.equal(b.serverTime, new Date(now).toISOString());

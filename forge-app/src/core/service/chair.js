@@ -47,7 +47,7 @@ export class Chair {
       const { proposalId } = S.parseProposalRef(raw);
       const p = await this._load(proposalId);
       const person = caller?.channel === 'ui';
-      if (!person && flagOn(raw?.simulate)) throw new ConcordiaError(Codes.SCHEMA, 'nobody plays a seat: leave `simulate` out');
+      if (!person && flagOn(raw?.simulate)) throw new ConcordiaError(Codes.SCHEMA, 'nobody plays a role: leave `simulate` out');
       const skip = flagOn(raw?.skip);
       const [admin, mine] = await Promise.all([this._directory.isAdmin?.(accountId), this._freshDeptsOf(accountId)]);
       if (!admin) await this._requireParticipant(p, accountId);

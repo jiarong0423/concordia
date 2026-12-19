@@ -14,8 +14,8 @@ export const ISSUE_RULES = [
 
 /** Departments that the issue's type, priority, fix version and parent point to. */
 export function noteFieldHints(f, note, clean) {
-  if (/^(bug|defect)$/i.test(f.issuetype?.name ?? '')) { note('qa', 'issue type is Bug'); note('engineering', 'issue type is Bug'); }
-  if (/^(story|task|epic|improvement|new feature)$/i.test(f.issuetype?.name ?? '')) note('engineering', `issue type is ${clean(f.issuetype.name)}`);
+  if (/^(bug|defect)$/i.test(f.issuetype?.name ?? '')) { note('qa', 'work type is Bug'); note('engineering', 'work type is Bug'); }
+  if (/^(story|task|epic|improvement|new feature)$/i.test(f.issuetype?.name ?? '')) note('engineering', `work type is ${clean(f.issuetype.name)}`);
   if (/^(highest|high|blocker|critical)$/i.test(f.priority?.name ?? '')) note('support', `priority is ${clean(f.priority.name)}`);
   if ((f.fixVersions ?? []).length) note('product', `has fix version "${clean(f.fixVersions[0].name)}"`);
   if (f.parent?.key) note('product', `belongs to parent ${f.parent.key}`);

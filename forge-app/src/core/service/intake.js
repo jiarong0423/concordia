@@ -70,7 +70,7 @@ export class Intake {
       if (this._cfg.fixedChain) {
         const missing = this._reg.keys.filter((k) => !input.requiredDepts.includes(k));
         if (missing.length) {
-          throw new ConcordiaError(Codes.SCHEMA, `this team has a fixed sign-off chain: every role must be included (missing ${this._deptNames(missing)})`);
+          throw new ConcordiaError(Codes.SCHEMA, `this team has a fixed sign-off order: every role must be included (missing ${this._deptNames(missing)})`);
         }
         input.sequential = true;
         input.requiredDepts = this._reg.sortKeys(input.requiredDepts);
@@ -83,25 +83,25 @@ export class Intake {
       }
       const isAdmin = Boolean(await this._directory.isAdmin?.(accountId));
       if (!isAdmin && !input.requiredDepts.some((d) => mine.has(d))) {
-        throw new ConcordiaError(Codes.NOT_DEPT_MEMBER, 'you can only open a proposal that includes one of your own departments');
+        throw new ConcordiaError(Codes.NOT_DEPT_MEMBER, 'you can only open a request that includes one of your own departments');
       }
       // A proposal must hang on a real issue. Only a definite "not found" refuses; a Jira outage must not stop the work.
       const known = await this._context.forIssue(input.issueKey, { departments: this._reg.keys }).catch(() => null);
-      if (known?.httpStatus === 404) throw new ConcordiaError(Codes.NOT_FOUND, `Jira issue ${input.issueKey} was not found (or this app cannot see it)`, { issueKey: input.issueKey });
+      if (known?.httpStatus === 404) throw new ConcordiaError(Codes.NOT_FOUND, `Jira work item ${input.issueKey} was not found (or this app cannot see it)`, { issueKey: input.issueKey });
       const [onIssue, onSite] = await together([() => this._repo.listProposalsByIssue(input.issueKey), () => this._repo.listProposalsByState(OPEN_STATES)]);
       const openHere = onIssue.filter((x) => OPEN_STATES.includes(x.state));
-      if (openHere.length >= MAX_OPEN_PER_ISSUE) throw new ConcordiaError(Codes.STATE_INVALID, `${input.issueKey} already has ${MAX_OPEN_PER_ISSUE} open proposals`);
+      if (openHere.length >= MAX_OPEN_PER_ISSUE) throw new ConcordiaError(Codes.STATE_INVALID, `${input.issueKey} already has ${MAX_OPEN_PER_ISSUE} open requests`);
       // Site-wide too: one person cannot open proposals without limit on many issues (quota and comment flooding, 2026-11-09).
       const mineSite = onSite.filter((x) => x.createdBy === accountId).length;
-      if (mineSite >= MAX_OPEN_PER_CREATOR_SITE) throw new ConcordiaError(Codes.STATE_INVALID, `you already have ${MAX_OPEN_PER_CREATOR_SITE} open proposals on this site; finish, withdraw or escalate some first`);
+      if (mineSite >= MAX_OPEN_PER_CREATOR_SITE) throw new ConcordiaError(Codes.STATE_INVALID, `you already have ${MAX_OPEN_PER_CREATOR_SITE} open requests on this site; finish, withdraw or escalate some first`);
       const mineOpen = openHere.filter((x) => x.createdBy === accountId);
       if (mineOpen.length >= MAX_OPEN_PER_CREATOR) {
-        throw new ConcordiaError(Codes.STATE_INVALID, `you already have ${MAX_OPEN_PER_CREATOR} open proposals on ${input.issueKey}; finish or escalate one first`);
+        throw new ConcordiaError(Codes.STATE_INVALID, `you already have ${MAX_OPEN_PER_CREATOR} open requests on ${input.issueKey}; finish or escalate one first`);
       }
       // Places are claimed atomically before anything is stored, against the open count just read (before this,
       // staggered parallel creates got 8-10 open with a cap of 5). A claim lasts the short time a create takes, so
       // proposals that close later free their place by being counted no more.
-      const tooMany = `too many open proposals (at most ${MAX_OPEN_PER_ISSUE} on a work item, ${MAX_OPEN_PER_CREATOR} of yours per work item and ${MAX_OPEN_PER_CREATOR_SITE} of yours on the site); finish, withdraw or escalate some first`;
+      const tooMany = `too many open requests (at most ${MAX_OPEN_PER_ISSUE} on a work item, ${MAX_OPEN_PER_CREATOR} of yours per work item and ${MAX_OPEN_PER_CREATOR_SITE} of yours on the site); finish, withdraw or escalate some first`;
       const openKeys = [];
       // One after the other: given back together, more parallel creates were refused below the limit (211 against 131 of 1,500 runs).
       const releaseOpen = async () => { for (const k of openKeys) await this._releaseSlot(k, accountId); };
@@ -195,10 +195,10 @@ export class Intake {
       const due = known?.deadlineHint?.date;
       if (due && Date.parse(`${due}T23:59:00Z`) < now) {
         await this._notify(p, [accountId], `the Jira ${known.deadlineHint.from} of ${input.issueKey} (${due}) has already passed. "${p.title}" will be planned as soon as every ${partyWords(this._reg, 'department')}'s conditions allow; if there is a new deadline, update the due date in Jira and Concordia will plan toward it.`);
-        await this._audit(p.id, SYSTEM, 'deadline_passed', `Jira ${known.deadlineHint.from} ${due} had passed when the proposal opened; the opener was told`, p.version);
+        await this._audit(p.id, SYSTEM, 'deadline_passed', `Jira ${known.deadlineHint.from} ${due} had passed when the request opened; the opener was told`, p.version);
       }
       await this._sideEffect(p.id, () =>
-        this._jira.comment(p.issueKey, `Concordia proposal "${p.title}" opened. Waiting for: ${this._deptNames(p.requiredDepts)}.`),
+        this._jira.comment(p.issueKey, `Concordia request "${p.title}" opened. Waiting for: ${this._deptNames(p.requiredDepts)}.`),
       );
       await this._notify(p, await this._people(p.requiredDepts, { exclude: [accountId] }), `Action needed: submit your ${partyWords(this._reg, 'department')}'s conditions for "${p.title}" before ${humanUtc(p.collectDueAt)}.`);
       return { proposalId: p.id, state: p.state, version: p.version, requiredDepts: p.requiredDepts, ...(input.sequential ? { sequential: true, chainOrder: input.requiredDepts } : {}) };
@@ -217,7 +217,7 @@ export class Intake {
       const p = await this._load(input.proposalId);
       this._requireState(p, States.COLLECTING);
       if (!p.requiredDepts.includes(input.dept)) {
-        throw new ConcordiaError(Codes.STATE_INVALID, `${input.dept} is not a required department for this proposal`);
+        throw new ConcordiaError(Codes.STATE_INVALID, `${input.dept} is not a required department for this request`);
       }
       this._assertAllowed(input.dept, input.constraints);
       // Every submit path, not only drafts: a reason posing as a checked quote is accepted only when it is
@@ -300,22 +300,22 @@ export class Intake {
       await this._requireDept(accountId, input.fromDept);
       if (input.fromDept === input.toDept) throw new ConcordiaError(Codes.SCHEMA, '`toDept` must be a different department');
       const p = await this._load(input.proposalId);
-      if (!ACTIVE_STATES.includes(p.state)) throw new ConcordiaError(Codes.STATE_INVALID, `proposal is ${p.state}; questions can only be asked while departments are still working on it`, { state: p.state });
+      if (!ACTIVE_STATES.includes(p.state)) throw new ConcordiaError(Codes.STATE_INVALID, `request is ${p.state}; questions can only be asked while departments are still working on it`, { state: p.state });
       for (const d of [input.fromDept, input.toDept]) {
         this._requirePartOf(p, d);
       }
       const mine = await this._repo.listRequests({ proposalId: p.id, fromDept: input.fromDept, status: 'OPEN', kind: 'clarify' });
       if (mine.length >= MAX_OPEN_QUESTIONS) {
-        throw new ConcordiaError(Codes.STATE_INVALID, `${input.fromDept} already has ${MAX_OPEN_QUESTIONS} unanswered questions on this proposal`);
+        throw new ConcordiaError(Codes.STATE_INVALID, `${input.fromDept} already has ${MAX_OPEN_QUESTIONS} unanswered questions on this request`);
       }
       // Questions withdrawn at once for being over the open limit are not counted.
       const allClarify = (await this._repo.listRequests({ proposalId: p.id, kind: 'clarify' })).filter((x) => x.answer !== QUESTION_WITHDRAWN);
-      const qFull = `this proposal already has ${MAX_TOTAL_QUESTIONS} questions in total`;
+      const qFull = `this request already has ${MAX_TOTAL_QUESTIONS} questions in total`;
       if (allClarify.length >= MAX_TOTAL_QUESTIONS) throw new ConcordiaError(Codes.STATE_INVALID, qFull);
       // The open limit of this role claimed atomically before anything is stored, so a burst is refused before it leaves
       // records behind; the recount after the store below stays as a safety net.
       const openKey = `qo:${shortId(`${p.id}:${input.fromDept}`)}`;
-      await this._claimOpenSlot(openKey, mine.length, MAX_OPEN_QUESTIONS, accountId, `${input.fromDept} already has ${MAX_OPEN_QUESTIONS} unanswered questions on this proposal`);
+      await this._claimOpenSlot(openKey, mine.length, MAX_OPEN_QUESTIONS, accountId, `${input.fromDept} already has ${MAX_OPEN_QUESTIONS} unanswered questions on this request`);
       // Counted and claimed atomically before writing: of several asked at once, only those that fit are kept.
       await this._claimSlot(questionCountKey(p.id), allClarify.length, MAX_TOTAL_QUESTIONS, accountId, qFull);
       const r = {
@@ -361,7 +361,7 @@ export class Intake {
       if (openNow.length > MAX_OPEN_QUESTIONS) {
         const withdrawn = await this._repo.resolveRequest(r.id, { status: 'DONE', answer: QUESTION_WITHDRAWN, resolvedBy: 'system', resolvedAt: this._clock() }).catch((e) => { console.error(`ERROR over-limit question ${r.id} could not be closed: ${e?.message ?? e}`); return false; });
         if (withdrawn) await this._releaseSlot(questionCountKey(p.id), accountId); // its place in the total is given back
-        throw new ConcordiaError(Codes.STATE_INVALID, `${input.fromDept} already has ${MAX_OPEN_QUESTIONS} unanswered questions on this proposal`);
+        throw new ConcordiaError(Codes.STATE_INVALID, `${input.fromDept} already has ${MAX_OPEN_QUESTIONS} unanswered questions on this request`);
       }
       await this._notify(p, await this._people([input.toDept], { exclude: [accountId] }), `${this._deptNames([input.fromDept])} asks ${this._deptNames([input.toDept])} about "${p.title}": ${input.question}`);
       return { proposalId: p.id, requestId: r.id, status: 'OPEN', to: input.toDept, version: p.version };
@@ -450,7 +450,7 @@ export class Intake {
       const p = await this._load(proposalId);
       this._requireState(p, States.COLLECTING);
       if (!p.outcome?.reopened) throw new ConcordiaError(Codes.STATE_INVALID, 'only a re-opened request asks a department to keep or change what it sent');
-      if (!p.requiredDepts.includes(dept)) throw new ConcordiaError(Codes.STATE_INVALID, `${dept} is not a required department for this proposal`);
+      if (!p.requiredDepts.includes(dept)) throw new ConcordiaError(Codes.STATE_INVALID, `${dept} is not a required department for this request`);
       if (!(await this._repo.listConstraints(p.id)).some((x) => x.dept === dept)) throw new ConcordiaError(Codes.STATE_INVALID, `${this._deptNames([dept])} has nothing on file to keep: send its requirements instead`);
       const plannedAt = iso(p.collectDueAt);
       if (p.outcome.answered?.includes(dept)) return { proposalId: p.id, dept, state: p.state, version: p.version, kept: true, duplicate: true, plannedAt };
@@ -541,7 +541,7 @@ export class Intake {
       const input = S.parseDraftRef(raw);
       const dept = await this._actingDept(accountId, raw?.dept, (d) => this._reg.can(d, input.kind), `submit a ${input.kind.replaceAll('_', ' ')} draft`);
       const draft = await this._repo.getDraft(input.proposalId, dept, input.kind);
-      if (!draft) throw new ConcordiaError(Codes.NOT_FOUND, `no ${input.kind} draft for ${dept} on this proposal`);
+      if (!draft) throw new ConcordiaError(Codes.NOT_FOUND, `no ${input.kind} draft for ${dept} on this request`);
       const tool = { release_window: 'submit_release_window', required_checks: 'submit_required_checks', review_requirement: 'submit_review_requirement' }[input.kind];
       return this.submitTyped(tool, caller, { ...draft.fields, proposalId: input.proposalId, dept, expectedVersion: raw?.expectedVersion });
     });
@@ -601,12 +601,12 @@ export class Intake {
       const how = S.str(raw, 'how', { max: 10 });
       if (!OPEN_POINT_MARKS.includes(how)) throw new ConcordiaError(Codes.SCHEMA, `\`how\` must be one of ${OPEN_POINT_MARKS.join(', ')}`);
       const p = await this._load(proposalId);
-      if (!OPEN_STATES.includes(p.state)) throw new ConcordiaError(Codes.STATE_INVALID, 'this proposal is closed');
+      if (!OPEN_STATES.includes(p.state)) throw new ConcordiaError(Codes.STATE_INVALID, 'this request is closed');
       await this._requireViewer(p, accountId);
       const point = (await this._openPoints(p)).points.find((x) => x.id === pointId);
       if (!point) throw new ConcordiaError(Codes.NOT_FOUND, 'that point is no longer open: the comment changed, or someone already marked it');
       const [mine, decider] = await Promise.all([this._deptsOf(accountId), this._directory.isDecider(accountId)]);
-      if (!(p.createdBy === accountId || mine.has(point.dept) || decider)) throw new ConcordiaError(Codes.NOT_DEPT_MEMBER, `only ${point.dept}, the person who opened the proposal or a decision-maker can mark this`);
+      if (!(p.createdBy === accountId || mine.has(point.dept) || decider)) throw new ConcordiaError(Codes.NOT_DEPT_MEMBER, `only ${point.dept}, the person who opened the request or a decision-maker can mark this`);
       if (!(await this._repo.casSetting(openPointKey(p.id, pointId), null, { how, by: accountId, at: this._clock() }, accountId, this._clock()))) throw new ConcordiaError(Codes.STATE_INVALID, 'someone already marked it');
       await this._markChanged('open-point');
       return { proposalId: p.id, pointId, dept: point.dept, how };
@@ -631,16 +631,16 @@ export class Intake {
       const forDecision = dept === DECISION; // a request that waits for a person: those who can decide are reminded
       if (!forDecision && !this._reg.has(dept)) throw new ConcordiaError(Codes.SCHEMA, `\`dept\` must be one of ${this._reg.keys.join(', ')}, or ${DECISION}`);
       const p = await this._load(proposalId);
-      if (!OPEN_STATES.includes(p.state)) throw new ConcordiaError(Codes.STATE_INVALID, 'this proposal is closed');
+      if (!OPEN_STATES.includes(p.state)) throw new ConcordiaError(Codes.STATE_INVALID, 'this request is closed');
       const [mine, decider, admin] = await Promise.all([this._deptsOf(accountId), this._directory.isDecider(accountId), this._directory.isAdmin?.(accountId)]);
-      if (!(p.createdBy === accountId || p.requiredDepts.some((d) => mine.has(d)) || decider || admin)) throw new ConcordiaError(Codes.NOT_PARTICIPANT, 'only people on this proposal can send a reminder');
+      if (!(p.createdBy === accountId || p.requiredDepts.some((d) => mine.has(d)) || decider || admin)) throw new ConcordiaError(Codes.NOT_PARTICIPANT, 'only people on this request can send a reminder');
       let route = null;
       let alsoOther = false; // the department owes something besides the approval too
       if (forDecision) {
-        if (p.state !== States.ESCALATED) throw new ConcordiaError(Codes.STATE_INVALID, 'this proposal waits for no decision, so no reminder is sent');
+        if (p.state !== States.ESCALATED) throw new ConcordiaError(Codes.STATE_INVALID, 'this request waits for no decision, so no reminder is sent');
       } else {
         const owed = (await this._repo.listRequests({ proposalId: p.id, status: 'OPEN' })).filter((r) => r.toDept === dept && blockerKind(r.kind, false));
-        if (!owed.length) throw new ConcordiaError(Codes.STATE_INVALID, `${dept} owes nothing on this proposal, so no reminder is sent`);
+        if (!owed.length) throw new ConcordiaError(Codes.STATE_INVALID, `${dept} owes nothing on this request, so no reminder is sent`);
         if (owed.some((r) => r.kind === 'sign_off')) route = await this._routeFor(dept);
         alsoOther = owed.some((r) => r.kind !== 'sign_off');
       }
@@ -662,7 +662,7 @@ export class Intake {
       if (last != null && now - last < NUDGE_GAP_MS) throw new ConcordiaError(Codes.STATE_INVALID, `reminded recently; the next one can be sent after ${iso(last + NUDGE_GAP_MS)}`);
       // Total reminders per proposal cap (atomic CAS before cooldown claim & Jira notify). A damaged counter reads as 0.
       const totalKey = totalNudgeKey(p.id);
-      await this._claimSlot(totalKey, 0, MAX_REMINDERS_PER_PROPOSAL, accountId, `this proposal already sent ${MAX_REMINDERS_PER_PROPOSAL} reminders in total`);
+      await this._claimSlot(totalKey, 0, MAX_REMINDERS_PER_PROPOSAL, accountId, `this request already sent ${MAX_REMINDERS_PER_PROPOSAL} reminders in total`);
       // Claimed before sending: of two people pressing at once only one sends. A failed claim gives the place in the
       // total back.
       let claimedCooldown = false;
@@ -706,16 +706,16 @@ export class Intake {
         const candidates = p.requiredDepts.filter((d) => mine.has(d));
         dept = raw?.dept ? raw.dept : candidates[0];
         if (!dept || !p.requiredDepts.includes(dept) || !mine.has(dept)) {
-          throw new ConcordiaError(Codes.NOT_DEPT_MEMBER, 'only a participating role on this proposal can attach review_note evidence');
+          throw new ConcordiaError(Codes.NOT_DEPT_MEMBER, 'only a participating role on this request can attach review_note evidence');
         }
       } else {
         const owners = rows.filter((r) => r.constraints.some((c) => c.type === 'required_check' && c.key === input.check)).map((r) => r.dept);
-        if (!owners.length) throw new ConcordiaError(Codes.NOT_FOUND, `${input.check} is not a required check on this proposal`);
+        if (!owners.length) throw new ConcordiaError(Codes.NOT_FOUND, `${input.check} is not a required check on this request`);
         dept = raw?.dept ? raw.dept : owners.find((d) => mine.has(d));
         if (!dept || !owners.includes(dept) || !mine.has(dept)) throw new ConcordiaError(Codes.NOT_DEPT_MEMBER, `only the department that required ${input.check} (${owners.join(', ')}) can attach evidence for it`);
       }
       const existing = await this._repo.listEvidence(p.id);
-      if (existing.length >= 100) throw new ConcordiaError(Codes.STATE_INVALID, 'at most 100 evidence links per proposal');
+      if (existing.length >= 100) throw new ConcordiaError(Codes.STATE_INVALID, 'at most 100 evidence links per request');
       if (existing.some((e) => e.check === input.check && e.url === input.url)) return { proposalId: p.id, check: input.check, dept, url: input.url, duplicate: true };
       // Atomic CAS counter prevents simultaneous calls from exceeding 100 links per proposal. A damaged counter reads as
       // the links stored, not as an error.
@@ -726,7 +726,7 @@ export class Intake {
       await this._claimOnce(sameKey, accountId, 'this link is being attached at this moment; refresh to see it');
       try {
       try {
-        await this._claimSlot(cntKey, existing.length, 100, accountId, 'at most 100 evidence links per proposal');
+        await this._claimSlot(cntKey, existing.length, 100, accountId, 'at most 100 evidence links per request');
       } catch (e) {
         await this._releaseSlot(sameKey, accountId);
         throw e;
@@ -824,17 +824,17 @@ export class Intake {
       const accountId = this._requireCaller(caller);
       const input = S.parseProposeScope(raw, this._reg.keys);
       if (this._cfg.fixedChain && (input.add.length > 0 || input.remove.length > 0)) {
-        throw new ConcordiaError(Codes.FORBIDDEN, 'this team has a fixed sign-off chain: roles cannot be added or removed (you can still hand over a required check)');
+        throw new ConcordiaError(Codes.FORBIDDEN, 'this team has a fixed sign-off order: roles cannot be added or removed (you can still hand over a required check)');
       }
       const p = await this._load(input.proposalId);
       this._requireState(p, States.COLLECTING);
-      const proposerDept = await this._actingDept(accountId, input.dept, (d) => p.requiredDepts.includes(d), 'propose a scope change on this proposal');
+      const proposerDept = await this._actingDept(accountId, input.dept, (d) => p.requiredDepts.includes(d), 'propose a scope change on this request');
       if ((p.scopeRev ?? 0) >= this._cfg.scopeLimit) {
-        throw new ConcordiaError(Codes.ROUND_LIMIT, `this proposal already had ${this._cfg.scopeLimit} scope changes; ask a person to escalate it from the panel`);
+        throw new ConcordiaError(Codes.ROUND_LIMIT, `this request already had ${this._cfg.scopeLimit} scope changes; ask a person to escalate it from the panel`);
       }
       const allRevs = await this._repo.listScopeRevisions(p.id);
       if (allRevs.length >= MAX_SCOPE_ATTEMPTS) {
-        throw new ConcordiaError(Codes.ROUND_LIMIT, `this proposal already had ${MAX_SCOPE_ATTEMPTS} team-change attempts (including refused or expired ones); ask a person to escalate it from the panel`);
+        throw new ConcordiaError(Codes.ROUND_LIMIT, `this request already had ${MAX_SCOPE_ATTEMPTS} team-change attempts (including refused or expired ones); ask a person to escalate it from the panel`);
       }
       const submissions = await this._repo.listConstraints(p.id);
       const plan = planScope({
@@ -869,7 +869,7 @@ export class Intake {
       const needAck = plan.affected.filter((d) => d !== proposerDept);
       // The attempt is counted atomically before it is stored.
       const scKey = scopeCountKey(p.id);
-      await this._claimSlot(scKey, allRevs.length, MAX_SCOPE_ATTEMPTS, accountId, `this proposal already had ${MAX_SCOPE_ATTEMPTS} team-change attempts (including refused or expired ones); ask a person to escalate it from the panel`);
+      await this._claimSlot(scKey, allRevs.length, MAX_SCOPE_ATTEMPTS, accountId, `this request already had ${MAX_SCOPE_ATTEMPTS} team-change attempts (including refused or expired ones); ask a person to escalate it from the panel`);
       const storeRev = async () => {
         try { await this._repo.createScopeRevision(rev); } catch (e) { await this._releaseSlot(scKey, accountId); throw e; }
       };
@@ -949,7 +949,7 @@ export class Intake {
       // A role change proposed before the chain was fixed can no longer apply: close it instead of taking the answer,
       // so the request goes back to collecting and is not left waiting on an answer nobody can give.
       if (this._cfg.fixedChain && (rev.payload.add.length > 0 || rev.payload.remove.length > 0)) {
-        const back = await this._closeScope(p, rev, 'REJECTED', 'this team has a fixed sign-off chain: roles cannot be added or removed');
+        const back = await this._closeScope(p, rev, 'REJECTED', 'this team has a fixed sign-off order: roles cannot be added or removed');
         return { proposalId: p.id, revisionId: rev.id, state: back.state, version: back.version, outcome: 'REJECTED' };
       }
       const mine = open.find((r) => r.toDept === dept) ?? asked.find((r) => r.toDept === dept && r.status === 'DONE' && r.answer === 'ack');
@@ -1025,7 +1025,7 @@ export class Intake {
   /** Apply an agreed revision. Whoever flips PROPOSED -> ACTIVE first does the work; everyone else backs off. */
   async _applyScope(p, rev, expectedVersion) {
     if (this._cfg.fixedChain && (rev.payload.add.length > 0 || rev.payload.remove.length > 0)) {
-      throw new ConcordiaError(Codes.FORBIDDEN, 'this team has a fixed sign-off chain: roles cannot be added or removed (you can still hand over a required check)');
+      throw new ConcordiaError(Codes.FORBIDDEN, 'this team has a fixed sign-off order: roles cannot be added or removed (you can still hand over a required check)');
     }
     const submissions = await this._repo.listConstraints(p.id);
     const plan = planScope({

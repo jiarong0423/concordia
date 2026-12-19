@@ -36,14 +36,14 @@ const code = async (p) => {
   const bad = (over, re) => assert.throws(() => planScope({ ...base, ...over }), (e) => e.code === 'E_SCHEMA' && re.test(e.message), `expected /${re}/`);
   bad({}, /must add, remove or hand over/);
   bad({ add: ['qa'] }, /already part/);
-  bad({ remove: ['legal'] }, /not part of this proposal/);
+  bad({ remove: ['legal'] }, /not part of this request/);
   bad({ add: ['support'], remove: ['support'] }, /both added and removed/);
   bad({ remove: ['engineering', 'security'] }, /at least two/);
   bad({ add: ['finance'] }, /unknown department/);
   bad({ handover: [{ check: 'nuke', from: 'security', to: 'qa' }] }, /unknown check/);
   bad({ handover: [{ check: 'pen_test', from: 'security', to: 'security' }] }, /two different/);
   bad({ handover: [{ check: 'pen_test', from: 'qa', to: 'security' }] }, /has not required/);
-  bad({ handover: [{ check: 'pen_test', from: 'security', to: 'marketing' }] }, /must be part of the proposal/);
+  bad({ handover: [{ check: 'pen_test', from: 'security', to: 'marketing' }] }, /must be part of the request/);
   bad({ handover: [{ check: 'pen_test', from: 'security', to: 'engineering' }] }, /not allowed to own required checks/); // engineering sets timing only (marketing may own checks since 2026-11-09)
   const good = planScope({ ...base, add: ['support'], handover: [{ check: 'pen_test', from: 'security', to: 'qa' }] });
   assert.deepEqual(good.newDepts, ['engineering', 'qa', 'security', 'support']);

@@ -190,7 +190,7 @@ export class Assistant {
       if (trust.paused) throw new ConcordiaError(Codes.STATE_INVALID, `AI suggestions for ${this._scopeName(scope)} are paused after a made-up comment ref (one get-context-action never gave out); someone in that department can turn them back on`);
       if ((trust.pausedFor ?? []).includes(accountId)) throw new ConcordiaError(Codes.STATE_INVALID, `your assistant's suggestions for ${this._scopeName(scope)} are paused after a made-up comment ref (one get-context-action never gave out); someone in that department can turn them back on`);
       const existing = await this._suggestionsOf(p);
-      const sgFull = `this proposal already reached ${MAX_TOTAL_SUGGESTIONS} assistant suggestions in total`;
+      const sgFull = `this request already reached ${MAX_TOTAL_SUGGESTIONS} assistant suggestions in total`;
       const counted = existing.filter((x) => x.source !== 'sample').length;
       if (counted >= MAX_TOTAL_SUGGESTIONS) throw new ConcordiaError(Codes.STATE_INVALID, sgFull);
       // Claimed atomically before anything is written; given back on every path that keeps no new record.
@@ -299,7 +299,7 @@ export class Assistant {
       const mine = await this._deptsOf(accountId);
       const want = raw?.dept ? [asText(raw.dept, 'dept').trim().toLowerCase()] : [...mine];
       const open = (await this._suggestionsOf(p)).filter((x) => x.status === 'open' && want.includes(x.dept) && mine.has(x.dept));
-      if (!open.length) throw new ConcordiaError(Codes.NOT_FOUND, 'no open suggestion for your department on this proposal');
+      if (!open.length) throw new ConcordiaError(Codes.NOT_FOUND, 'no open suggestion for your department on this request');
       for (const x of open) {
         const scope = await this._scopeOf(p, x.dept, x.kind);
         const t = await this._trust(scope);
@@ -382,11 +382,11 @@ export class Assistant {
       const { proposalId } = S.parseProposalRef(raw);
       const p = await this._load(proposalId);
       if (!(await this._directory.isAdmin?.(accountId)) || p.createdBy !== accountId) throw new ConcordiaError(Codes.FORBIDDEN, 'only the administrator who opened the sample can add its example suggestions');
-      if (!isSample(p)) throw new ConcordiaError(Codes.STATE_INVALID, 'example suggestions are only for the sample proposal');
+      if (!isSample(p)) throw new ConcordiaError(Codes.STATE_INVALID, 'example suggestions are only for the sample request');
       this._requireState(p, States.COLLECTING);
       const existing = await this._suggestionsOf(p);
       if (existing.some((x) => x.source === 'sample')) return { proposalId: p.id, added: 0 };
-      if (existing.length || (await this._repo.listConstraints(p.id)).length) throw new ConcordiaError(Codes.STATE_INVALID, 'example suggestions only go on a fresh sample proposal');
+      if (existing.length || (await this._repo.listConstraints(p.id)).length) throw new ConcordiaError(Codes.STATE_INVALID, 'example suggestions only go on a fresh sample request');
       await this._repo.setSetting(sampleMark(p.id), { proposalId: p.id, at: this._clock() }, accountId, this._clock());
       const writes = []; // separate settings that do not depend on each other
       for (const [k, v] of Object.entries(SAMPLE_TRUST)) {
@@ -419,7 +419,7 @@ export class Assistant {
       const p = await this._load(proposalId);
       const kind = S.parseDraftRef({ ...raw, proposalId }).kind;
       const dept = typeof raw?.dept === 'string' ? raw.dept.trim().toLowerCase() : '';
-      if (!this._reg.has(dept) || !p.requiredDepts.includes(dept)) throw new ConcordiaError(Codes.SCHEMA, '`dept` must be a department of this proposal');
+      if (!this._reg.has(dept) || !p.requiredDepts.includes(dept)) throw new ConcordiaError(Codes.SCHEMA, '`dept` must be a department of this request');
       if (!(await this._deptsOf(accountId)).has(dept) && !(await this._directory.isAdmin?.(accountId))) throw new ConcordiaError(Codes.NOT_DEPT_MEMBER, `only ${this._reg.get(dept)?.name ?? dept} or an administrator can switch its AI suggestions`);
       const on = flagOn(raw?.enabled);
       const scope = await this._scopeOf(p, dept, kind);
@@ -579,7 +579,7 @@ export class Assistant {
     const suggestionId = S.str(raw, 'suggestionId', { max: 20, pattern: /^sug_[0-9a-f]{16}$/ });
     const p = await this._load(proposalId);
     const rec = await this._repo.getSetting(`${suggestPrefix(p)}${suggestionId}`);
-    if (!rec || rec.proposalId !== p.id) throw new ConcordiaError(Codes.NOT_FOUND, 'no such suggestion on this proposal');
+    if (!rec || rec.proposalId !== p.id) throw new ConcordiaError(Codes.NOT_FOUND, 'no such suggestion on this request');
     if (rec.status !== 'open') throw new ConcordiaError(Codes.STATE_INVALID, `this suggestion is already ${rec.status}`);
     return { p, rec };
   }
@@ -637,7 +637,7 @@ export class Assistant {
       comments = { source: 'unavailable', comments: [] };
     }
     if (comments.source !== 'teamwork-graph') {
-      return mayBeUnavailable ? { ok: true, at: null } : { ok: false, reason: 'comments-unavailable', message: 'The issue\'s comments could not be read to check the quote, so nothing was suggested.' };
+      return mayBeUnavailable ? { ok: true, at: null } : { ok: false, reason: 'comments-unavailable', message: 'The work item\'s comments could not be read to check the quote, so nothing was suggested.' };
     }
     const c = comments.comments.find((x) => x.ref === ref);
     if (!c) {
@@ -650,10 +650,10 @@ export class Assistant {
         // Handed out, but for another issue: an honest mix-up in a chat about several issues, refused without a score.
         let elsewhere = null;
         try { elsewhere = Boolean(await this._repo.getSetting(`${ISSUED_REFS_PREFIX}${ISSUED_ANY}:${ref}`)); } catch { elsewhere = null; }
-        if (elsewhere !== false) return { ok: false, reason: 'ref-other-issue', message: `Comment ref ${ref} belongs to another issue's comments. Read this issue's comments with get-context-action and quote from those.` };
+        if (elsewhere !== false) return { ok: false, reason: 'ref-other-issue', message: `Comment ref ${ref} belongs to another work item's comments. Read this work item's comments with get-context-action and quote from those.` };
       }
-      if (issued === false) return { ok: false, reason: 'ref-never-issued', message: `Comment ref ${ref} was never given out by get-context-action for any issue. Use only refs it returns.` };
-      return { ok: false, reason: 'comment-changed', message: `No comment with ref ${ref} that you can see on this issue (it may have been edited or removed). Read the comments again with get-context-action.` };
+      if (issued === false) return { ok: false, reason: 'ref-never-issued', message: `Comment ref ${ref} was never given out by get-context-action for any work item. Use only refs it returns.` };
+      return { ok: false, reason: 'comment-changed', message: `No comment with ref ${ref} that you can see on this work item (it may have been edited or removed). Read the comments again with get-context-action.` };
     }
     let span = hash ? sentenceSpanHash(c.text, hash, c.truncated) : sentenceSpan(c.text, quote, c.truncated);
     // Assistants read comments with personal data masked, so a quote (or the hash of one kept with a suggestion) may be of
@@ -676,11 +676,11 @@ export class Assistant {
   _seatRoleFor(p, raw) {
     const role = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
     if (!role) throw new ConcordiaError(Codes.SCHEMA, '`dept` is required');
-    if (this._policy.knownSupply(role)?.agentSeat === false) throw new ConcordiaError(Codes.FORBIDDEN, 'external video editors do not have an agent seat');
+    if (this._policy.knownSupply(role)?.agentSeat === false) throw new ConcordiaError(Codes.FORBIDDEN, 'external video editors do not have an assistant');
     if (p.requiredDepts.includes(role)) return role;
     const row = this._policy.supply(role);
     if (row?.agentSeat && row.keepers.some((k) => p.requiredDepts.includes(k))) return role;
-    throw new ConcordiaError(Codes.SCHEMA, `${role} does not have a seat on this proposal`);
+    throw new ConcordiaError(Codes.SCHEMA, `${role} has no role on this request`);
   }
 
   async _syncSeatState(p, dept, state, extra = null) {
@@ -765,13 +765,13 @@ export class Assistant {
       const { proposalId } = S.parseProposalRef(raw);
       const p = await this._load(proposalId);
       await this._requireIssue(accountId, p.issueKey);
-      if (!OPEN_STATES.includes(p.state)) throw new ConcordiaError(Codes.STATE_INVALID, 'cannot seat an agent on a closed proposal');
+      if (!OPEN_STATES.includes(p.state)) throw new ConcordiaError(Codes.STATE_INVALID, 'an assistant cannot join a closed request');
       const role = this._seatRoleFor(p, raw?.dept ?? raw?.role);
       const row = this._policy.knownSupply(role);
       if (row) {
         const mine = await this._freshDeptsOf(accountId);
         if (!row.keepers.some((k) => mine.has(k)) && !(await this._directory.isAdmin?.(accountId))) {
-          throw new ConcordiaError(Codes.FORBIDDEN, 'only the instructor role or an administrator can seat an agent here');
+          throw new ConcordiaError(Codes.FORBIDDEN, 'only the instructor role or an administrator can add an assistant here');
         }
       } else {
         await this._requireDept(accountId, role);
@@ -782,7 +782,7 @@ export class Assistant {
       const existingRaw = await this._repo.getSettingRaw(key);
       const existing = existingRaw === null ? null : JSON.parse(existingRaw);
       if (existing?.proposalId === p.id && existing.accountId && existing.accountId !== accountId && existing.accountId !== ERASED) {
-        throw new ConcordiaError(Codes.STATE_INVALID, 'another member already has an agent seated on this role; vacate it first');
+        throw new ConcordiaError(Codes.STATE_INVALID, 'another member already has an assistant in this role; remove it first');
       }
       let state = 'seated';
       if (p.state === States.PENDING_SIGNOFF && p.requiredDepts.includes(role)) {
@@ -796,7 +796,7 @@ export class Assistant {
       const now = this._clock();
       const seatId = `seat_${shortId(`${p.id}:${role}`)}`;
       const entry = { seatId, proposalId: p.id, role, accountId, agentLabel: rawLabel, state, seatedAt: now, lastActivityAt: now };
-      if (!(await this._repo.casSetting(key, existingRaw, entry, accountId, now))) throw new ConcordiaError(Codes.STATE_INVALID, 'the seat changed at the same moment; refresh and try again');
+      if (!(await this._repo.casSetting(key, existingRaw, entry, accountId, now))) throw new ConcordiaError(Codes.STATE_INVALID, 'the assistant changed at the same moment; refresh and try again');
       this._boardCache?.clear();
       return { seatId, proposalId: p.id, dept: role, role, agentLabel: rawLabel, state, seatedAt: iso(now), lastActivityAt: iso(now) };
     });
@@ -809,7 +809,7 @@ export class Assistant {
       const { proposalId } = S.parseProposalRef(raw);
       const p = await this._load(proposalId);
       await this._requireIssue(accountId, p.issueKey);
-      if (!OPEN_STATES.includes(p.state)) throw new ConcordiaError(Codes.STATE_INVALID, 'cannot change seats on a closed proposal');
+      if (!OPEN_STATES.includes(p.state)) throw new ConcordiaError(Codes.STATE_INVALID, 'cannot change assistants on a closed request');
       const role = this._seatRoleFor(p, raw?.dept ?? raw?.role);
       const key = seatKey(p, role);
       const curRaw = await this._repo.getSettingRaw(key);
@@ -820,10 +820,10 @@ export class Assistant {
       const keptBy = this._policy.knownSupply(role)?.keepers;
       const holdsRole = keptBy ? keptBy.some((k) => mine.has(k)) : mine.has(role);
       if (cur.accountId !== accountId && !holdsRole && !isAdmin) {
-        throw new ConcordiaError(Codes.FORBIDDEN, 'only the seated holder, a member of this role, or an administrator can vacate this seat');
+        throw new ConcordiaError(Codes.FORBIDDEN, 'only the assistant\'s owner, a member of this role, or an administrator can remove this assistant');
       }
       const now = this._clock();
-      if (!(await this._repo.casSetting(key, curRaw, null, accountId, now))) throw new ConcordiaError(Codes.STATE_INVALID, 'the seat changed at the same moment; refresh and try again');
+      if (!(await this._repo.casSetting(key, curRaw, null, accountId, now))) throw new ConcordiaError(Codes.STATE_INVALID, 'the assistant changed at the same moment; refresh and try again');
       this._boardCache?.clear();
       return { proposalId: p.id, dept: role, role, agentLabel: cur.agentLabel ?? null, vacated: true };
     });

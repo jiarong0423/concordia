@@ -168,10 +168,10 @@ for (const kind of ['memory', 'sql']) {
 
     // Nobody plays a seat and there is no dry run: every seat is its person's, who speaks or sends their own assistant.
     assert.match((await w.ui('openMeeting', { proposalId: id, topic: 'Dry run', fillIn: true }, 'pm_lead')).error?.message ?? '', /no dry run/);
-    assert.match((await w.ui('openMeeting', { proposalId: id, topic: 'AI seat', seats: 'pm_review,director:ai' }, 'pm_lead')).error?.message ?? '', /every seat is its person's/);
+    assert.match((await w.ui('openMeeting', { proposalId: id, topic: 'AI seat', seats: 'pm_review,director:ai' }, 'pm_lead')).error?.message ?? '', /every role is its person's/);
     await w.must(w.ui('openMeeting', { proposalId: id, topic: 'Every seat its own', seats: 'peer_fa,pm_review,director,manager_two' }, 'pm_lead'), 'open own');
     assert.equal((await read()).chair, 'chair', 'one fixed AI chair, a seat of its own');
-    assert.match((await play('director', 'ready', '')).error?.message ?? '', /nobody plays a seat/);
+    assert.match((await play('director', 'ready', '')).error?.message ?? '', /nobody plays a role/);
     assert.equal(await code(w.ui('speakInMeeting', { proposalId: id, dept: 'director', stance: 'ready', text: '', simulate: true }, 'pm_lead')), 'E_SCHEMA');
     await turnTo(w, id, 'peer_fa');
     await w.must(inPanel('peer_fa', 'condition', 'I read the script once more.'), 'a person speaks');

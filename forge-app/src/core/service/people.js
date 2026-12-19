@@ -477,7 +477,7 @@ export class People {
   /** A human-readable feed, newest first, built only from stored facts (requests and system events). */
   _activity(p, reqs, events) {
     const nm = (d) => this._reg.get(d)?.name ?? d;
-    const out = [{ at: p.createdAt, kind: 'opened', text: `Proposal opened for ${p.requiredDepts.map(nm).join(', ')}` }];
+    const out = [{ at: p.createdAt, kind: 'opened', text: `Request opened for ${p.requiredDepts.map(nm).join(', ')}` }];
     for (const r of reqs) {
       if (r.kind === 'clarify') {
         out.push({ at: r.createdAt, kind: 'question', text: `${nm(r.fromDept)} asked ${nm(r.toDept)}: “${r.body}”` });
@@ -600,7 +600,7 @@ export class People {
       const w = S.parseClock(raw);
       await this._repo.setSetting('clock', w, admin, this._clock());
       await this._audit(null, caller, 'clock_set', `${w.preset}: collect ${w.collectMinutes} min, sign-off ${w.signoffMinutes} min, scope ${w.scopeMinutes} min`);
-      return { ...w, notice: 'Applies to deadlines set from now on; proposals already open keep their deadlines.' };
+      return { ...w, notice: 'Applies to deadlines set from now on; requests already open keep their deadlines.' };
     });
   }
 

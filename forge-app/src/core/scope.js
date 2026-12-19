@@ -28,19 +28,19 @@ export function planScope({ current, add, remove, handover, submissions, registr
   if (add.length + remove.length + handover.length === 0) fail('a scope change must add, remove or hand over something');
   for (const d of [...add, ...remove]) if (!registry.has(d)) fail(`unknown department \`${d}\``);
   for (const d of add) if (remove.includes(d)) fail(`${d} cannot be both added and removed`);
-  for (const d of add) if (current.includes(d)) fail(`${d} is already part of this proposal`);
-  for (const d of remove) if (!current.includes(d)) fail(`${d} is not part of this proposal`);
+  for (const d of add) if (current.includes(d)) fail(`${d} is already part of this request`);
+  for (const d of remove) if (!current.includes(d)) fail(`${d} is not part of this request`);
 
   const newDepts = registry.sortKeys([...current.filter((d) => !remove.includes(d)), ...add]);
-  if (newDepts.length < 2) fail('a proposal needs at least two departments after the change');
+  if (newDepts.length < 2) fail('a request needs at least two departments after the change');
 
   const moves = [];
   const seen = new Set();
   for (const h of handover) {
     if (!catalogue.includes(h.check)) fail(`unknown check \`${h.check}\``, { catalogue });
     if (h.from === h.to) fail('a handover needs two different departments');
-    if (!current.includes(h.from)) fail(`${h.from} does not hold ${h.check} on this proposal`);
-    if (!newDepts.includes(h.to)) fail(`${h.to} must be part of the proposal to take over ${h.check}`);
+    if (!current.includes(h.from)) fail(`${h.from} does not hold ${h.check} on this request`);
+    if (!newDepts.includes(h.to)) fail(`${h.to} must be part of the request to take over ${h.check}`);
     if (!registry.can(h.to, 'required_checks')) fail(`${h.to} is not allowed to own required checks`);
     const key = `${h.check}`;
     if (seen.has(key)) fail(`${h.check} is handed over twice`);

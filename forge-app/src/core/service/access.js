@@ -32,7 +32,7 @@ export class Access {
 
   /** The role must be one this request needs. */
   _requirePartOf(p, dept) {
-    if (!p.requiredDepts.includes(dept)) throw new ConcordiaError(Codes.STATE_INVALID, `${dept} is not a participant of this proposal`);
+    if (!p.requiredDepts.includes(dept)) throw new ConcordiaError(Codes.STATE_INVALID, `${dept} is not a participant of this request`);
   }
 
   async _visibleContext(accountId, ctx) {
@@ -311,7 +311,7 @@ export class Access {
     const timingRoles = p.requiredDepts.filter((d) => this._reg.get(d)?.can?.includes('release_window'));
     const allowed = schedulers.length ? schedulers : timingRoles;
     if (!allowed.some((d) => mine.has(d))) {
-      throw new ConcordiaError(Codes.FORBIDDEN, 'only the PM / scheduling role on this proposal or an administrator can manage milestones or move a release earlier');
+      throw new ConcordiaError(Codes.FORBIDDEN, 'only the PM / scheduling role on this request or an administrator can manage milestones or move a release earlier');
     }
   }
 
@@ -342,7 +342,7 @@ export class Access {
     if (p.createdBy !== accountId) {
       const mine = await this._deptsOf(accountId);
       if (!p.requiredDepts.some((d) => mine.has(d))) {
-        throw new ConcordiaError(Codes.NOT_PARTICIPANT, 'caller is not a participant of this proposal');
+        throw new ConcordiaError(Codes.NOT_PARTICIPANT, 'caller is not a participant of this request');
       }
     }
     await this._requireIssue(accountId, p.issueKey);
@@ -384,13 +384,13 @@ export class Access {
 
   _requireState(p, state) {
     if (p.state !== state) {
-      throw new ConcordiaError(Codes.STATE_INVALID, `proposal is ${p.state}, expected ${state}`, { state: p.state, version: p.version });
+      throw new ConcordiaError(Codes.STATE_INVALID, `request is ${p.state}, expected ${state}`, { state: p.state, version: p.version });
     }
   }
 
   async _load(id) {
     const p = await this._repo.getProposal(id);
-    if (!p) throw new ConcordiaError(Codes.NOT_FOUND, `proposal ${id} not found`);
+    if (!p) throw new ConcordiaError(Codes.NOT_FOUND, `request ${id} not found`);
     this._rememberIssue(p);
     return this._settleOverdue(p);
   }

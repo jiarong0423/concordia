@@ -63,7 +63,7 @@ const iso = (ms) => new Date(ms).toISOString();
   ok('pure', 'before the release: yes, no, not yet or cannot tell; nothing unread counts either way');
 
   const related = relatedIssues('REL-2', { edges: [{ from: 'issue:REL-2', to: 'label:0', rel: 'labelled' }, { from: 'issue:REL-2', to: 'issue:REL-1', rel: 'child_of' }, { from: 'issue:REL-2', to: 'issue:OPS-7', rel: 'blocks' }, { from: 'issue:XX-1', to: 'issue:XX-2', rel: 'blocks' }] });
-  assert.deepEqual([...related], [['REL-2', 'same issue'], ['REL-1', 'parent issue'], ['OPS-7', 'linked issue']]);
+  assert.deepEqual([...related], [['REL-2', 'same work item'], ['REL-1', 'parent work item'], ['OPS-7', 'linked work item']]);
   const goals = compareGoals([{ id: 'g1', name: 'Grow', state: 'ON_TRACK', dueDate: '2027-01-31' }], [{ id: 'g1', name: 'Grow more', state: 'AT_RISK', dueDate: '2027-02-28' }], true);
   assert.deepEqual([goals[0].nowStatus, goals[0].now.state, goals[0].atDecision.state], ['read', 'AT_RISK', 'ON_TRACK']);
   assert.equal(compareGoals([{ name: 'Grow' }], [], true)[0].nowStatus, 'not_linked');
@@ -195,7 +195,7 @@ async function run(impl, makeRepo, counter = null) {
   // ---- a second decision, under the first issue: statuses, overdue, done late
   const second = await open('REL-2', 'Child release');
   let before = await history(second);
-  assert.deepEqual(before.decisions.map((d) => [d.issueKey, d.relation, d.title]), [['REL-1', 'parent issue', 'Parent release']], 'seen while the proposal is still open');
+  assert.deepEqual(before.decisions.map((d) => [d.issueKey, d.relation, d.title]), [['REL-1', 'parent work item', 'Parent release']], 'seen while the proposal is still open');
   await commit(second);
   h = await history(second);
   const keys = h.outcome.tasks.map((x) => x.subtaskKey);
@@ -289,7 +289,7 @@ async function run(impl, makeRepo, counter = null) {
   t += HOUR;
   const mine = await open('REL-2', 'Next release');
   h = await history(mine);
-  assert.deepEqual(h.decisions.map((d) => [d.issueKey, d.relation]), [['OPS-7', 'linked issue'], ['REL-2', 'same issue'], ['REL-1', 'parent issue']], 'newest decision first; unrelated REL-5 and REL-6 are not there');
+  assert.deepEqual(h.decisions.map((d) => [d.issueKey, d.relation]), [['OPS-7', 'linked work item'], ['REL-2', 'same work item'], ['REL-1', 'parent work item']], 'newest decision first; unrelated REL-5 and REL-6 are not there');
   const d = h.decisions[1];
   assert.deepEqual([d.title, d.requiredChecks, d.result.result, d.result.note, typeof d.reviewHours], ['Child release', ['key_rotation'], 'late', 'One hour late', 'number']);
   assert.ok(d.why && d.decidedAt && d.releaseAt);

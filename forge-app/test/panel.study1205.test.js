@@ -115,8 +115,8 @@ await t('L3', '"Release moved" has one fixed, hidden line under Time left and is
   assert.match(css, /\.timeleft \.changed\.tl-moved \{[^}]*min-height: 16px/);
 });
 
-await t('L4', 'the seat is said in plain words; a seated assistant is Checking and the person Approves', async () => {
-  assert.match(page.root.textContent, /Seat: an assistant gathers progress and checks this step’s evidence\. Only the person in this role approves\./);
+await t('L4', 'the assistant is said in plain words; an assistant that joined is Checking and the person Approves', async () => {
+  assert.match(page.root.textContent, /Assistant: it gathers progress and checks this step’s evidence\. Only the person in this role approves\./);
   const p = await board();
   // An assistant seated by the MCP action (the same service call) beside the last sign-off step of this request.
   const dept = p.requiredDepts.at(-1);
