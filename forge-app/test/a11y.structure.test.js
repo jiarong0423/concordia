@@ -19,7 +19,7 @@ const tagged = (root, pred) => { const out = []; const walk = (x) => { if (x.nod
 {
   const page = await mountLive({ user: 'alice', pv });
   // The proposal sections; Now may hold its own inner tab list ("Parts of Now"), checked in panel.study1205.test.js.
-  const list = tagged(page.root, (x) => attr(x, 'role') === 'tablist' && attr(x, 'aria-label') === 'Proposal sections');
+  const list = tagged(page.root, (x) => attr(x, 'role') === 'tablist' && attr(x, 'aria-label') === 'Request sections');
   assert.equal(list.length, 1);
   assert.ok(attr(list[0], 'aria-label'), 'the tab list has a name');
   const tabs = tagged(list[0], (x) => attr(x, 'role') === 'tab');
@@ -67,7 +67,7 @@ const tagged = (root, pred) => { const out = []; const walk = (x) => { if (x.nod
   assert.equal(attr(upcoming[0], 'aria-labelledby'), 'nav-upcoming');
   assert.equal(attr(tagged(page.root, (x) => attr(x, 'id') === 'nav-upcoming')[0], 'aria-current'), 'page');
   await page.click('Board');
-  assert.equal(tagged(tagged(page.root, (x) => attr(x, 'aria-label') === 'Proposal sections')[0], (x) => attr(x, 'role') === 'tab').length, 3);
+  assert.equal(tagged(tagged(page.root, (x) => attr(x, 'aria-label') === 'Request sections')[0], (x) => attr(x, 'role') === 'tab').length, 3);
   ok('tabs: tablist/tab/tabpanel wiring, roving tabindex, arrow keys, Home and End move between sections, keep focus and typed text; header buttons reach the other views');
 }
 

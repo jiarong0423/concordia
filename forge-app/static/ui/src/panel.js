@@ -1202,7 +1202,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       passed ? line(goalDue ? `The Jira ${ctx.deadlineHint.from} (${ctx.deadlineHint.date}) has passed: plans aim at the goal's target date (${goalDue}).` : `The Jira ${ctx.deadlineHint.from} (${ctx.deadlineHint.date}) has passed: plans aim as early as the requirements allow. Update it in Jira if there is a new deadline.`) : null,
       ctx?.source === 'jira-issue' ? line(goals.length ? 'Company goals shown here are the ones linked to this issue.' : 'No company goal is linked to this issue.') : null,
       PREVIEW && p?.state === 'COMMITTED' ? line('Preview data, when shown, is made up; nothing is read from Jira.') : null,
-      line('* marks a required field. Times use your own clock; hover for UTC. Leave days are UTC dates.')));
+      line('* marks a required field. Times use your own clock; hover for world time (UTC). Leave days use world time too.')));
   }
 
   /** First run: say what this is in one line, and (for an administrator) offer a working example in one press. */
@@ -1499,7 +1499,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     if (inner) { innerFold = foldExtraTabs(inner, [present[0][0]], 'moreTabs', { button: false }); openFolds(inner.panels[inner.current()]); }
     const nowNodes = inner ? [innerFold.node, ...inner.order.map((id) => inner.panels[id]), ...(parts.now || []).filter((n) => !present.some(([, , nodes]) => nodes.includes(n)))] : parts.now;
     const outer = makeTabs({
-      items: sections.map(([id, text]) => [id, text, id === 'now' ? nowNodes : parts[id]]), current: S.section, label: 'Proposal sections',
+      items: sections.map(([id, text]) => [id, text, id === 'now' ? nowNodes : parts[id]]), current: S.section, label: 'Request sections',
       ids: (id) => ({ tab: `tab-${id}`, panel: `panel-${id}` }), onShow: (id) => { S.section = id; fold(); outerFold?.sync(); },
     });
     outerFold = foldExtraTabs(outer, ['now', 'record'], 'moreTabs', { onSync: () => innerFold?.sync() });
@@ -1923,7 +1923,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     const st = sign.find((s) => s.active) ?? null;
     const dv = p.deliverableVersion || null;
     const verLine = () => h('div', { class: `ac-ver${dv ? '' : ' none'}` }, h('span', { class: 'ac-verk' }, 'File to review'),
-      dv ? [h('b', {}, dv.label), dv.url ? extLink(dv.url, 'Open link ↗', 'tap') : null] : [h('span', {}, 'No file chosen yet'), tip(courseTeam() ? 'Choose the file first: an approval is for one file. Changing the file later voids earlier approvals.' : 'Approval still works, but the record will not name a file. Changing the file later voids earlier approvals.')]);
+      dv ? [h('b', {}, dv.label), dv.url ? extLink(dv.url, 'Open link ↗', 'tap') : null] : [h('span', {}, 'No file chosen yet'), tip(courseTeam() ? 'Choose the file first: an approval is for one file. Changing the file later cancels earlier approvals.' : 'Approval still works, but the record will not name a file. Changing the file later cancels earlier approvals.')]);
     const beat = (done, ...kids) => h('li', { class: done ? 'done' : 'open' }, h('span', { class: 'ac-dot', 'aria-hidden': 'true' }, done ? icon('check') : null), h('span', {}, ...kids));
     const card = (tone, label, holds, ...kids) => ({ el: h('div', { class: `card actcard${tone ? ` ac-${tone}` : ''}${panel && holds ? ' approve' : ''}`, role: 'region', 'aria-label': label }, ...kids), holds });
     const yours = (d) => p.notYou?.dept !== d && (approverOf(d) ? approverOf(d).you : mine.has(d));
@@ -2187,12 +2187,12 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         // Approval receipts (only where an approver is named): the record's own entry for each approval, to read and copy.
         ...(r.receipts?.length ? [h('div', { class: 'receipts' }, h('strong', {}, 'Approval receipts'), ...r.receipts.map((x, i) => h('div', { class: 'past' },
           h('div', {}, `${x.department} · plan version ${x.planVersion} · `, named(shownName(x.approver)), ' · ', tm(x.approvedAt)),
-          h('div', { class: 'muted', 'data-wc': 'skip' }, `Record hash ${x.recordHash}`),
-          h('div', { class: 'row' }, h('button', { 'aria-label': `Copy receipt: ${x.department}, plan version ${x.planVersion}`, onclick: copy(r.export.receipts[i], 'Receipt') }, 'Copy receipt')))), h('div', { class: 'muted' }, 'A system record from the audit chain.'))] : []),
+          h('div', { class: 'muted', 'data-wc': 'skip' }, `Receipt code ${x.recordHash}`),
+          h('div', { class: 'row' }, h('button', { 'aria-label': `Copy receipt: ${x.department}, plan version ${x.planVersion}`, onclick: copy(r.export.receipts[i], 'Receipt') }, 'Copy receipt')))), h('div', { class: 'muted' }, 'A system record.'))] : []),
         ...(r.evidence.length ? [h('div', { style: 'margin-top:6px' }, h('strong', {}, 'Evidence'), ...r.evidence.map((e) => h('div', {}, `${checkName(e.check)} (${deptName(e.dept)}): `, extLink(e.url, e.url), h('span', { class: 'muted' }, ` · ${shownName(e.addedBy)} · `, tm(e.addedAt)))))] : []),
-        h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { onclick: copy(r.export.markdown, 'Record') }, 'Copy record'), h('button', { onclick: copy(r.export.csv, 'Table') }, 'Copy CSV'), h('span', { class: 'muted' }, 'Export uses UTC')),
+        h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { onclick: copy(r.export.markdown, 'Record') }, 'Copy record'), h('button', { onclick: copy(r.export.csv, 'Table') }, 'Copy CSV'), h('span', { class: 'muted' }, 'Export uses world time (UTC)')),
         area,
-        h('div', { class: 'muted' }, `Record fingerprint ${String(p.chain.head ?? '').slice(0, 16)}`));
+        h('div', { class: 'muted' }, `Record code ${String(p.chain.head ?? '').slice(0, 16)}`));
     };
     S.openRecords = S.openRecords || new Set();
     const chain = p.chain.valid
@@ -2363,7 +2363,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       h('ol', { class: 'connect-steps' },
         step('1', 'Add Concordia to your assistant',
           S.connectUrl ? copy(S.connectUrl, 'Copy link', 'Connection link') : h('div', { class: 'muted' }, 'The link could not be read in this view. Reload the page to try again.'),
-          h('div', { class: 'muted' }, 'Paste it as a remote MCP server and sign in once. Your assistant may remember the sign-in, like a key on a keyring.')),
+          h('div', { class: 'muted' }, 'Paste it into your AI assistant as a remote tool server (MCP) and sign in once. Your assistant may remember the sign-in, like a key on a keyring.')),
         step('2', 'Give it the job',
           plan.taken ? h('div', { class: 'muted' }, `Another person’s assistant is seated as ${plan.roleName}. That seat has to be vacated first.`) : null,
           copy(plan.say, 'Copy message', 'Message'),
@@ -2495,12 +2495,12 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         const labelChg = Boolean(ver) && ver.label !== label, linkChg = Boolean(ver) && norm(ver.url) !== norm(url);
         const changes = labelChg || linkChg;
         const detail = [labelChg ? `name ${ver.label} → ${label}` : null, linkChg ? (url ? (ver.url ? 'the link changes' : 'a link is added') : 'the link is removed') : null].filter(Boolean).join('; ');
-        return (changes || !ver) && atRisk ? twice(verKey, `This voids ${atRisk} approval(s) or draft(s) and ${again}. ${ver ? `Change: ${detail}` : 'They were given before any version was set'}.`, run) : run();
+        return (changes || !ver) && atRisk ? twice(verKey, `This cancels ${atRisk} approval(s) or draft(s) and ${again}. ${ver ? `Change: ${detail}` : 'They were given before any version was set'}.`, run) : run();
       };
       verFold = drawer(`verfold-${p.proposalId}`, { class: 'small', id: `verfold-${p.proposalId}`, style: 'margin-top:8px' },
         h('summary', {}, ver ? `Change file (${ver.label})` : 'Choose the file to review'),
         h('div', { class: 'row', style: 'margin-top:6px' }, vIn, uIn, h('button', { class: 'quiet', disabled: S.busy, onclick: saveVer }, S.armed === verKey ? 'Confirm' : 'Save file')),
-        h('div', { class: 'muted', style: 'margin-top:4px' }, `Set it before anyone approves. Setting or changing it after that voids earlier approvals and drafts and ${again}; you press twice to confirm.`));
+        h('div', { class: 'muted', style: 'margin-top:4px' }, `Set it before anyone approves. Setting or changing it after that cancels earlier approvals and drafts and ${again}; you press twice to confirm.`));
     }
 
     const canSchedule = p.state !== 'COMMITTED' && p.state !== 'REJECTED' && (m.admin || m.schedules);
@@ -2529,7 +2529,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       msFold = drawer(`msfold-${p.proposalId}`, { class: 'small', style: 'margin-top:6px' },
         h('summary', {}, msCount ? `Step target dates (${msCount} set)` : 'Set step target dates (PM)'),
         h('div', { class: 'row', style: 'margin-top:6px;gap:8px' }, ...rows),
-        h('div', { class: 'muted', style: 'margin-top:4px' }, 'Target dates set the team’s rhythm (ahead, on track, behind); each one counts until 18:00 UTC on its date. A date that was missed stays the one a step is measured against, even if you move it. They do not move the deadline: the whole chain has to be approved before the release work has to start. After that, a person decides.'),
+        h('div', { class: 'muted', style: 'margin-top:4px' }, 'Target dates set the team’s rhythm (ahead, on track, behind); each one counts until 18:00 world time (UTC) on its date. A date that was missed stays the one a step is measured against, even if you move it. They do not move the deadline: the whole sign-off has to be done before the release work has to start. After that, a person decides.'),
         h('div', { class: 'row', style: 'margin-top:6px' },
           h('button', { class: 'quiet', disabled: S.busy, onclick: saveMs }, 'Save target dates'),
           msCount ? h('button', { class: 'quiet', disabled: S.busy, onclick: () => act('setStepMilestones', { proposalId: p.proposalId, clear: true }, 'Target dates cleared').then(forget(...msKeys)) }, 'Clear dates') : null));
@@ -3068,7 +3068,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
   // -------- Timeline: a swimlane of what happened in order (hand-drawn SVG, no library).
   // Columns are moments in sequence, not a true time scale, so actions seconds apart stay readable.
   const KCOL = { submit_constraints: 'var(--blue)', sign_off: 'var(--green)', clarify: 'var(--amber)', scope_ack: 'var(--purple)' };
-  const KSHORT = { submit_constraints: 'Requirements', sign_off: 'Approval', clarify: 'Question', scope_ack: 'Scope' };
+  const KSHORT = { submit_constraints: 'Requirements', sign_off: 'Approval', clarify: 'Question', scope_ack: 'Team change' };
   function sysLabel(ev) {
     if (ev.tool === 'create_proposal' && String(ev.result).startsWith('ok')) return 'Opened';
     // Where the change ends up: "PENDING_SIGNOFF→COMMITTED" is the decision, not a second plan.
@@ -3923,7 +3923,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         const inCard = courseTeam() && Boolean(p.signoffChain?.sequential);
         const dv = p.deliverableVersion;
         const verLine = inCard ? h('div', { class: `ac-ver${dv ? '' : ' none'}` }, h('span', { class: 'ac-verk' }, 'File to review'),
-          dv ? [h('b', {}, dv.label), dv.url ? extLink(dv.url, 'Open link ↗', 'tap') : null] : [h('span', {}, 'No file chosen yet'), tip(courseTeam() ? 'Choose the file first: an approval is for one file. Changing the file later voids earlier approvals.' : 'Approval still works, but the record will not name a file. Changing the file later voids earlier approvals.'),
+          dv ? [h('b', {}, dv.label), dv.url ? extLink(dv.url, 'Open link ↗', 'tap') : null] : [h('span', {}, 'No file chosen yet'), tip(courseTeam() ? 'Choose the file first: an approval is for one file. Changing the file later cancels earlier approvals.' : 'Approval still works, but the record will not name a file. Changing the file later cancels earlier approvals.'),
             // A way to add it from the card, not a search further down the page.
             h('button', { class: 'quiet tap ac-veradd', onclick: () => S.openVersion?.() }, 'Choose the file to review')]) : null;
         const facts = c && inCard ? h('dl', { class: 'facts-sign', 'aria-label': 'What you approve' },
@@ -3993,7 +3993,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       const fixedChainBlock = courseTeam();
       const rejectKey = `no-${p.proposalId}`;
       decide = h('div', { class: 'card decide' }, h('h2', {}, 'Your decision'), counted(reason, 1000),
-        fixedChainBlock ? h('p', { class: 'small', role: 'note', style: 'margin:6px 0 0' }, 'This team uses a fixed five-role sign-off chain, so an escalated request cannot be approved over the plan. Reopen or reject it instead.')
+        fixedChainBlock ? h('p', { class: 'small', role: 'note', style: 'margin:6px 0 0' }, 'This team uses a fixed five-role sign-off order, so an escalated request cannot be approved over the plan. Reopen or reject it instead.')
           : personal.length ? h('p', { class: 'small', role: 'note', style: 'margin:6px 0 0' }, `Approving needs a decision-maker in ${names}. Reopen lets ${names} confirm in person.`)
             : mayApprove ? null : h('p', { class: 'small', role: 'note', style: 'margin:6px 0 0' }, 'Approving needs a decision-maker.'),
         unheard.length ? h('p', { class: 'small', role: 'note', style: 'margin:6px 0 0' }, `No requirements from ${unheard.map(deptName).join(', ')} yet, so there is no plan to approve.`) : null,
@@ -4128,7 +4128,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       if (f.earliestIso || f.latestIso) openDrawer(dates);
       submitBtn = h('button', { class: solid, disabled: S.busy, onclick: () => (badDate(from, until) || badPrep() ? null : send('submitReleaseWindow', timing())) }, 'Submit timing');
       box.append(...[h('div', { class: 'form-inline' }, h('div', {}, h('label', {}, 'How soon?'), urg), h('div', {}, h('label', {}, 'Prep hours (optional)'), prep)),
-        drawer(dates, {}, h('summary', { class: 'small' }, 'Dates (optional)'), h('div', { class: 'row' }, h('span', {}, 'Not before ', from), h('span', {}, 'Not after ', until)), h('div', { class: 'small muted' }, 'One date only: open for 90 days. Days are your local time; notices on the issue show UTC.')),
+        drawer(dates, {}, h('summary', { class: 'small' }, 'Dates (optional)'), h('div', { class: 'row' }, h('span', {}, 'Not before ', from), h('span', {}, 'Not after ', until)), h('div', { class: 'small muted' }, 'One date only: open for 90 days. Days are your local time; notices on the issue show world time (UTC).')),
         rationale, autoBox].filter(Boolean));
     } else if (kind === 'required_checks') {
       const want = new Set(String(f.checks || '').split(',').filter(Boolean));
@@ -4605,7 +4605,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         h('button', { disabled: S.busy, 'aria-pressed': c.preset === 'business', onclick: () => act('setClock', { preset: 'business' }, 'Business windows set (48h / 24h / 8h)') }, 'Business: 48h / 24h / 8h'),
         h('button', { disabled: S.busy, 'aria-pressed': c.preset === 'demo', onclick: () => act('setClock', { preset: 'demo' }, 'Demo windows set (30 / 15 / 15 min)') }, 'Demo: 30 / 15 / 15 min')),
       h('p', { class: 'small muted' }, 'New deadlines only. Halfway, those who owe are mentioned once; at the deadline a person decides.'),
-      courseTeam() ? h('p', { class: 'small muted' }, 'A sign-off chain is different: it stays open until the release work has to start. The approve window sets how far ahead a request with no date is planned.') : null);
+      courseTeam() ? h('p', { class: 'small muted' }, 'A fixed sign-off order is different: it stays open until the release work has to start. The approve window sets how far ahead a request with no date is planned.') : null);
   }
 
   function delegateCard(me) {
@@ -4709,7 +4709,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         h('div', { class: 'lg-days', role: 'img', 'aria-label': `${name}, next 14 days: ${says}` }, ...cells));
     };
     return h('div', { class: 'card leavegrid', role: 'region', 'aria-label': 'People and leave' },
-      h('div', { class: 'lg-top' }, h('h2', {}, 'People and leave'), h('span', { class: 'small muted' }, 'Next 14 days · UTC dates')),
+      h('div', { class: 'lg-top' }, h('h2', {}, 'People and leave'), h('span', { class: 'small muted' }, 'Next 14 days · world-time dates')),
       h('div', { class: 'lg-row lg-headrow' }, h('span', {}), h('span', { class: 'small muted lg-who' }, 'Person and step'), head),
       h('ul', { class: 'lg-rows' }, ...rows.map(line)),
       h('ul', { class: 'lg-key small muted' },
@@ -4749,7 +4749,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       leavable.length > 1 ? h('label', { class: 'small lf-field' }, 'For ', row) : null,
       h('div', { class: 'lf-dates' }, h('label', { class: 'small lf-field' }, 'First day ', from), h('label', { class: 'small lf-field' }, 'Last day ', to)),
       // Leave is compared by the UTC date; near midnight that is not the reader's own "today" (2026-12-04).
-      h('p', { class: 'small muted' }, `Leave days are UTC dates. Today in UTC is ${new Date(now()).toISOString().slice(0, 10)}.`),
+      h('p', { class: 'small muted' }, `Leave days use world-time (UTC) dates, which can differ from your local date. Today in world time is ${new Date(now()).toISOString().slice(0, 10)}.`),
       h('div', { class: 'row' },
         h('button', { class: 'quiet', disabled: S.busy, onclick: note }, 'Note leave'),
         h('button', { class: 'quiet', disabled: S.busy, onclick: () => act('setRoleDuty', { role: picked(), clear: true }, 'Saved: no leave is set for this role') }, 'Remove leave')));
@@ -4844,7 +4844,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       : u.error ? h('p', { class: 'small bad' }, u.error)
         : !u.available ? h('p', { class: 'small muted' }, 'No count is available right now.')
           : h('div', { class: 'small' },
-            h('p', {}, `Month ${u.month} (UTC)${u.since ? `, counted since ${u.since.slice(0, 10)}` : ''}.`),
+            h('p', {}, `Month ${u.month} (world time)${u.since ? `, counted since ${u.since.slice(0, 10)}` : ''}.`),
             h('p', {}, `Panel board loads: ${n(u.boardLoads)}`),
             h('p', {}, `Database queries: ${share(u.queries, u.free.queries)}`),
             h('p', {}, `Query time: ${share(Math.round(u.querySeconds / 6) / 10, u.free.querySeconds / 60, ' minutes')}`),

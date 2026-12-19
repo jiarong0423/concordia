@@ -893,7 +893,7 @@ async function pv_state(p) { const [prop] = await p.repo.listProposalsByIssue('D
   await new Promise((res) => setTimeout(res, 60));
   assert.match(rec.textContent, /Approval receipts/);
   assert.match(rec.textContent, /Engineering · plan version \d+ · +Visitor/);
-  assert.match(rec.textContent, /Record hash [0-9a-f]{64}/);
+  assert.match(rec.textContent, /Receipt code [0-9a-f]{64}/);
   assert.doesNotMatch(rec.textContent, /signature|signed|non-repudiat/i);
   noCalls(await press8(boss, 'Copy receipt'), 'copying sends nothing');
   assert.match(boss.toast() ?? '', /Receipt copied|select the text/);

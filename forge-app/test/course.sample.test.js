@@ -77,7 +77,7 @@ const today = new Date().toISOString().slice(0, 10);
 const later = new Date(Date.now() + 40 * 86400_000).toISOString().slice(0, 10);
 await page.click('People & access');
 const region = (name) => all(page.root, 'div').find((d) => d.attrs.role === 'region' && d.attrs['aria-label'] === name);
-assert.ok(region('Note leave').textContent.includes(`Leave days are UTC dates. Today in UTC is ${today}.`), 'the form says which day is today for leave');
+assert.ok(region('Note leave').textContent.includes(`Leave days use world-time (UTC) dates, which can differ from your local date. Today in world time is ${today}.`), 'the form says which day is today for leave');
 assert.match(region('People and leave').textContent, /Step 4 · Release sign-off\s*no deputy/, 'roles without a deputy say so on the leave grid');
 control('select', 'Leave for').value = 'director';
 control('input', 'First day of leave').value = today;
@@ -165,14 +165,14 @@ assert.equal(p.signoffChain.steps[0].status, 'signed');
   field('Link to the file').value = 'https://docs.example.test/vid/v2/';
   let sent = await page.click('Save file');
   assert.ok(!sent.some((c) => c.name === 'setDeliverableVersion'), 'a link changed by a trailing slash also asks first');
-  assert.match(page.toast(), /voids 1 approval\(s\) or draft\(s\) and restarts step 1/);
+  assert.match(page.toast(), /cancels 1 approval\(s\) or draft\(s\) and restarts step 1/);
   assert.ok(page.buttons().some((b) => b.textContent.trim() === 'Confirm'), 'the same button now reads Confirm');
   await new Promise((r) => setTimeout(r, 6300)); // the question lapses by itself
   field('Name of the file').value = 'script-v3';
   field('Link to the file').value = 'https://docs.example.test/vid/v2';
   sent = await page.click('Save file');
   assert.ok(!sent.some((c) => c.name === 'setDeliverableVersion'), 'the first press sends nothing');
-  assert.match(page.toast(), /voids 1 approval\(s\) or draft\(s\) and restarts step 1/);
+  assert.match(page.toast(), /cancels 1 approval\(s\) or draft\(s\) and restarts step 1/);
   assert.equal((await board()).deliverableVersion.label, 'Script v2', 'the bound version is unchanged until confirmed');
   ok('changing a bound version asks for a second press before it voids an approval');
 }

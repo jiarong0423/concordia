@@ -66,7 +66,7 @@ await t('T1', 'Now holds its parts as inner tabs: one list, its own panel shown,
   const lists = all(page.root, 'div').filter((d) => d.attrs.role === 'tablist');
   const inner = lists.find((d) => d.attrs['aria-label'] === 'Parts of Now');
   assert.ok(inner, 'an inner tab list inside Now');
-  assert.equal(lists.filter((d) => d.attrs['aria-label'] === 'Proposal sections').length, 1, 'still one list of proposal sections');
+  assert.equal(lists.filter((d) => d.attrs['aria-label'] === 'Request sections').length, 1, 'still one list of proposal sections');
   const outerNow = all(page.root, 'div').find((d) => d.attrs.id === 'panel-now');
   assert.ok(all(outerNow, 'div').includes(inner), 'the inner list sits in the Now section');
   const tabs = all(inner, 'button');

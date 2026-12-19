@@ -609,7 +609,7 @@ export class Board {
       { key: 'decision', label: 'Decision committed', done: committed ? 1 : 0, total: 1 },
       { key: 'evidence', label: 'Evidence for each required check', done: evDone, total: checkKeys.length, detail: checkKeys.filter((k) => !covered(k)) },
       { key: 'tasks', label: 'Follow-up tasks created and owned', done: tasks.filter((t) => t.ownerAccountId).length, total: tasks.length, detail: tasks.length ? 'completion is tracked in Jira (sub-tasks), not here' : undefined },
-      { key: 'audit', label: 'Audit record intact', done: chain.valid ? 1 : 0, total: 1, detail: { entries: chain.length, anchored: anchors.has(`anchor:${p.id}`) } },
+      { key: 'audit', label: 'Record intact', done: chain.valid ? 1 : 0, total: 1, detail: { entries: chain.length, anchored: anchors.has(`anchor:${p.id}`) } },
     ].map((b) => ({ ...b, status: b.key === 'audit' ? (chain.valid ? 'done' : 'failed') : status(b.done, b.total) }));
     const counted = blocks.filter((b) => b.status !== 'n/a');
     const doneCount = counted.filter((b) => b.status === 'done').length;
