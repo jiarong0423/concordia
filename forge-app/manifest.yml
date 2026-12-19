@@ -1316,6 +1316,10 @@ modules:
       events:
         - avi:forge:installed:app
         - avi:forge:upgraded:app
+    - key: concordia-panel-on-create
+      function: handlePanelOnCreate
+      events:
+        - avi:jira:created:issue
 
   scheduledTrigger:
     - key: concordia-timeout-sweeper
@@ -1411,6 +1415,8 @@ modules:
       handler: "index.handlePersonalData"
     - key: handleMigrate
       handler: "index.handleMigrate"
+    - key: handlePanelOnCreate
+      handler: "index.handlePanelOnCreate"
 
 resources:
   - key: main-ui

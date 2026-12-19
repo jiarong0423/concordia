@@ -1,4 +1,4 @@
-271 files
+273 files
 .github/workflows/test.yml
 .gitignore
 README.md
@@ -20,6 +20,7 @@ forge-app/src/adapters/issueContext.js
 forge-app/src/adapters/jiraAdapter.js
 forge-app/src/adapters/jsArbiter.js
 forge-app/src/adapters/memoryRepo.js
+forge-app/src/adapters/panelVisibility.js
 forge-app/src/adapters/sqlSchema.js
 forge-app/src/adapters/subtaskStatus.js
 forge-app/src/adapters/teamworkGraph.js
@@ -188,6 +189,7 @@ forge-app/test/panel.stale.test.js
 forge-app/test/panel.study1205.test.js
 forge-app/test/panel.ux2.test.js
 forge-app/test/panel.verified1206.test.js
+forge-app/test/panel.visibility.test.js
 forge-app/test/permissions.table.test.js
 forge-app/test/personal.data.test.js
 forge-app/test/pipeline.test.js

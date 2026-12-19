@@ -70,7 +70,7 @@ const threat = read('../../docs/THREAT_MODEL.md'); // it is on the export allow-
   // Trust boundary 5 says where the app acts as itself (asApp). A new place has to be described there before this passes
   // (the first rewrite of that line listed only the write paths and left out two of the three, found 2026-12-06).
   const asApp = readdirSync(new URL('../src/', import.meta.url), { recursive: true }).filter((f) => f.endsWith('.js') && /\.asApp\(/.test(read(`../src/${f}`))).sort();
-  assert.deepEqual(asApp, ['adapters/accessDirectory.js', 'adapters/groupDirectory.js', 'adapters/jiraAdapter.js'], 'asApp() is used in a new place: describe it in docs/THREAT_MODEL.md trust boundary 5, then update this list');
+  assert.deepEqual(asApp, ['adapters/accessDirectory.js', 'adapters/groupDirectory.js', 'adapters/jiraAdapter.js', 'adapters/panelVisibility.js'], 'asApp() is used in a new place: describe it in docs/THREAT_MODEL.md trust boundary 5, then update this list');
   const boundary5 = threat.split('\n').find((l) => l.startsWith('5. App -> Jira REST')) ?? '';
   for (const word of ['group lookups', 'display-name lookups', 'issue fields']) assert.ok(boundary5.includes(word), `docs/THREAT_MODEL.md trust boundary 5 must mention ${word}`);
   // Other people's account ids and names are read from Teamwork Graph and become role holders when an administrator presses Assign
@@ -3989,7 +3989,7 @@ claim('f65-forge-services', async () => {
   // what it takes from the platform API: the two request objects, the path helpers and the privacy API, and what it asks through the request objects
   const all = srcFiles.map((f) => code(f)).join('\n');
   const taken = [...new Set([...all.matchAll(/const \{ ([^}]*) \} = await import\('@forge\/api'\)/g)].flatMap((m) => m[1].split(',').map((x) => x.trim())).concat([...all.matchAll(/\(await import\('@forge\/api'\)\)\.(\w+)/g)].map((m) => m[1])))].sort();
-  assert.deepEqual(taken, ['assumeTrustedRoute', 'default: api', 'privacy', 'route'], 'the code takes something else from the Forge platform API');
+  assert.deepEqual(taken, ['assumeTrustedRoute', 'default: api', 'getAppContext', 'privacy', 'route'], 'the code takes something else from the Forge platform API');
   assert.deepEqual([...new Set([...all.matchAll(/\bapi\.(\w+)/g)].map((m) => m[1]))].sort(), ['asApp', 'asUser'], 'the code uses another part of the Forge platform API than asApp and asUser');
   assert.deepEqual([...new Set([...all.matchAll(/\.as(?:App|User)\(\)\.(\w+)/g)].map((m) => m[1]))].sort(), ['requestJira', 'requestTeamworkGraph'], 'the code asks Atlassian for something else than Jira and the Teamwork Graph');
   assert.deepEqual([...new Set([...all.matchAll(/\.privacy\.(\w+)/g)].map((m) => m[1]))], ['reportPersonalData'], 'the code calls another part of the privacy API than the personal data report');

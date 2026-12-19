@@ -12,6 +12,7 @@ import { createForgeTeamworkGraph } from './adapters/teamworkGraph.js';
 import { createSubtaskReader, forgeUserRequest } from './adapters/subtaskStatus.js';
 import { createSiteApps, forgeSiteOf } from './siteApps.js';
 import { createForgeLlm } from './adapters/forgeLlm.js';
+import { forgePropertyWriter, showPanelOnNewWorkItem } from './adapters/panelVisibility.js';
 
 // The course video team by default; CONCORDIA_PROFILE=general sets up the seven general departments instead.
 const profile = teamProfile(process.env.CONCORDIA_PROFILE);
@@ -110,6 +111,19 @@ export async function handleSweeper(_request, ctx) {
 /** Weekly: report stored account ids to Atlassian and erase closed accounts (personal data reporting). */
 export async function handlePersonalData(_request, ctx) {
   return await (await entryFor(ctx)).app.handlePersonalData();
+}
+
+/** Runs when a work item is created (avi:jira:created:issue): shows the Concordia panel on it (adapters/panelVisibility.js). Never throws: a failure leaves Jira's default, a hidden panel. */
+export async function handlePanelOnCreate(event) {
+  try {
+    const { getAppContext } = await import('@forge/api');
+    const { appAri, environmentAri } = getAppContext();
+    const shown = await showPanelOnNewWorkItem({ put: forgePropertyWriter(), issueKey: event?.issue?.key, appAri, environmentAri });
+    return { ok: shown };
+  } catch (e) {
+    console.warn(`WARN panel on create failed: ${e?.message ?? e}`);
+    return { ok: false };
+  }
 }
 
 /** Runs on app install/upgrade (avi:forge:installed:app, avi:forge:upgraded:app). */
