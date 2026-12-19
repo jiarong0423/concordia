@@ -713,8 +713,8 @@ export function connectPlan({ proposalId, issueKey = null, steps = [], mine = ne
   return {
     adminOnly: false, dept: target.dept, roleName, myTurn, mySeat, taken: Boolean(seat && !mySeat),
     say: myTurn
-      ? `Take my seat on ${where} and draft my sign-off. Do not approve: I will confirm it in Jira.`
-      : `Take my seat on ${where}. Do not draft or approve a sign-off yet: it is not my turn.`,
+      ? `Join as my assistant on ${where} and draft my sign-off. Do not approve: I will confirm it in Jira.`
+      : `Join as my assistant on ${where}. Do not draft or approve a sign-off yet: it is not my turn.`,
     after: myTurn
       ? 'It prepares a draft. You approve it here.'
       : `${waitingFor ? `Waiting for ${nameOf(waitingFor.dept)} first.` : 'Sign-off has not started.'} Ask for the draft when it is your turn.`,
