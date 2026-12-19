@@ -46,7 +46,9 @@
   .wrap { overflow-wrap: break-word; } .card p, .card li { overflow-wrap: anywhere; } /* a pasted address with no spaces must not widen the page */
   @media (max-width: 559px) { a.tap { display: inline-flex; align-items: center; min-height: 44px; } }
   * { box-sizing: border-box; }
-  html, body { margin: 0; color-scheme: light dark; background: var(--bg); color: var(--ink); font: 14px/1.45 -apple-system, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; }
+  /* Curly quotes and dashes stay Latin-width: on a machine set to Chinese the system font drew them full-width ("PM' s deputy"). */
+  @font-face { font-family: "latin-punct"; src: local("Helvetica Neue"), local("Arial"), local("Segoe UI"); unicode-range: U+2010-2015, U+2018-201D; }
+  html, body { margin: 0; color-scheme: light dark; background: var(--bg); color: var(--ink); font: 14px/1.45 "latin-punct", -apple-system, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; }
   p { margin: 4px 0; }
   .wrap { padding: 6px 14px 10px; max-width: 1080px; margin: 0 auto; }
   h1 { font-size: 15px; margin: 0; } h2 { font-size: 14px; margin: 0 0 6px; } h3 { font-size: 12px; margin: 10px 0 4px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
