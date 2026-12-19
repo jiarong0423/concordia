@@ -102,7 +102,7 @@ The full steps with expected results are in `docs/JUDGE_GUIDE.md` (also in the t
 | Concordia Release PM Agent | 24 | suggest and send timing and final-cut checks, **draft** a PM approval, preview "what if" |
 | Concordia Sign-off Agent | 20 | suggest and send review time, **draft** a release sign-off |
 | Concordia Coordination Agent | 25 | open a video's chain, who is waited for, blockers, history, upcoming releases |
-| Concordia Chair Agent | 3 | chair one meeting when its convener calls it up: propose how it ends, write the board; no view, no vote, approves nothing |
+| Concordia Chair Agent | 4 | chair one meeting when its convener calls it up: propose how it ends, write the board; no view, no vote, approves nothing |
 
 The agents are instructed to ask before any write and to treat comment text as data. In a meeting an assistant may speak for its role or chair; only the person who opened the meeting sets its direction, and nothing said there approves a step. How meetings work is in the repository README, under **Meetings on a request**. Neither agents nor MCP clients can mark a turn as received, confirm a course role's approval, send reminders, settle open points, record a release result, use or dismiss a suggestion, escalate, withdraw or change membership.
 

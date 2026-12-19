@@ -70,7 +70,7 @@ for (const kind of ['memory', 'sql']) {
     assert.match(await why(chair({ agreed: '#3 x', open: '#1 #2 y', outcome: 'Go' })), /last board/);
     assert.equal(await code(chair({ skip: true, agreed: '#1 #2 #3 x' })), 'E_SCHEMA', 'only a person moves on without a board');
     assert.match(await why(chair({ agreed: '#3 x', open: '#1 #2 y', ask: 'video_editor: Which cut?' })), /Roles: peer_fa, pm_review, director, manager_two$/, 'the chair asks only seats of this meeting');
-    const r1 = await w.must(chair({ agreed: '#3 Friday can stand', open: '#1 Date on chart two\n#2 Source of the number', ask: 'peer_fa: Which source?' }), 'board 1');
+    const r1 = await w.must(chair({ agreed: '#3 Friday can stand', open: '#1 Date on chart two, pm_review to add it\n#2 Source of the number, peer_fa to name it', ask: 'peer_fa: Which source?' }), 'board 1');
     assert.deepEqual([r1.round, r1.board], [1, true]);
     assert.match(await why(ui('chairMeeting', { round: 2, agreed: '#3 x', open: '#1 #2 y' }, 'pm_lead')), /the chair is AI/, 'a person never writes the board, the convener neither');
     ok(`[${kind}] only the AI chair writes the board, through the convener's assistant, and it may not lose a statement`);
@@ -80,6 +80,10 @@ for (const kind of ['memory', 'sql']) {
     assert.equal(got.meeting.round, 2);
     assert.equal(got.seatNotes[0].question, 'Which source?');
     assert.equal(got.meeting.boards.length, 1);
+    const said = JSON.stringify([got.meeting.boards[0].agreed, got.meeting.boards[0].disputed, got.meeting.boards[0].open]); // the lines people read; `ask` is keyed by role and the panel shows the name
+    assert.doesNotMatch(said, /pm_review|peer_fa|manager_two/, 'a board names roles as people read them, never by key');
+    assert.match(said, /PM Review to add it/);
+    assert.match(said, /Peer Instructor to name it/);
     assert.equal((await w.must(act('get-meeting', { everything: true }, 'fa_peer'), 'all')).meeting.turns.length, 3);
     assert.equal((await see()).turns.length, 3, 'a person always sees everything');
     ok(`[${kind}] in the next round a seat reads the board and its question; every word is still there for who asks`);

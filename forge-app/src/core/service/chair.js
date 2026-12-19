@@ -25,6 +25,7 @@ import { ROUNDS } from '../seatCards.js';
 import { readBoard, checkBoard } from '../blackboard.js';
 import { OUTCOME_MAX, DONE_MAX, AI_CHAIR, mustName, standing, roundOf, roundsOver, inSetup, waitingFor } from '../meetingModel.js';
 import { asText, flagOn } from './shared.js';
+import { defaultDeptName } from '../departments.js';
 
 /** A meeting refusal says what to do next in the meeting, not the request's general next step. */
 const READ_AGAIN = 'Read get-meeting-action again and do what its seatNotes say next.';
@@ -56,9 +57,9 @@ export class Chair {
       const coordinates = this._policy.coordinators.some((d) => p.requiredDepts.includes(d) && mine.has(d));
       const clean = (text, field) => this._admitLabel(typeof text === 'string' ? text.toWellFormed() : text, field, 1000);
       // Before round 1 the chair proposes, in `outcome`, the kind and how the meeting ends ("Plan: ..." or "Debate: ..."); after it, a board.
-      const board = (m) => onBoard(() => readBoard(raw, { roles: (m.roles ?? [...p.requiredDepts, ...this._extraSeats(p)]).filter((x) => x !== m.chair), clean })); // ask only this meeting's seats
-      const proposed = () => {
-        const text = asText(raw?.outcome, 'outcome').trim();
+      const board = (m) => onBoard(() => readBoard(raw, { roles: (m.roles ?? [...p.requiredDepts, ...this._extraSeats(p)]).filter((x) => x !== m.chair), clean: (text, field) => clean(this._roleWords(p, m)(text), field) })); // ask only this meeting's seats
+      const proposed = (m) => {
+        const text = this._roleWords(p, m)(asText(raw?.outcome, 'outcome').trim());
         const hit = /^(plan|debate)\s*:\s*(\S[\s\S]*)$/i.exec(text);
         if (!hit) throw new ConcordiaError(Codes.SCHEMA, 'before round 1 the chair proposes in `outcome`: Plan: or Debate:, then what has to be true for the meeting to end');
         if (['agreed', 'disputed', 'open', 'ask', 'marks', 'steps'].some((k) => asText(raw?.[k], k).trim())) throw new ConcordiaError(Codes.SCHEMA, 'before round 1 there is nothing to put on a board: send only `outcome`');
@@ -82,7 +83,7 @@ export class Chair {
         if (roundsOver(m)) throw stateErr('the rounds are over; a person ends the meeting');
         if (inSetup(m)) {
           if (skip) throw stateErr('the meeting has not started');
-          const proposal = proposed();
+          const proposal = proposed(m);
           wrote = { round: 0 };
           return { ...m, proposal: { ...proposal, via: 'assistant', label, by: accountId, at: this._clock() } };
         }
@@ -116,10 +117,22 @@ export class Chair {
     });
   }
 
+  /**
+   * The chair writes for people: a role key inside a line (manager_two) becomes the role's name (Second Manager), whichever chair
+   * wrote it (Rovo, MCP or the app's model). Only keys with an underscore are changed, so ordinary words stay as written.
+   */
+  _roleWords(p, m = null) {
+    const keys = [...new Set([...(m?.roles ?? []), ...p.requiredDepts, ...this._extraSeats(p)])].filter((k) => typeof k === 'string' && k.includes('_'));
+    if (!keys.length) return (text) => text;
+    const nameOf = (r) => this._policy.knownSupply(r)?.label ?? this._reg.get(r)?.name ?? defaultDeptName(r);
+    const re = new RegExp(`(?<![A-Za-z0-9_])(${keys.sort((a, b) => b.length - a.length).join('|')})(?![A-Za-z0-9_])`, 'g');
+    return (text) => (typeof text === 'string' ? text.replace(re, (k) => nameOf(k)) : text);
+  }
+
   /** `outcome` ("Next time: ..." leaves the topic open) and `steps` (one a line: role | what | day) as a draft. Nothing is decided by it. */
   _draftFrom(p, raw) {
     const later = /^next time\s*[:：]\s*/i;
-    const typed = asText(raw?.outcome, 'outcome').trim(), outcome = typed.replace(later, '');
+    const typed = this._roleWords(p)(asText(raw?.outcome, 'outcome').trim()), outcome = typed.replace(later, '');
     const lines = asText(raw?.steps, 'steps').split(/\r?\n|\\n/).map((x) => x.replace(/^[-*•]\s*/, '').trim()).filter(Boolean);
     if (!outcome) {
       if (lines.length) throw new ConcordiaError(Codes.SCHEMA, 'steps need an `outcome`');
