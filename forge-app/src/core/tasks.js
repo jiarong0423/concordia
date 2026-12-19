@@ -98,7 +98,7 @@ export function describeCommitted(plan, tasks, explanation) {
   for (const t of tasks) lines.push(`- [${defaultDeptName(t.dept)}] ${t.title} (due ${humanUtc(Date.parse(t.dueAt))}${t.ownerAccountId ? `, owner ${mentionToken(t.ownerAccountId)}` : ', owner not assigned'})`);
   // Teamwork Graph: the company goals this release supports (from the issue, or its parent).
   if (Array.isArray(plan.goals) && plan.goals.length) {
-    lines.push(`Supports goal${plan.goals.length > 1 ? 's' : ''}: ${plan.goals.slice(0, 3).map((g) => `${g.name}${g.via === 'parent' ? ' (via the parent issue)' : ''}${/^\d{4}-\d\d-\d\d$/.test(g.dueDate ?? '') ? `, target ${g.dueDate}` : ''}`).join('; ')}`);
+    lines.push(`Supports goal${plan.goals.length > 1 ? 's' : ''}: ${plan.goals.slice(0, 3).map((g) => `${g.name}${g.via === 'parent' ? ' (via the parent work item)' : ''}${/^\d{4}-\d\d-\d\d$/.test(g.dueDate ?? '') ? `, target ${g.dueDate}` : ''}`).join('; ')}`);
   }
   if (plan.deliverable?.label) {
     const d = plan.deliverable, link = d.url ? ` (${d.url})` : '';

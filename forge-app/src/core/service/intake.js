@@ -101,7 +101,7 @@ export class Intake {
       // Places are claimed atomically before anything is stored, against the open count just read (before this,
       // staggered parallel creates got 8-10 open with a cap of 5). A claim lasts the short time a create takes, so
       // proposals that close later free their place by being counted no more.
-      const tooMany = `too many open proposals (at most ${MAX_OPEN_PER_ISSUE} on an issue, ${MAX_OPEN_PER_CREATOR} of yours per issue and ${MAX_OPEN_PER_CREATOR_SITE} of yours on the site); finish, withdraw or escalate some first`;
+      const tooMany = `too many open proposals (at most ${MAX_OPEN_PER_ISSUE} on a work item, ${MAX_OPEN_PER_CREATOR} of yours per work item and ${MAX_OPEN_PER_CREATOR_SITE} of yours on the site); finish, withdraw or escalate some first`;
       const openKeys = [];
       // One after the other: given back together, more parallel creates were refused below the limit (211 against 131 of 1,500 runs).
       const releaseOpen = async () => { for (const k of openKeys) await this._releaseSlot(k, accountId); };

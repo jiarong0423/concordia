@@ -641,7 +641,7 @@ export class Board {
       }
       for (const dr of draftRows.filter((x) => x.dept === d)) next.push({ dept: d, why: `${nm(d)} has a kept ${dr.kind.replaceAll('_', ' ')} draft that is not sent`, tool: 'submit-draft-action' });
       const waiting = p.state === States.COLLECTING ? suggAll.filter((x) => x.status === 'open' && x.dept === d).length : 0;
-      if (waiting) next.push({ dept: d, why: `${waiting} suggestion${waiting === 1 ? '' : 's'} from issue comments wait for ${nm(d)} to use or dismiss`, tool: 'panel' });
+      if (waiting) next.push({ dept: d, why: `${waiting} suggestion${waiting === 1 ? '' : 's'} from work item comments wait for ${nm(d)} to use or dismiss`, tool: 'panel' });
     }
     return {
       proposalId: p.id, issueKey: p.issueKey, title: p.title, state: p.state, version: p.version,

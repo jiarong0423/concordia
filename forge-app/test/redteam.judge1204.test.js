@@ -214,7 +214,7 @@ for (const likeSite of [false, true]) {
     assert.equal(b.proposals.length, 1);
     if (!likeSite) {
       const page = await mountLive({ user: 'visitor', pv: w.pv });
-      assert.match(page.root.textContent, /reporter or assignee of this issue/);
+      assert.match(page.root.textContent, /reporter or assignee of this work item/);
       assert.ok(!page.root.textContent.includes('You do not have a role yet'));
     }
     w.mentions.length = 0;

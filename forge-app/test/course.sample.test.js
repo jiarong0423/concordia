@@ -77,7 +77,7 @@ const today = new Date().toISOString().slice(0, 10);
 const later = new Date(Date.now() + 40 * 86400_000).toISOString().slice(0, 10);
 await page.click('People & access');
 const region = (name) => all(page.root, 'div').find((d) => d.attrs.role === 'region' && d.attrs['aria-label'] === name);
-assert.ok(region('Note leave').textContent.includes(`Leave days use world-time (UTC) dates, which can differ from your local date. Today in world time is ${today}.`), 'the form says which day is today for leave');
+assert.ok(region('Note leave').textContent.includes(`Leave days are UTC (Coordinated Universal Time) dates, which can differ from your local date. Today in UTC is ${today}.`), 'the form says which day is today for leave');
 assert.match(region('People and leave').textContent, /Step 4 · Release sign-off\s*no deputy/, 'roles without a deputy say so on the leave grid');
 control('select', 'Leave for').value = 'director';
 control('input', 'First day of leave').value = today;

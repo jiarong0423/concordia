@@ -75,7 +75,7 @@ t('panel draws the map in the map card and labels the goal and comments as linke
   const src = readFileSync(new URL('../static/ui/src/panel.js', import.meta.url), 'utf8');
   assert.match(src, /relationMap\(m, relationLayout\(\{ goals: ctx\?\.goals \?\? \[\], team: m\.team, hints, state: m\.state \}\)\)/);
   assert.match(src, /'Relationship map'/);
-  assert.match(src, /Goal and comments linked to this issue/);
+  assert.match(src, /Goal and comments linked to this work item/);
 });
 
 t('a withdrawn or rejected proposal waits for nobody (seen live on MC-1, 2026-11-16)', () => {

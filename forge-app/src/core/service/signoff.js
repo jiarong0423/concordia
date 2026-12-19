@@ -530,7 +530,7 @@ export class Signoff {
       // A draft is always an approval for the person to confirm. A "reject" here used to become an approval draft that
       // the person could confirm without noticing (Human Confirmation Integrity Guard); a rejection is made by the person in the panel.
       const asked = asText(raw?.decision ?? 'ack', 'decision').trim().toLowerCase();
-      if (asked && asked !== 'ack' && asked !== 'approve') throw new ConcordiaError(Codes.SCHEMA, 'a draft can only be an approval; to reject, the person must do it in the Concordia panel on this issue');
+      if (asked && asked !== 'ack' && asked !== 'approve') throw new ConcordiaError(Codes.SCHEMA, 'a draft can only be an approval; to reject, the person must do it in the Concordia panel on this work item');
       const dept = await this._actingDept(accountId, raw?.dept, (d) => this._reg.humanConfirm(d), partyWords(this._reg, 'draft a sign-off (other departments sign directly)'));
       const p = raw?.proposalId ? await this._repo.getProposal(String(raw.proposalId).trim()).catch(() => null) : null;
       // Only a department on the request is told how its own checks stand (verifyOnly answered a
@@ -826,7 +826,7 @@ export class Signoff {
         const waiting = st ? Object.entries(st.depts).filter(([, v]) => (p.state === States.COLLECTING ? v === 'WAITING' : v !== 'ACK')).map(([d]) => nm(d)) : [];
         parts.push(`"${p.title.slice(0, 60)}" is ${STATE[p.state] ?? p.state}${waiting.length ? ` (waiting for ${waiting.join(', ')})` : ''}`);
       }
-      return { result: false, errorMessage: `Concordia: ${parts.join('; ')}${open.length > 3 ? ` and ${open.length - 3} more` : ''}. Finish or withdraw it in the Concordia panel on this issue before moving the issue on.` };
+      return { result: false, errorMessage: `Concordia: ${parts.join('; ')}${open.length > 3 ? ` and ${open.length - 3} more` : ''}. Finish or withdraw it in the Concordia panel on this work item before moving the work item on.` };
     }
     if (mode === 'committed') {
       const closed = (why) => ({ result: false, errorMessage: `Concordia: ${why}` });
@@ -846,12 +846,12 @@ export class Signoff {
       }
       const committedAll = real.filter((p) => p.state === States.COMMITTED);
       if (!committedAll.length) {
-        return closed(`this issue has no committed sign-off decision${kindsHere.includes('sample') ? ' (a sample does not count)' : ''}. Open a proposal in the Concordia panel on this issue and get it approved before moving the issue on.`);
+        return closed(`this work item has no committed sign-off decision${kindsHere.includes('sample') ? ' (a sample does not count)' : ''}. Open a proposal in the Concordia panel on this work item and get it approved before moving the work item on.`);
       }
       // Only the newest decision on the issue counts, and only when nothing newer was tried after it.
       const last = committedAll.at(-1);
       if (real.at(-1).id !== last.id) {
-        return closed('a newer request on this issue was not approved, so the earlier decision no longer covers it. Get the newer request approved in the Concordia panel before moving the issue on.');
+        return closed('a newer request on this work item was not approved, so the earlier decision no longer covers it. Get the newer request approved in the Concordia panel before moving the work item on.');
       }
       let events;
       let chain;
@@ -870,15 +870,15 @@ export class Signoff {
       if (this._cfg.fixedChain) {
         const signed = new Set(finals.map((x) => x.dept));
         if (!this._reg.keys.every((k) => last.requiredDepts.includes(k) && signed.has(k))) {
-          return closed('the committed decision does not have all five role sign-offs on record. Open a full five-role request in the Concordia panel on this issue and complete every sign-off before moving the issue on.');
+          return closed('the committed decision does not have all five role sign-offs on record. Open a full five-role request in the Concordia panel on this work item and complete every sign-off before moving the work item on.');
         }
         // The rules are checked again on what is stored, not only when each person signed: requests from before a rule
         // existed, restores and direct writes are all covered.
         const broken = this._chainRuleBroken(last, finals, { onBehalf: await this._onBehalfOf(last.id) });
-        if (broken) return closed(`the committed decision breaks the sign-off rules (${broken}). Open a new request and have each role signed by its own person before moving the issue on.`);
+        if (broken) return closed(`the committed decision breaks the sign-off rules (${broken}). Open a new request and have each role signed by its own person before moving the work item on.`);
         // A course request is about a video: a decision that names no video version does not let the issue move on (a test
         // covers it). The commit itself still stands as a record of who approved what.
-        if (!last.outcome?.plan?.deliverable?.label && !(await this._boundVersion(last))) return closed('the committed decision names no video version. Bind the video version in the Concordia panel on a new request and get it approved before moving the issue on.');
+        if (!last.outcome?.plan?.deliverable?.label && !(await this._boundVersion(last))) return closed('the committed decision names no video version. Bind the video version in the Concordia panel on a new request and get it approved before moving the work item on.');
         let people = events;
         try { people = await this._deref(events); } catch (e) { console.error(`ERROR gate could not read who signed ${last.id}: ${e?.message ?? e}`); return unread; }
         // Every approval counted has its own entry in the record, by the same person (rows alone opened it).

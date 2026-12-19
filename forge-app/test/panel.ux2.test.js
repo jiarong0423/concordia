@@ -38,7 +38,7 @@ const wrap = (base, over = {}) => ({ ...base, ui: async (name, payload, user) =>
   ok('3a. the welcome card and its sample data show on an empty board');
 
   // 5a. no goal linked
-  assert.match(text(page), /No company goal is linked to this issue/);
+  assert.match(text(page), /No company goal is linked to this work item/);
   ok('5a. an issue with no goal says "No company goal is linked to this issue" under How this works');
 
   await page.click('Try sample');
@@ -134,7 +134,7 @@ const wrap = (base, over = {}) => ({ ...base, ui: async (name, payload, user) =>
 
   // 6c. someone outside the open proposal
   const visitor = await mountLive({ user: 'visitor', pv });
-  assert.match(text(visitor), /Another release on this issue is handled by other departments\./);
+  assert.match(text(visitor), /Another release on this work item is handled by other departments\./);
   assert.doesNotMatch(text(visitor), /other proposal\(s\)|not part of\./);
   ok('6c. someone outside the open proposal reads a plain sentence about the other release');
 }

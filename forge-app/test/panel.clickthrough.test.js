@@ -124,7 +124,7 @@ let second;
   assert.match(alice.root.textContent, /New release request/);
   const sg = only(await press(alice, 'Suggest departments'), 'getIssueContext');
   assert.equal(sg.res.ok !== false, true, JSON.stringify(sg.res));
-  assert.match(alice.root.textContent, /No suggestions are available|nothing to suggest|Suggested from this Jira issue/);
+  assert.match(alice.root.textContent, /No suggestions are available|nothing to suggest|Suggested from this Jira work item/);
   noCalls(await press(alice, 'Open request'), 'no title');
   assert.match(alice.toast() ?? '', /title and at least two departments/i);
   field(alice, 'What is being released').value = 'Rotate signing keys';
@@ -893,7 +893,7 @@ async function pv_state(p) { const [prop] = await p.repo.listProposalsByIssue('D
   await new Promise((res) => setTimeout(res, 60));
   assert.match(rec.textContent, /Approval receipts/);
   assert.match(rec.textContent, /Engineering · plan version \d+ · +Visitor/);
-  assert.match(rec.textContent, /Receipt code [0-9a-f]{64}/);
+  assert.match(rec.textContent, /Receipt fingerprint [0-9a-f]{64}/);
   assert.doesNotMatch(rec.textContent, /signature|signed|non-repudiat/i);
   noCalls(await press8(boss, 'Copy receipt'), 'copying sends nothing');
   assert.match(boss.toast() ?? '', /Receipt copied|select the text/);

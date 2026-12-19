@@ -26,7 +26,7 @@ const person = (id) => ({ accountId: id, via: 't', channel: 'ui' });
 
   const page = await mountLive({ user: 'admin', pv });
   assert.match(page.root.textContent, /Examples only: these sentences were written for the sample\. No comment was read and no quote check ran\./);
-  assert.ok(!page.root.textContent.includes('An assistant read this issue'), 'the sample never says comments were read');
+  assert.ok(!page.root.textContent.includes('An assistant read this work item'), 'the sample never says comments were read');
   // all three examples used (on a second sample): there is still no real suggestion, so still nothing was read
   const used = buildPreview({ seed: false });
   await used.ready;
@@ -37,7 +37,7 @@ const person = (id) => ({ accountId: id, via: 't', channel: 'ui' });
   for (let i = 0; i < 3; i++) await after.click('Use draft', { nth: 0 });
   assert.ok(!after.buttons().some((b) => b.textContent.trim() === 'Use draft'), 'every example was used');
   assert.match(after.root.textContent, /Examples only: these sentences were written for the sample\. No comment was read and no quote check ran\./);
-  assert.ok(!after.root.textContent.includes('An assistant read this issue'), 'also after the examples were used');
+  assert.ok(!after.root.textContent.includes('An assistant read this work item'), 'also after the examples were used');
   ok('B6: with only sample examples on show, the card says nothing was read or checked');
 
   const board = await must('getBoard', {});

@@ -46,10 +46,10 @@ const commentText = (sent) => JSON.stringify(sent.filter((r) => r.path.endsWith(
 // 3. person may not create issues (or nobody completed it): no sub-tasks, the comment says why
 {
   const { adapter, sent } = jira();
-  await adapter.onCommitted('REL-1', structuredClone(plan), 'why', { subtasks: false, assign: false, why: 'the person who completed the decision cannot create issues in this project' });
+  await adapter.onCommitted('REL-1', structuredClone(plan), 'why', { subtasks: false, assign: false, why: 'the person who completed the decision cannot create work items in this project' });
   assert.equal(subtasks(sent).length, 0, 'no issues created as the app');
   assert.ok(!sent.some((r) => r.path.includes('/issuetype/project')), 'no sub-task lookup');
-  assert.match(commentText(sent), /Sub-tasks were not created: the person who completed the decision cannot create issues/);
+  assert.match(commentText(sent), /Sub-tasks were not created: the person who completed the decision cannot create work items/);
   assert.ok(sent.some((r) => r.method === 'PUT' && r.path.includes('/properties/concordia.decision.')), 'decision still stored');
   console.log('  ok 3 without create rights: decision recorded and commented, no sub-tasks');
 }

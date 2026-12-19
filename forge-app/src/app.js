@@ -426,7 +426,7 @@ export function createApp({ repo, directory, arbiter, context, jira, issueAccess
       // A compliance gate that cannot check must not wave the issue through (2026-11-09: it used to allow the transition).
       // The person sees why and can retry; an administrator can remove the validator if Concordia is down for long.
       console.error(`ERROR decision gate (${mode}) failed for ${issueKey ?? 'unknown issue'}; the transition is blocked: ${err?.message ?? err}`);
-      return { result: false, errorMessage: 'Concordia could not check the release decision for this issue right now. Try again in a minute; if it keeps failing, ask a Jira administrator.' };
+      return { result: false, errorMessage: 'Concordia could not check the release decision for this work item right now. Try again in a minute; if it keeps failing, ask a Jira administrator.' };
     }
   };
 

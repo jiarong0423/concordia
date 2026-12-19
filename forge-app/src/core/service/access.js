@@ -359,10 +359,10 @@ export class Access {
     if (!caller?.accountId || caller.accountId === SYSTEM.accountId) return { subtasks: false, assign: false, why: 'no person completed the decision' };
     try {
       const can = await this._issueAccess.check(caller.accountId, issueKey);
-      return { subtasks: can?.create === true, assign: can?.assign === true, ...(can?.create === true ? {} : { why: 'the person who completed the decision cannot create issues in this project' }) };
+      return { subtasks: can?.create === true, assign: can?.assign === true, ...(can?.create === true ? {} : { why: 'the person who completed the decision cannot create work items in this project' }) };
     } catch (e) {
       console.error(`ERROR write-back permission check failed for ${issueKey}: ${e?.message ?? e}`);
-      return { subtasks: false, assign: false, why: 'Jira could not confirm the permission to create issues' };
+      return { subtasks: false, assign: false, why: 'Jira could not confirm the permission to create work items' };
     }
   }
 
@@ -376,9 +376,9 @@ export class Access {
       can = await this._issueAccess.check(accountId, issueKey);
     } catch (e) {
       console.error(`ERROR issue permission check failed for ${issueKey}: ${e?.message ?? e}`);
-      throw new ConcordiaError(Codes.NO_ISSUE_ACCESS, 'could not confirm your Jira permission on this issue; try again');
+      throw new ConcordiaError(Codes.NO_ISSUE_ACCESS, 'could not confirm your Jira permission on this work item; try again');
     }
-    if (!can?.browse) throw new ConcordiaError(Codes.NO_ISSUE_ACCESS, 'your Jira permissions do not let you see this issue'); // the key is not named: the caller may only hold a proposal id
+    if (!can?.browse) throw new ConcordiaError(Codes.NO_ISSUE_ACCESS, 'your Jira permissions do not let you see this work item'); // the key is not named: the caller may only hold a proposal id
     if (comment && !can.comment) throw new ConcordiaError(Codes.NO_ISSUE_ACCESS, `your Jira permissions do not let you comment on ${issueKey}`, { issueKey });
   }
 

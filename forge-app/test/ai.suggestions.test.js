@@ -133,7 +133,7 @@ let sugId;
   const prog = await act('get-progress-action', { proposalId: pid }, 'lena');
   const st = prog.proposals[0].aiSuggestions;
   assert.deepEqual([st.suggested, st.verified, st.rejected, st.adopted, st.open], [7, 1, 6, 0, 1], JSON.stringify(st));
-  assert.ok(prog.proposals[0].personal.nextActions.some((x) => x.dept === 'legal' && /1 suggestion from issue comments/.test(x.why)), 'Legal is told a suggestion waits');
+  assert.ok(prog.proposals[0].personal.nextActions.some((x) => x.dept === 'legal' && /1 suggestion from work item comments/.test(x.why)), 'Legal is told a suggestion waits');
   ok('B3: progress counts suggested, verified, refused and adopted suggestions and tells the department one waits');
 }
 

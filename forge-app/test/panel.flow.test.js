@@ -78,7 +78,7 @@ ok('an advance approval counts for the plan it was given for only');
   const checked = all(p.root, 'label').filter((l) => l.firstChild?.tag === 'input' && l.firstChild.value && l.firstChild.checked).map((l) => l.firstChild.value).sort();
   assert.equal(t.value, 'Campaign - Website updates');
   assert.deepEqual(checked, ['engineering', 'marketing', 'product'], 'suggested departments plus the opener\'s own');
-  assert.match(p.root.textContent, /Filled in from this Jira issue/);
+  assert.match(p.root.textContent, /Filled in from this Jira work item/);
   ok('the open-proposal form is filled in from the issue: its summary as the title, the suggested departments plus your own');
 }
 // 6. the unticked path: nothing extra is sent and nobody approves in advance

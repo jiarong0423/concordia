@@ -117,7 +117,7 @@ console.log('  ok 1 cloud id from the Forge installContext');
   const none = await service.getIssueContext({ accountId: 'mia', via: 'test', channel: 'ui' }, { issueKey: 'MC-1' });
   assert.deepEqual(none.goals, [], 'no site: no goals, no error');
   const text = describeCommitted({ release_at: Date.UTC(2026, 10, 9, 21) / 60000, goals: r.goals }, [], 'why');
-  assert.match(text, /Supports goal: Increase Global Revenue by 20% \(via the parent issue\)/);
+  assert.match(text, /Supports goal: Increase Global Revenue by 20% \(via the parent work item\)/);
   console.log('  ok 7 issue context shows the goal; the decision comment says which goal the release supports');
 }
 

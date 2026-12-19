@@ -45,7 +45,7 @@ const lacks = (root, ...needles) => { const t = root.textContent; for (const x o
   const visitor = await mount({ user: 'visitor', snapshot: snap });
   has(visitor, 'not part of a department yet');
   lacks(visitor, 'Payment API hotfix 2.4.1', 'New release request', 'All releases'); // nothing they would only be refused
-  assert.match(visitor.textContent, /Another release on this issue is handled by other departments\./);
+  assert.match(visitor.textContent, /Another release on this work item is handled by other departments\./);
   ok('someone with no department sees only a count and how to get access');
 
   const admin = await mount({ user: 'admin', snapshot: snap });

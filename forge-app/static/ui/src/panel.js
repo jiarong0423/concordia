@@ -1200,9 +1200,9 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       p && p.round ? line(`Re-planned ${p.round === 1 ? 'once' : `${p.round} times`}.`) : null,
       p && p.scopeRev ? line(`${courseTeam() ? 'Roles' : 'Departments'} changed ${p.scopeRev === 1 ? 'once' : `${p.scopeRev} times`}.`) : null,
       passed ? line(goalDue ? `The Jira ${ctx.deadlineHint.from} (${ctx.deadlineHint.date}) has passed: plans aim at the goal's target date (${goalDue}).` : `The Jira ${ctx.deadlineHint.from} (${ctx.deadlineHint.date}) has passed: plans aim as early as the requirements allow. Update it in Jira if there is a new deadline.`) : null,
-      ctx?.source === 'jira-issue' ? line(goals.length ? 'Company goals shown here are the ones linked to this issue.' : 'No company goal is linked to this issue.') : null,
+      ctx?.source === 'jira-issue' ? line(goals.length ? 'Company goals shown here are the ones linked to this work item.' : 'No company goal is linked to this work item.') : null,
       PREVIEW && p?.state === 'COMMITTED' ? line('Preview data, when shown, is made up; nothing is read from Jira.') : null,
-      line('* marks a required field. Times use your own clock; hover for world time (UTC). Leave days use world time too.')));
+      line('* marks a required field. Times use your own clock; hover for UTC. Leave days are UTC dates.')));
   }
 
   /** First run: say what this is in one line, and (for an administrator) offer a working example in one press. */
@@ -1288,11 +1288,11 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     // Someone with a role sees what they can act on from the cards; only a reader without one needs the sentence.
     if (b.me.observer && !b.me.departments.length) out.push(h('div', { class: 'banner info' }, 'Read-only: you follow every release.'));
     // the issue's reporter and assignee read its requests without a role.
-    if (b.me.follows) out.push(h('div', { class: 'banner info' }, 'Read-only: you are the reporter or assignee of this issue, so you can follow its requests.'));
+    if (b.me.follows) out.push(h('div', { class: 'banner info' }, 'Read-only: you are the reporter or assignee of this work item, so you can follow its requests.'));
     // The welcome card (and its sample data) only on an empty board; someone without a department still learns how to get one.
     const welcome = b.me.departments.length === 0 && !b.me.observer && !b.me.follows && (!b.me.isAdministrator || (!b.proposals.length && !b.hidden));
     if (welcome) out.push(onboardingCard(b));
-    if (b.hidden) out.push(h('p', { class: 'muted small' }, courseTeam() ? (b.hidden === 1 ? 'A release on this issue belongs to other roles, so you cannot see it.' : `${b.hidden} releases on this issue belong to other roles, so you cannot see them.`) : b.hidden === 1 ? 'Another release on this issue is handled by other departments.' : `${b.hidden} other releases are already in progress on this issue (for other departments).`));
+    if (b.hidden) out.push(h('p', { class: 'muted small' }, courseTeam() ? (b.hidden === 1 ? 'A release on this work item belongs to other roles, so you cannot see it.' : `${b.hidden} releases on this work item belong to other roles, so you cannot see them.`) : b.hidden === 1 ? 'Another release on this work item is handled by other departments.' : `${b.hidden} other releases are already in progress on this work item (for other departments).`));
     const p = b.proposals.find((x) => x.proposalId === S.selected) ?? defaultProposal(b.proposals);
     // Only someone who could open a proposal is offered the form (a department, or an administrator): a visitor would only be refused.
     const canOpen = Boolean(b.me.departments.length || b.me.isAdministrator);
@@ -1351,7 +1351,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       c?.deadlineHint && !passed ? h('span', {}, 'Due ', h('time', { datetime: c.deadlineHint.date }, c.deadlineHint.date)) : null,
       passed ? h('span', { class: 'warn', role: 'note' }, '! Jira date passed') : null,
       // Teamwork Graph: the company goal(s) this work supports, read as the viewer (an issue without one inherits its parent's).
-      ...goals.map((g) => h('span', {}, 'Goal: ', named(extLink(g.url, g.name)), GOAL_STATE[g.state] ? ` (${GOAL_STATE[g.state]})` : '', g.via === 'parent' ? h('span', { class: 'sr-only' }, ' via the parent issue') : null)),
+      ...goals.map((g) => h('span', {}, 'Goal: ', named(extLink(g.url, g.name)), GOAL_STATE[g.state] ? ` (${GOAL_STATE[g.state]})` : '', g.via === 'parent' ? h('span', { class: 'sr-only' }, ' via the parent work item') : null)),
     ].filter(Boolean);
     return h('div', { class: 'meta small muted' }, ...bits);
   }
@@ -2187,12 +2187,12 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         // Approval receipts (only where an approver is named): the record's own entry for each approval, to read and copy.
         ...(r.receipts?.length ? [h('div', { class: 'receipts' }, h('strong', {}, 'Approval receipts'), ...r.receipts.map((x, i) => h('div', { class: 'past' },
           h('div', {}, `${x.department} · plan version ${x.planVersion} · `, named(shownName(x.approver)), ' · ', tm(x.approvedAt)),
-          h('div', { class: 'muted', 'data-wc': 'skip' }, `Receipt code ${x.recordHash}`),
+          h('div', { class: 'muted', 'data-wc': 'skip' }, `Receipt fingerprint ${x.recordHash}`),
           h('div', { class: 'row' }, h('button', { 'aria-label': `Copy receipt: ${x.department}, plan version ${x.planVersion}`, onclick: copy(r.export.receipts[i], 'Receipt') }, 'Copy receipt')))), h('div', { class: 'muted' }, 'A system record.'))] : []),
         ...(r.evidence.length ? [h('div', { style: 'margin-top:6px' }, h('strong', {}, 'Evidence'), ...r.evidence.map((e) => h('div', {}, `${checkName(e.check)} (${deptName(e.dept)}): `, extLink(e.url, e.url), h('span', { class: 'muted' }, ` · ${shownName(e.addedBy)} · `, tm(e.addedAt)))))] : []),
-        h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { onclick: copy(r.export.markdown, 'Record') }, 'Copy record'), h('button', { onclick: copy(r.export.csv, 'Table') }, 'Copy CSV'), h('span', { class: 'muted' }, 'Export uses world time (UTC)')),
+        h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { onclick: copy(r.export.markdown, 'Record') }, 'Copy record'), h('button', { onclick: copy(r.export.csv, 'Table') }, 'Copy CSV'), h('span', { class: 'muted' }, 'Export uses UTC')),
         area,
-        h('div', { class: 'muted' }, `Record code ${String(p.chain.head ?? '').slice(0, 16)}`));
+        h('div', { class: 'muted' }, `Record fingerprint ${String(p.chain.head ?? '').slice(0, 16)}`));
     };
     S.openRecords = S.openRecords || new Set();
     const chain = p.chain.valid
@@ -2529,7 +2529,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       msFold = drawer(`msfold-${p.proposalId}`, { class: 'small', style: 'margin-top:6px' },
         h('summary', {}, msCount ? `Step target dates (${msCount} set)` : 'Set step target dates (PM)'),
         h('div', { class: 'row', style: 'margin-top:6px;gap:8px' }, ...rows),
-        h('div', { class: 'muted', style: 'margin-top:4px' }, 'Target dates set the team’s rhythm (ahead, on track, behind); each one counts until 18:00 world time (UTC) on its date. A date that was missed stays the one a step is measured against, even if you move it. They do not move the deadline: the whole sign-off has to be done before the release work has to start. After that, a person decides.'),
+        h('div', { class: 'muted', style: 'margin-top:4px' }, 'Target dates set the team’s rhythm (ahead, on track, behind); each one counts until 18:00 UTC on its date. A date that was missed stays the one a step is measured against, even if you move it. They do not move the deadline: every approval has to be given before the release work has to start. After that, a person decides.'),
         h('div', { class: 'row', style: 'margin-top:6px' },
           h('button', { class: 'quiet', disabled: S.busy, onclick: saveMs }, 'Save target dates'),
           msCount ? h('button', { class: 'quiet', disabled: S.busy, onclick: () => act('setStepMilestones', { proposalId: p.proposalId, clear: true }, 'Target dates cleared').then(forget(...msKeys)) }, 'Clear dates') : null));
@@ -3012,14 +3012,14 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       const x = layout.goals.length > 1 ? cx + (i ? 6 : -6 - gw) : cx - gw / 2;
       const stateColor = g.state === 'at risk' ? 'amber' : g.state === 'off track' ? 'red' : g.state === 'on track' || g.state === 'done' ? 'green' : null;
       svg.append(edge(x + gw / 2, 10 + NH, cx, yLaunch, false));
-      svg.append(box(x, 10, gw, stateColor, false, [clip(`Goal: ${g.name}`, Math.floor(gw / 7.5)), [g.state && `goal ${g.state}`, g.due && `target ${g.due}`, g.viaParent && 'via parent issue'].filter(Boolean).join(' · ')], `Company goal: ${g.name}`));
+      svg.append(box(x, 10, gw, stateColor, false, [clip(`Goal: ${g.name}`, Math.floor(gw / 7.5)), [g.state && `goal ${g.state}`, g.due && `target ${g.due}`, g.viaParent && 'via parent work item'].filter(Boolean).join(' · ')], `Company goal: ${g.name}`));
     });
     // The teams below, each linked to the launch.
     const x0 = (W - (n * NW + (n - 1) * GAP)) / 2;
     layout.teams.forEach((t, i) => {
       const x = x0 + i * (NW + GAP);
       svg.append(edge(cx, yLaunch + NH, x + NW / 2, yTeams, t.kind === 'mentioned'));
-      svg.append(box(x, yTeams, NW, t.color, t.kind === 'mentioned', [clip(t.name, 15), t.label], t.kind === 'mentioned' ? `${t.name}: mentioned in a recent comment on this issue, not part of this decision` : `${t.name}: ${t.label}`));
+      svg.append(box(x, yTeams, NW, t.color, t.kind === 'mentioned', [clip(t.name, 15), t.label], t.kind === 'mentioned' ? `${t.name}: mentioned in a recent comment on this work item, not part of this decision` : `${t.name}: ${t.label}`));
     });
     svg.append(box(cx - LW / 2, yLaunch, LW, null, false, [clip(p.title || 'This launch', 34), p.issueKey || ''], null));
     const legend = h('div', { class: 'legend small muted' },
@@ -3028,7 +3028,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       h('span', {}, h('i', { class: 'dot', style: 'background:var(--red)' }), 'Said no'),
       layout.closed ? h('span', {}, h('i', { class: 'dot', style: 'background:var(--gray)' }), 'Closed') : null,
       layout.teams.some((t) => t.kind === 'mentioned') ? h('span', {}, h('i', { class: 'dot', style: 'background:var(--gray)' }), 'Dashed: mentioned in a comment, not added') : null,
-      h('span', {}, 'Goal and comments linked to this issue'));
+      h('span', {}, 'Goal and comments linked to this work item'));
     const waiting = layout.closed ? h('div', { class: 'small', style: 'margin-top:4px' }, h('strong', {}, 'Closed: '), 'this proposal was withdrawn or rejected, so nobody is waiting.')
       : layout.allAgreed ? h('div', { class: 'small', style: 'margin-top:4px' }, h('strong', {}, 'Every team has agreed.'))
       : layout.waitingFor.length ? h('div', { class: 'small', style: 'margin-top:4px' }, h('strong', {}, 'Waiting for: '), layout.waitingFor.join(', ')) : null;
@@ -3544,8 +3544,8 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       h('summary', {}, `Found in comments${others.length ? ` (${others.length})` : ''}`),
       // With only the sample's examples on show, nothing was read or checked, and the text says so.
       h('p', { class: 'small', style: 'margin:0 0 4px' }, sampleOnly
-        ? partyWords('Examples only: these sentences were written for the sample. No comment was read and no quote check ran. On a site with Rovo, an assistant reads this issue\'s comments, quotes the sentence each requirement comes from, and Concordia checks the quote. Nothing counts until that department uses it and sends it.')
-        : partyWords('An assistant read this issue\'s comments and drafted each department\'s requirements, quoting the sentence each comes from. Nothing counts until that department uses it and sends it; each department\'s AI level grows only from what it sends.')),
+        ? partyWords('Examples only: these sentences were written for the sample. No comment was read and no quote check ran. On a site with Rovo, an assistant reads this work item\'s comments, quotes the sentence each requirement comes from, and Concordia checks the quote. Nothing counts until that department uses it and sends it.')
+        : partyWords('An assistant read this work item\'s comments and drafted each department\'s requirements, quoting the sentence each comes from. Nothing counts until that department uses it and sends it; each department\'s AI level grows only from what it sends.')),
       list.some((x) => mine.has(x.dept)) ? h('p', { class: 'small muted', style: 'margin:0 0 4px' }, 'Yours are above your forms under Now.') : null,
       counts, levels.length ? drawer(`ailevels-${p.proposalId}`, {}, h('summary', { class: 'small' }, partyWords('AI level by department, earned from what each one sends')), h('div', { role: 'list', 'aria-label': partyWords('AI level by department') }, ...levels)) : null,
       others.some((x) => x.source === 'sample') ? sampleNote() : null,
@@ -3624,7 +3624,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       b.canRemind
         ? drawer(key, { class: 'remind' }, h('summary', {}, b.noOne ? 'Ask administrators' : `Remind ${whom}${b.question ? ' (question)' : ''}`),
           narrow && b.dept ? h('div', { class: 'small' }, canAct()) : null,
-          h('p', { class: 'small muted', style: 'margin:4px 0' }, 'Posted on the issue only when you send it.'),
+          h('p', { class: 'small muted', style: 'margin:4px 0' }, 'Posted on the work item only when you send it.'),
           b.toSelf ? h('p', { class: 'small', role: 'note', style: 'margin:4px 0' }, 'Sample: this goes to you.') : null, box,
           h('div', { class: 'row', style: 'margin-top:4px' }, h('button', { disabled: S.busy, onclick: () => (text.value.trim() ? act('sendReminder', { proposalId: p.proposalId, dept: to, message: text.value.trim() }, 'Reminder sent').then((r) => { S.blockers.delete(p.proposalId); forget(key)(r); render(); }) : toast('Write the reminder first', true)) }, 'Send reminder')))
         : null,
@@ -3806,7 +3806,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       approvals.length || goals.length || p.outcome?.plan?.override ? drawer(`approved-${p.proposalId}`, {}, h('summary', { class: 'small' }, 'Approvals and goals'),
         p.outcome?.plan?.override ? h('div', { class: 'small' }, 'Approved over the plan by a person.') : null,
         ...approvals.map(([dept, id]) => h('div', { class: 'small' }, `${deptName(dept)}: `, named(who(id)))),
-        ...goals.map((g) => h('div', { class: 'small' }, h('strong', { 'data-wc': 'skip' }, g.name), `: ${goalText(g.atDecision)} → ${g.nowStatus === 'read' ? goalText(g.now) : g.nowStatus === 'not_linked' ? 'not among the goals you can see on this issue' : 'could not be read'}`))) : null);
+        ...goals.map((g) => h('div', { class: 'small' }, h('strong', { 'data-wc': 'skip' }, g.name), `: ${goalText(g.atDecision)} → ${g.nowStatus === 'read' ? goalText(g.now) : g.nowStatus === 'not_linked' ? 'not among the goals you can see on this work item' : 'could not be read'}`))) : null);
     card.resultFold = form;
     card.lifted = lifted;
     card.releasePassed = Boolean(o?.releasePassed);
@@ -3820,7 +3820,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     const list = d.decisions || [];
     if (!list.length) return null;
     return drawer(`before-${id}`, { class: 'card before' }, h('summary', {}, `Decided before (${list.length})`),
-      h('div', { class: 'small muted' }, d.relatedSource === 'jira-issue' ? 'From this issue, its parent and its linked issues, only those you can see.' : 'The parent and linked issues could not be read, so only this issue is listed.'),
+      h('div', { class: 'small muted' }, d.relatedSource === 'jira-issue' ? 'From this work item, its parent and its linked work items, only those you can see.' : 'The parent and linked work items could not be read, so only this work item is listed.'),
       ...list.map((x) => {
         const [rText, rColor] = x.result ? resultWords(x.result) : ['No result recorded', 'gray'];
         const checks = (x.requiredChecks || []).map(checkName);
@@ -4128,7 +4128,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       if (f.earliestIso || f.latestIso) openDrawer(dates);
       submitBtn = h('button', { class: solid, disabled: S.busy, onclick: () => (badDate(from, until) || badPrep() ? null : send('submitReleaseWindow', timing())) }, 'Submit timing');
       box.append(...[h('div', { class: 'form-inline' }, h('div', {}, h('label', {}, 'How soon?'), urg), h('div', {}, h('label', {}, 'Prep hours (optional)'), prep)),
-        drawer(dates, {}, h('summary', { class: 'small' }, 'Dates (optional)'), h('div', { class: 'row' }, h('span', {}, 'Not before ', from), h('span', {}, 'Not after ', until)), h('div', { class: 'small muted' }, 'One date only: open for 90 days. Days are your local time; notices on the issue show world time (UTC).')),
+        drawer(dates, {}, h('summary', { class: 'small' }, 'Dates (optional)'), h('div', { class: 'row' }, h('span', {}, 'Not before ', from), h('span', {}, 'Not after ', until)), h('div', { class: 'small muted' }, 'One date only: open for 90 days. Days are your local time; notices on the work item show UTC.')),
         rationale, autoBox].filter(Boolean));
     } else if (kind === 'required_checks') {
       const want = new Set(String(f.checks || '').split(',').filter(Boolean));
@@ -4262,11 +4262,11 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     const suggest = async () => {
       const r = await working(() => call('getIssueContext', { issueKey: S.board.issueKey }));
       if (r.ok === false) { toast(say(r.error), true); return; }
-      if (r.source !== 'jira-issue') { why.textContent = partyWords('No suggestions are available for this issue. Choose departments yourself.'); return; }
+      if (r.source !== 'jira-issue') { why.textContent = partyWords('No suggestions are available for this work item. Choose departments yourself.'); return; }
       const picked = new Set(r.suggestedDepts.map((d) => d.dept));
       if (!isCourse && (r.suggestedDepts.length >= 2 || picked.size)) { boxes.forEach((l) => { l.firstChild.checked = picked.has(l.firstChild.value); }); syncTiming(); }
       if (!title.value.trim() && r.nodes[0]?.label) title.value = r.nodes[0].label === '[withheld]' ? '' : r.nodes[0].label;
-      why.replaceChildren(r.suggestedDepts.length ? reasons(r.suggestedDepts, 'Suggested from this Jira issue (advice)') : h('div', {}, partyWords('Nothing in this issue points to a particular department.')));
+      why.replaceChildren(r.suggestedDepts.length ? reasons(r.suggestedDepts, 'Suggested from this Jira work item (advice)') : h('div', {}, partyWords('Nothing in this work item points to a particular department.')));
     };
     // Filled in from what the panel already read about this issue (2026-11-09 flow optimisation): the issue's summary as
     // the title and the suggested departments plus your own, so opening a proposal is usually one press. You can change it.
@@ -4276,7 +4276,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       if (label && label !== '[withheld]') title.value = label;
       const picked = new Set([...(ctx.suggestedDepts ?? []).map((d) => d.dept), ...S.board.me.departments]);
       if (!isCourse && picked.size >= 2) boxes.forEach((l) => { l.firstChild.checked = picked.has(l.firstChild.value); });
-      if ((ctx.suggestedDepts ?? []).length) why.replaceChildren(reasons(ctx.suggestedDepts, 'Filled in from this Jira issue (advice)'));
+      if ((ctx.suggestedDepts ?? []).length) why.replaceChildren(reasons(ctx.suggestedDepts, 'Filled in from this Jira work item (advice)'));
     }
     // Your own department's timing can go with the request, so you need not come back for it: only when you tick it.
     const timingDept = S.board.me.departments.find((d) => (c.departments.find((x) => x.key === d)?.can ?? []).includes('release_window'));
@@ -4455,7 +4455,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     const m = routeModel(u, now(), { filter: S.filter, limit: S.allRows ? 100 : ROUTE_LIMIT });
     const recent = (u.recent ?? []).length ? h('div', { class: 'recent', role: 'region', 'aria-label': 'Recently released' }, h('h3', {}, 'Recently released'),
       h('ul', { class: 'small' }, ...u.recent.map((r) => h('li', {}, named(r.issueKey), ' · ', h('span', { 'data-wc': 'skip' }, r.title), ' · ', r.label, ' · ', tm(r.releaseAt, fmtDay(r.releaseAt)))))) : null;
-    if (!m.counts.total) return [h('div', { class: 'card overview' }, h('h2', {}, 'No open releases'), h('p', { class: 'small' }, 'Open one from a Jira issue.'), recent)];
+    if (!m.counts.total) return [h('div', { class: 'card overview' }, h('h2', {}, 'No open releases'), h('p', { class: 'small' }, 'Open one from a Jira work item.'), recent)];
     const stat = (key, label, n) => h('button', { class: 'stat', 'aria-pressed': S.filter === key, onclick: () => { S.filter = S.filter === key ? 'all' : key; render(); } }, h('span', {}, label), h('b', {}, String(n)));
     const departments = [...(S.board.config.departments ?? []).map((x) => x.key).filter((k) => m.departments.includes(k)), ...m.departments.filter((k) => !S.board.config.departments.some((x) => x.key === k))];
     const axis = h('div', { class: 'route axis small muted' }, h('span', { class: 'rt' }),
@@ -4709,7 +4709,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         h('div', { class: 'lg-days', role: 'img', 'aria-label': `${name}, next 14 days: ${says}` }, ...cells));
     };
     return h('div', { class: 'card leavegrid', role: 'region', 'aria-label': 'People and leave' },
-      h('div', { class: 'lg-top' }, h('h2', {}, 'People and leave'), h('span', { class: 'small muted' }, 'Next 14 days · world-time dates')),
+      h('div', { class: 'lg-top' }, h('h2', {}, 'People and leave'), h('span', { class: 'small muted' }, 'Next 14 days · UTC dates')),
       h('div', { class: 'lg-row lg-headrow' }, h('span', {}), h('span', { class: 'small muted lg-who' }, 'Person and step'), head),
       h('ul', { class: 'lg-rows' }, ...rows.map(line)),
       h('ul', { class: 'lg-key small muted' },
@@ -4749,7 +4749,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       leavable.length > 1 ? h('label', { class: 'small lf-field' }, 'For ', row) : null,
       h('div', { class: 'lf-dates' }, h('label', { class: 'small lf-field' }, 'First day ', from), h('label', { class: 'small lf-field' }, 'Last day ', to)),
       // Leave is compared by the UTC date; near midnight that is not the reader's own "today" (2026-12-04).
-      h('p', { class: 'small muted' }, `Leave days use world-time (UTC) dates, which can differ from your local date. Today in world time is ${new Date(now()).toISOString().slice(0, 10)}.`),
+      h('p', { class: 'small muted' }, `Leave days are UTC (Coordinated Universal Time) dates, which can differ from your local date. Today in UTC is ${new Date(now()).toISOString().slice(0, 10)}.`),
       h('div', { class: 'row' },
         h('button', { class: 'quiet', disabled: S.busy, onclick: note }, 'Note leave'),
         h('button', { class: 'quiet', disabled: S.busy, onclick: () => act('setRoleDuty', { role: picked(), clear: true }, 'Saved: no leave is set for this role') }, 'Remove leave')));
@@ -4800,7 +4800,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
         approver.el, h('div', { class: 'row', style: 'margin-top:6px' }, approverDept, h('button', { disabled: S.busy, onclick: withPerson(approver, (id) => act('addApprover', { accountId: id, dept: approverDept.value }, 'Approver added')) }, 'Add approver'))),
       clockCard(), delegateCard(me),
       teamAssignCard(me),
-      drawer('demo', { class: 'card' }, h('summary', {}, 'Try it alone (demo mode)'), h('p', { class: 'small' }, courseTeam() ? 'See each role’s cards on your own. Signing every step alone works only on a sample: take all roles, then press Try sample on an issue with no request. Any other request needs a different person per role.' : 'Take every department to walk through an approval alone.'),
+      drawer('demo', { class: 'card' }, h('summary', {}, 'Try it alone (demo mode)'), h('p', { class: 'small' }, courseTeam() ? 'See each role’s cards on your own. Signing every step alone works only on a sample: take all roles, then press Try sample on a work item with no request. Any other request needs a different person per role.' : 'Take every department to walk through an approval alone.'),
         h('button', { disabled: S.busy, onclick: () => twice('all', courseTeam() ? 'This gives you every role.' : 'This makes you hold every department.', () => act('assignMeAll', {}, courseTeam() ? 'You now have every role' : 'You now hold every department')) }, S.armed === 'all' ? 'Confirm' : courseTeam() ? 'Take all roles' : 'Take all departments'),
         (me.departments?.length ?? 0) > 1 ? [' ', h('button', { class: 'quiet', disabled: S.busy, onclick: () => twice('leave-all', 'This removes every role you hold.', () => act('leaveAllRoles', {}, courseTeam() ? 'You no longer hold a role' : 'You no longer hold a department')) }, S.armed === 'leave-all' ? 'Confirm' : 'Remove all my roles')] : null),
       drawer('watchers', { class: 'card' }, h('summary', {}, 'Release watchers'), h('p', { class: 'small' }, courseTeam() ? `People listed here can see every release but cannot change it. ${deptName('pm_review')} and ${deptName('director')} already see every release.` : 'Read-only on every release. The Support and Marketing teams are watchers by default.'),
@@ -4844,7 +4844,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       : u.error ? h('p', { class: 'small bad' }, u.error)
         : !u.available ? h('p', { class: 'small muted' }, 'No count is available right now.')
           : h('div', { class: 'small' },
-            h('p', {}, `Month ${u.month} (world time)${u.since ? `, counted since ${u.since.slice(0, 10)}` : ''}.`),
+            h('p', {}, `Month ${u.month} (UTC)${u.since ? `, counted since ${u.since.slice(0, 10)}` : ''}.`),
             h('p', {}, `Panel board loads: ${n(u.boardLoads)}`),
             h('p', {}, `Database queries: ${share(u.queries, u.free.queries)}`),
             h('p', {}, `Query time: ${share(Math.round(u.querySeconds / 6) / 10, u.free.querySeconds / 60, ' minutes')}`),
@@ -4959,7 +4959,7 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     if (S.error) panel.append(h('div', { class: 'banner error', role: 'alert' }, `${say(S.error)}${S.error.hint && S.error.code === 'E_BRIDGE' ? ` — ${S.error.hint}` : ''} `, h('button', { disabled: S.busy, onclick: () => refresh(true) }, 'Retry')));
     // The sample is made in several calls and the page may reload between them: no half-made form is ever offered.
     else if (S.sampling) panel.append(h('div', { class: 'card', role: 'status' }, h('p', {}, courseTeam() ? 'Preparing the sample… about 40 seconds on a live site.' : 'Preparing the sample… this can take a few seconds.'), S.sampleStep ? h('p', { class: 'small muted' }, S.sampleStep) : null));
-    else if (!S.board) panel.append(h('p', { class: 'muted' }, 'Reading this issue…'));
+    else if (!S.board) panel.append(h('p', { class: 'muted' }, 'Reading this work item…'));
     else panel.append(...(S.tab === 'board' ? boardView() : S.tab === 'upcoming' ? upcomingView() : accessView()).filter(Boolean));
     app.append(panel);
     nameControls(app);
