@@ -181,6 +181,36 @@ else {
   await service.clearDelegate({ accountId: 'adm', via: 'test', channel: 'ui' }, { accountId: 'pat' });
   assert.equal(notified.length, before, 'browse-only user without ADD_COMMENTS cannot trigger Jira turn notifications via leave/delegation');
   ok('setRoleDuty, setDelegate and clearDelegate skip Jira notifications when caller lacks ADD_COMMENTS');
+
+  // 10. hourly sweeper delivers deferred turn notifications once skipped for a caller without ADD_COMMENTS
+  await service.sweepTimeouts();
+  assert.ok(notified.length > before, 'hourly sweeper flushes deferred turn notification');
+  const afterFlush = notified.length;
+  await service.sweepTimeouts();
+  assert.equal(notified.length, afterFlush, 'subsequent sweep does not re-send already flushed turn notification');
+  ok('hourly sweeper flushes deferred turn notifications once and clears pendingRedispatch');
+}
+
+// 11. createJiraIssueAccess fails closed without calling Jira or poisoning cache when asked about another account
+{
+  const { createJiraIssueAccess } = await import('../src/adapters/issueAccess.js');
+  const { CALLER } = await import('../src/core/service/shared.js');
+  let calls = 0;
+  const access = createJiraIssueAccess({
+    request: async () => {
+      calls += 1;
+      return { status: 200, json: async () => ({ permissions: { BROWSE_PROJECTS: { havePermission: true }, ADD_COMMENTS: { havePermission: true } } }) };
+    },
+  });
+  const foreign = await CALLER.run({ accountId: 'alice' }, () => access.check('bob', 'VID-1'));
+  assert.equal(foreign.browse, false, 'checking another account inside alice invocation fails closed');
+  assert.equal(foreign.comment, false);
+  assert.equal(calls, 0, 'asUser() is never called for another account');
+  // Calling as bob later still reaches Jira cleanly (not poisoned by alice)
+  const own = await CALLER.run({ accountId: 'bob' }, () => access.check('bob', 'VID-1'));
+  assert.equal(own.browse, true);
+  assert.equal(calls, 1);
+  ok('createJiraIssueAccess refuses cross-account checks without calling Jira or poisoning cache');
 }
 
 console.log('PASS security.regressions.test.js');

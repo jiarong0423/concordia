@@ -4,7 +4,7 @@ A course video passes through five roles before it goes out. Concordia puts that
 
 To see Jira itself refuse to close an issue while sign-offs are missing, go to section 1a.
 
-The installation link installs production `3.17.0` (five Rovo agents, 34 MCP tools, AI-chaired meetings, automatic panel display on new work items).
+The installation link installs production `3.18.0` (five Rovo agents, 34 MCP tools, AI-chaired meetings, automatic panel display on new work items).
 
 Section 1 needs one person. On a live Jira site each button click can take a few seconds—wait for each result before clicking again. The six-step quick path in the root README is even shorter.
 

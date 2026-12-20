@@ -116,6 +116,7 @@ export class Planning {
     if (change != null && (await this._hot.get(HOT_KEYS.idle)) === change) return { escalated: 0, scopeExpired: 0, healed: 0, failed: 0, skipped: true };
     await this._repo.prunePresence?.(now - 86_400_000).catch((e) => console.error(`ERROR presence cleanup failed: ${e?.message ?? e}`));
     await this._rerouteTurns(); // the PM's leave may have started or ended today
+    await this._flushPendingRedispatches(); // deliver turn notifications deferred when a caller lacked Jira ADD_COMMENTS
     let escalated = 0;
     let healed = 0;
     let failed = 0;

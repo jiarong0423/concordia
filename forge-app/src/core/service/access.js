@@ -424,7 +424,9 @@ export class Access {
     // An answer is about the question it names: that question's request is checked, whatever else was sent.
     let proposalId = typeof raw?.proposalId === 'string' && tool !== 'answer_request' ? raw.proposalId.trim() : null;
     if (!proposalId && typeof raw?.requestId === 'string' && this._issueAccess !== allowAllIssueAccess) proposalId = (await this._repo.getRequest?.(raw.requestId.trim()))?.proposalId ?? null; // answers name a request, not a proposal
-    if (!proposalId || !caller?.accountId || caller.accountId === SYSTEM.accountId || this._issueAccess === allowAllIssueAccess) return;
+    // The built-in AI delegate (channel === 'auto', internal to autoChair.js) runs during another caller's invocation;
+    // the absent member already passed _gateIssueOf when submitting their handover in sendMyAssistant.
+    if (!proposalId || !caller?.accountId || caller.accountId === SYSTEM.accountId || (caller.channel === 'auto' && tool === 'speak_in_meeting') || this._issueAccess === allowAllIssueAccess) return;
     this._issueOf ??= new Map();
     let issueKey = this._issueOf.get(proposalId);
     const remembered = Boolean(issueKey);
