@@ -1,22 +1,21 @@
 # Concordia
 
-**AI checks the work. People sign it.**
+**Multi-step Jira approvals that keep moving: fixed sign-off order, an automatic PM leave deputy, AI-chaired meetings, and per-role MCP assistants that check the work while people sign.**
 
-Concordia is a Forge app for Jira Cloud. A release passes five sign-offs in a fixed order, on the Jira issue. Beside each signer an assistant can take a seat over Atlassian MCP: it checks that the step is ready (version set, evidence attached, no question open) and drafts the approval. Only the person can give it. When the PM is on leave, a named deputy signs the PM's steps, and the hash-chained record says who signed for whom.
+Concordia is a Forge app for Jira Cloud for any release that needs several people to sign in order. It ships set up for a five-step course video release, with a general seven-department profile chosen at deploy time. Assistants check and draft over Atlassian MCP; only people approve.
 
 | | |
 |---|---|
-| **Demo video** | [Watch the 3:29 demo on YouTube](https://youtu.be/vmQ1NgGrdOg) |
-| **Install link** (Jira Cloud) | [Install Concordia][install] (requires a Jira Cloud site and an organization administrator) |
-| **Category** | Apps for Business Teams · **Bonus prize:** Best app with Atlassian MCP *(also ships 5 Rovo agents + 6 Teamwork Graph read scopes)* |
-
-`154 test scripts` · `500 fuzz histories (0 rules broken)` · `103,013 attack calls (seeds 1..400, 0 rules broken)` · `34 MCP tools` · `5 Rovo agents` · `AI-chaired meetings` · `SHA-256 Forge SQL`
+| **Demo video** | [Watch the 3:50 demo on YouTube](https://youtu.be/SlU-N_MZObY) |
+| **Install link** (Jira Cloud) | [Install Concordia][install] (needs a Jira Cloud site and an organization administrator) |
+| **Category** | Apps for Business Teams · **Bonus prize:** Best app with Atlassian MCP |
+| **Try locally (30 seconds)** | `cd forge-app && npm ci && npm run preview` (Node 22.13+) |
 
 ## Why Concordia Stands Out
 
-- **Eliminates PM leave bottlenecks:** When the PM notes leave, both PM steps route automatically to the pre-named deputy with zero ticket reassignment—cutting a 3-day stalled release (**73h, 2/5 signed**) down to **10 hours**.
+- **Eliminates PM leave bottlenecks:** When the PM notes leave, both PM steps route automatically to the pre-named deputy with zero ticket reassignment—cutting a simulated 3-day PM absence (**73h, 2/5 signed**) down to **10 hours** (`npm run away`).
 - **AI checks, humans sign:** Every role seats an **Atlassian MCP assistant** (34 tools, zero API keys, open-source MIT `SKILL.md`) that checks prerequisites privately and drafts approvals—while only humans can press **Confirm approval**.
-- **AI-chaired meetings inside Jira:** Resolve disagreements before signing with timed rounds, MCP assistant handovers, and an AI Chair (Rovo or Forge LLM capped at US\$2/day) with **zero vote**—only the human convener sets the direction.
+- **AI-chaired meetings inside Jira:** Resolve disagreements before signing with timed rounds, MCP assistant handovers, and an AI Chair (Rovo first when available, with Forge LLM fallback capped at US\$2/day—live-verified on production via Forge LLM) with **zero vote**—only the human convener sets the direction.
 - **5 Rovo agents + Teamwork Graph:** Five `rovo:agent` modules share one `rovo:skill`, backed by 6 read-only Teamwork Graph scopes pulling linked Goals, Teams, and comments directly into deterministic scheduling.
 - **Deterministic guardrails, not a prompt wrapper:** Zero external network egress (**Runs on Atlassian** eligible), SHA-256 hash-chained Forge SQL audit log, **154 tests**, **500 randomized histories (12,312 refused or draft-only calls)**, and **103,013 adversarial calls across 112/112 entry points (`node --no-warnings scripts/fuzz-attack.mjs 400 1`)—0 rules broken**.
 
@@ -205,6 +204,8 @@ An assistant's seat label and a file label are text a person or agent types; the
 </details>
 
 ## Try to break the sign-off rules
+
+`154 test scripts` · `500 fuzz histories (0 rules broken)` · `103,013 attack calls (seeds 1..400, 0 rules broken)` · `34 MCP tools` · `5 Rovo agents` · `AI-chaired meetings` · `SHA-256 Forge SQL`
 
 ```bash
 cd forge-app && npm ci && npm run fuzz:course
