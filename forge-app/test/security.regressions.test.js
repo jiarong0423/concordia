@@ -139,4 +139,13 @@ else {
   ok('the sign-in helper removes the whole token, any 12+ character piece of it, and token-shaped text');
 }
 
+// 8. meeting and ready-for-review calls that post Jira comments require Jira ADD_COMMENTS permission
+{
+  const { COMMENTING_TOOLS } = await import('../src/core/service/access.js');
+  for (const tool of ['open_meeting', 'close_meeting', 'ready_for_review']) {
+    assert.ok(COMMENTING_TOOLS.has(tool), `${tool} posts to Jira and must require ADD_COMMENTS in COMMENTING_TOOLS`);
+  }
+  ok('open_meeting, close_meeting and ready_for_review require Jira ADD_COMMENTS permission');
+}
+
 console.log('PASS security.regressions.test.js');

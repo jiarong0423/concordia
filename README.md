@@ -47,7 +47,7 @@ Open http://localhost:5177 (Node 22.13+). It runs the same panel and server code
 
 ## Judge it yourself (Jira Cloud)
 
-**Prerequisites:** a Jira Cloud site and an **organization administrator** to approve the Teamwork Graph read scopes on install. Once installed (production `3.15.0`), the Concordia panel appears automatically on every new work item (`concordia-panel-on-create`). One site administrator can walk the full flow with **Try sample**—no Rovo or MCP setup required.
+**Prerequisites:** a Jira Cloud site and an **organization administrator** to approve the Teamwork Graph read scopes on install. Once installed (production `3.16.0`), the Concordia panel appears automatically on every new work item (`concordia-panel-on-create`). One site administrator can walk the full flow with **Try sample**—no Rovo or MCP setup required.
 
 | Step | Do | You see |
 |---|---|---|

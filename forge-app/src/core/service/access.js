@@ -22,7 +22,7 @@ export const slotValue = (raw) => {
 /** Tools whose effect includes Concordia posting on the Jira issue (comment or @mention notification). */
 // Every call that can end in Concordia posting on the issue: questions, evidence, scope, and the submissions and sign-offs that
 // trigger the plan comment, the @mentions and the decision comment.
-export const COMMENTING_TOOLS = new Set(['ask_department', 'answer_request', 'attach_evidence', 'request_escalation', 'withdraw_proposal', 'propose_scope', 'ack_scope', 'submit_constraints', 'submit_release_window', 'submit_required_checks', 'submit_review_requirement', 'submit_draft', 'sign_off', 'draft_signoff', 'resolve_escalation', 'send_reminder', 'keep_requirements', 'set_deliverable_version', 'reschedule_earlier']);
+export const COMMENTING_TOOLS = new Set(['ask_department', 'answer_request', 'attach_evidence', 'request_escalation', 'withdraw_proposal', 'propose_scope', 'ack_scope', 'submit_constraints', 'submit_release_window', 'submit_required_checks', 'submit_review_requirement', 'submit_draft', 'sign_off', 'draft_signoff', 'resolve_escalation', 'send_reminder', 'keep_requirements', 'set_deliverable_version', 'reschedule_earlier', 'open_meeting', 'close_meeting', 'ready_for_review']);
 
 export class Access {
   /** Something only a person in the Concordia panel may do: a call from an agent, the API or the system is refused. */
