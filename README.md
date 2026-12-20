@@ -6,7 +6,7 @@ Concordia is a Forge app for Jira Cloud. A release passes five sign-offs in a fi
 
 | | |
 |---|---|
-| **Demo video** | [Watch the 3:29 demo on YouTube](https://youtu.be/oLIbssjQDZs) |
+| **Demo video** | [Watch the 3:29 demo on YouTube](https://youtu.be/vmQ1NgGrdOg) |
 | **Install link** (Jira Cloud) | [Install Concordia][install] (requires a Jira Cloud site and an organization administrator) |
 | **Category** | Apps for Business Teams · **Bonus prize:** Best app with Atlassian MCP *(also ships 5 Rovo agents + 6 Teamwork Graph read scopes)* |
 
