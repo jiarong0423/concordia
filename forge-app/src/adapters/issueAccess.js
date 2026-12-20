@@ -5,8 +5,6 @@
  */
 const ALLOW_ALL = Object.freeze({ browse: true, comment: true, create: true, assign: true });
 
-import { CALLER } from '../core/service/shared.js';
-
 /** Test and preview default: every issue is visible. Production uses createJiraIssueAccess(). */
 export const allowAllIssueAccess = { check: async () => ALLOW_ALL };
 
@@ -18,10 +16,6 @@ export function createJiraIssueAccess({ ttlMs = 60_000, clock = Date.now, reques
   });
   return {
     async check(accountId, issueKey) {
-      // `asUser()` always asks Jira about the current invocation's caller, never another account.
-      // Refuse (fail closed, without calling Jira or caching) if asked about someone else.
-      const active = CALLER.getStore()?.accountId;
-      if (active && active !== accountId) return { browse: false, comment: false, create: false, assign: false };
       const key = `${accountId}|${issueKey}`;
       const hit = cache.get(key);
       if (hit && clock() - hit.at < ttlMs) return hit.value;

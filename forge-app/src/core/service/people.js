@@ -732,39 +732,13 @@ export class People {
         if (!dept || !depts.includes(dept)) continue;
         if (actor && actor !== 'system') {
           const perm = await this._issueAccess.check(actor, p.issueKey).catch(() => null);
-          if (!perm?.browse || !perm?.comment) {
-            const cur = turnFor(await this._repo.getSetting(turnKey(p.id)).catch(() => null), dept, arb.id);
-            if (cur && !cur.pendingRedispatch) await this._repo.setSetting(turnKey(p.id), { ...cur, pendingRedispatch: true }, 'system', this._clock());
-            continue;
-          }
+          if (!perm?.browse || !perm?.comment) continue;
         }
         await this._dispatchTurn(p, cfg, dept, arb.id);
       }
     } catch (e) {
       console.error(`ERROR telling new role holders failed: ${e?.message ?? e}`);
     }
-  }
-
-  /** Hourly sweeper: deliver turn notifications that were deferred when a caller lacked Jira ADD_COMMENTS. Never throws. */
-  async _flushPendingRedispatches() {
-    let sent = 0;
-    try {
-      this._deptCache.clear();
-      for (const p of this._capped(await this._repo.listProposalsByState([States.PENDING_SIGNOFF]), 'flushing deferred turn notifications')) {
-        const cfg = await this._repo.getSetting(signoffChainKey(p.id));
-        if (!cfg?.sequential || cfg.rework) continue;
-        const arb = await this._repo.getLatestArbitration(p.id);
-        const dept = await this._waitingStep(cfg, arb);
-        if (!dept) continue;
-        const cur = turnFor(await this._repo.getSetting(turnKey(p.id)).catch(() => null), dept, arb.id);
-        if (!cur?.pendingRedispatch) continue;
-        await this._dispatchTurn(p, cfg, dept, arb.id);
-        sent += 1;
-      }
-    } catch (e) {
-      console.error(`ERROR flushing deferred turn notifications failed: ${e?.message ?? e}`);
-    }
-    return sent;
   }
 
   /** The Jira reporter and assignee of an issue (the people who make the video). Empty when Jira cannot say. */
