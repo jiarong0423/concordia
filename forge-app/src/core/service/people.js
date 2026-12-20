@@ -9,7 +9,7 @@ import { ConcordiaError, Codes } from '../errors.js';
 import { States, OPEN_STATES } from '../stateMachine.js';
 import { admitFreeText } from '../admission.js';
 import * as S from '../schema.js';
-import { asText, MAX_NOTIFY, SYSTEM, iso, ERASED, partyWords, MAX_PER_DEPT, flagOn, LEAVE_DATE, DUTY_PREFIX, transitionStates, MINUTE, DEPUTY_KEY, NOT_A_PERSON } from './shared.js';
+import { asText, MAX_NOTIFY, SYSTEM, CALLER, iso, ERASED, partyWords, MAX_PER_DEPT, flagOn, LEAVE_DATE, DUTY_PREFIX, transitionStates, MINUTE, DEPUTY_KEY, NOT_A_PERSON } from './shared.js';
 
 /** A record left by the other team setup can still be removed (it could not be: the key is not one of this team's). */
 export const removableRoles = (reg) => [...new Set([...reg.keys, ...DEFAULT_DEPARTMENTS.map((d) => d.key), ...COURSE_TEAM_DEPARTMENTS.map((d) => d.key)])];
@@ -705,6 +705,11 @@ export class People {
         if (!dept || !this._policy.coordinators.includes(dept)) continue;
         const turn = turnFor(await this._repo.getSetting(turnKey(p.id)), dept, arb.id);
         if (!turn || (turn.covering ?? null) === (covering.get(dept)?.accountId ?? null)) continue;
+        const actor = CALLER.getStore()?.accountId;
+        if (actor && actor !== 'system') {
+          const perm = await this._issueAccess.check(actor, p.issueKey).catch(() => null);
+          if (!perm?.browse || !perm?.comment) continue;
+        }
         await this._dispatchTurn(p, cfg, dept, arb.id);
         moved += 1;
       }
@@ -718,12 +723,17 @@ export class People {
   async _redispatchTurns(depts) {
     try {
       this._deptCache.clear();
+      const actor = CALLER.getStore()?.accountId;
       for (const p of this._capped(await this._repo.listProposalsByState([States.PENDING_SIGNOFF]), 'telling new role holders')) {
         const cfg = await this._repo.getSetting(signoffChainKey(p.id));
         if (!cfg?.sequential || cfg.rework) continue;
         const arb = await this._repo.getLatestArbitration(p.id);
         const dept = await this._waitingStep(cfg, arb);
         if (!dept || !depts.includes(dept)) continue;
+        if (actor && actor !== 'system') {
+          const perm = await this._issueAccess.check(actor, p.issueKey).catch(() => null);
+          if (!perm?.browse || !perm?.comment) continue;
+        }
         await this._dispatchTurn(p, cfg, dept, arb.id);
       }
     } catch (e) {

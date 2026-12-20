@@ -18,7 +18,7 @@ Concordia is a Forge app for Jira Cloud. A release passes five sign-offs in a fi
 - **AI checks, humans sign:** Every role seats an **Atlassian MCP assistant** (34 tools, zero API keys, open-source MIT `SKILL.md`) that checks prerequisites privately and drafts approvals—while only humans can press **Confirm approval**.
 - **AI-chaired meetings inside Jira:** Resolve disagreements before signing with timed rounds, MCP assistant handovers, and an AI Chair (Rovo or Forge LLM capped at US\$2/day) with **zero vote**—only the human convener sets the direction.
 - **5 Rovo agents + Teamwork Graph:** Five `rovo:agent` modules share one `rovo:skill`, backed by 6 read-only Teamwork Graph scopes pulling linked Goals, Teams, and comments directly into deterministic scheduling.
-- **Deterministic guardrails, not a prompt wrapper:** Zero external network egress (**Runs on Atlassian** eligible), SHA-256 hash-chained Forge SQL audit log, **154 tests**, **500 randomized histories (12,312 illegal presses refused)**, and **103,013 adversarial calls across 112/112 entry points (`node --no-warnings scripts/fuzz-attack.mjs 400 1`)—0 rules broken**.
+- **Deterministic guardrails, not a prompt wrapper:** Zero external network egress (**Runs on Atlassian** eligible), SHA-256 hash-chained Forge SQL audit log, **154 tests**, **500 randomized histories (12,312 refused or draft-only calls)**, and **103,013 adversarial calls across 112/112 entry points (`node --no-warnings scripts/fuzz-attack.mjs 400 1`)—0 rules broken**.
 
 ## Why Concordia
 
@@ -47,7 +47,7 @@ Open http://localhost:5177 (Node 22.13+). It runs the same panel and server code
 
 ## Judge it yourself (Jira Cloud)
 
-**Prerequisites:** a Jira Cloud site and an **organization administrator** to approve the Teamwork Graph read scopes on install. Once installed (production `3.16.0`), the Concordia panel appears automatically on every new work item (`concordia-panel-on-create`). One site administrator can walk the full flow with **Try sample**—no Rovo or MCP setup required.
+**Prerequisites:** a Jira Cloud site and an **organization administrator** to approve the Teamwork Graph read scopes on install. Once installed (production `3.17.0`), the Concordia panel appears automatically on every new work item (`concordia-panel-on-create`). One site administrator can walk the full flow with **Try sample**—no Rovo or MCP setup required.
 
 | Step | Do | You see |
 |---|---|---|
@@ -211,7 +211,7 @@ cd forge-app && npm ci && npm run fuzz:course
 node --no-warnings scripts/fuzz-attack.mjs 400 1
 ```
 
-`npm run fuzz:course` runs in ~30 seconds locally with no Jira site needed. It executes **500 randomized five-step histories** (out-of-turn sign-offs, dual-role attempts, leave transitions, send-backs, file version changes) and **50 concurrent burst runs** (up to 24 rounds × 60 simultaneous calls on a local SQL stand-in), verified by an independent rule checker: **2,528 approvals stored**, **12,312 illegal presses refused**, **1,004 send-backs**, and **over 37,000 concurrent calls blocked** (exact count varies slightly with async scheduling) with **0 rules broken**. The deterministic attack suite (`node --no-warnings scripts/fuzz-attack.mjs 400 1`) fires **103,013 adversarial calls across 112/112 entry points** with **0 rules broken**.
+`npm run fuzz:course` runs in ~30 seconds locally with no Jira site needed. It executes **500 randomized five-step histories** (out-of-turn sign-offs, dual-role attempts, leave transitions, send-backs, file version changes) and **50 concurrent burst runs** (up to 24 rounds × 60 simultaneous calls on a local SQL stand-in), verified by an independent rule checker: **2,528 approvals stored**, **12,312 refused or draft-only calls**, **1,004 send-backs**, and **over 37,000 non-approving concurrent calls** (exact count varies slightly with async scheduling) with **0 rules broken**. The deterministic attack suite (`node --no-warnings scripts/fuzz-attack.mjs 400 1`) runs locally and fires **103,013 adversarial calls across 112/112 entry points** with **0 rules broken**.
 
 To reproduce the PM absence simulation (`cd forge-app && npm run away`, <1 second): four people sign five steps (each 2 hours after their turn starts) in **10 hours**. Without a deputy, a 2-day PM absence takes **54 hours** and a 3-day absence runs out of time at **73 hours** with only **2 of 5** signed. With a named PM deputy, both stay **10 hours**. All figures are asserted in `npm test` (154 test scripts, passing on Node 22 CI).
 
@@ -232,7 +232,7 @@ Built for Atlassian Codegeist 2026 (Apps for Business Teams). Licence: MIT, see 
 - **Automatic PM leave cover:** verified live (PM notes leave, steps 2 and 3 route automatically to the pre-named deputy, one-role-per-person guard blocks step-1 signer from stepping into step 2, deputy signs steps 2 and 3 marked *Signed as the PM's deputy*).
 - **AI-chaired meetings & Atlassian MCP (34 tools):** verified live (meeting open & invites, AI Chair agenda proposal and round summary with zero vote, convener **Set the direction** write-back, MCP assistant speaking from a handover labeled *Their assistant*, MCP assistant checking & drafting step 2 confirmed by a human in the panel, light & dark Jira themes).
 - **5 Rovo agents & Teamwork Graph:** each of the five Rovo agents answered single questions live on a Rovo-enabled development site (the Coordination agent read a sample request; the three other course agents answered single questions on an open request; the Chair agent answered on dev `8.1.0`/`8.10.0`, and the AI Chair ran live on production Jira meetings; full multi-turn Rovo chat conversations have not been live-tested). Teamwork Graph goal target-date planning and team-to-department assignment were verified live on a development site and covered by automated tests.
-- **Automated test suite:** 154 test scripts (`npm test`), UI build check (`npm run verify:ui-build`), randomized + concurrent fuzzing (`npm run fuzz:course`), and deterministic attack fuzzing (`node --no-warnings scripts/fuzz-attack.mjs 400 1`) pass on Node 22 CI; both Jira workflow validators are verified by automated tests.
+- **Automated test suite:** 154 test scripts (`npm test`), UI build check (`npm run verify:ui-build`), and randomized + concurrent fuzzing (`npm run fuzz:course`) pass on Node 22 CI; deterministic attack fuzzing (`node --no-warnings scripts/fuzz-attack.mjs 400 1`) passes locally; both Jira workflow validators are verified by automated tests.
 
 <details>
 <summary>Live verification log (appendix)</summary>

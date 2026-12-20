@@ -148,4 +148,39 @@ else {
   ok('open_meeting, close_meeting and ready_for_review require Jira ADD_COMMENTS permission');
 }
 
+// 9. setRoleDuty / setDelegate / clearDelegate never post Jira turn comments when caller lacks ADD_COMMENTS
+{
+  const notified = [];
+  const members = new Map([['adm', new Set(['pm_review', 'pm_final'])], ['pat', new Set(['pm_review', 'pm_final'])], ['robin', new Set(['peer_fa'])], ['alex', new Set(['director'])], ['morgan', new Set(['manager_two'])]]);
+  const profile = (await import('../src/core/profiles.js')).teamProfile('course');
+  let allowAdmComment = true;
+  const service = new ConcordiaService({
+    repo: new MemoryRepo(),
+    directory: { deptsOf: async (a) => members.get(a) ?? new Set(), isDecider: async () => false, isAdmin: async (a) => a === 'adm', accountExists: async () => true, membersOf: async (d) => [...members.entries()].filter(([, s]) => s.has(d)).map(([a]) => a) },
+    arbiter: new JsArbiter(),
+    jira: { comment: async () => {}, onCommitted: async () => {}, onEscalated: async () => {}, notify: async (key, to) => notified.push([key, to]) },
+    issueAccess: { check: async (a) => ({ browse: true, comment: a === 'adm' ? allowAdmComment : a !== 'pat' }) },
+    config: { ...profile.config, departments: profile.departments },
+  });
+  const p = await service.createProposal({ accountId: 'adm', via: 'test', channel: 'ui' }, { issueKey: 'VID-99', title: 'Leave test', requiredDepts: 'peer_fa,pm_review,pm_final,director,manager_two', sequential: true });
+  await service.setPmDeputy({ accountId: 'adm', via: 'test', channel: 'ui' }, { accountId: 'alex' });
+  const r1 = await service.submitTyped('submit_required_checks', { accountId: 'robin', via: 'test', channel: 'ui' }, { proposalId: p.proposalId, dept: 'peer_fa', expectedVersion: p.version, checks: 'content_review' });
+  const r2 = await service.submitTyped('submit_release_window', { accountId: 'adm', via: 'test', channel: 'ui' }, { proposalId: p.proposalId, dept: 'pm_review', expectedVersion: r1.version, earliestIso: '2026-12-21T00:00:00Z', latestIso: '2026-12-28T00:00:00Z' });
+  const r3 = await service.submitTyped('submit_required_checks', { accountId: 'adm', via: 'test', channel: 'ui' }, { proposalId: p.proposalId, dept: 'pm_final', expectedVersion: r2.version, checks: 'final_cut_review' });
+  const r4 = await service.submitTyped('submit_review_requirement', { accountId: 'alex', via: 'test', channel: 'ui' }, { proposalId: p.proposalId, dept: 'director', expectedVersion: r3.version, minReviewHours: 2 });
+  const r5 = await service.submitTyped('submit_review_requirement', { accountId: 'morgan', via: 'test', channel: 'ui' }, { proposalId: p.proposalId, dept: 'manager_two', expectedVersion: r4.version, minReviewHours: 2 });
+  const st5 = await service.getArbitrationStatus({ accountId: 'adm', via: 'test', channel: 'ui' }, { proposalId: p.proposalId });
+  const ver = await service.setDeliverableVersion({ accountId: 'adm', via: 'test', channel: 'ui' }, { proposalId: p.proposalId, label: 'v1' });
+  await service.signOff({ accountId: 'robin', via: 'test', channel: 'ui' }, { proposalId: p.proposalId, solutionId: r5.arbitration.chosen.id, dept: 'peer_fa', decision: 'ack', expectedVersion: ver.version ?? st5.version });
+  const before = notified.length;
+  const today = new Date().toISOString().slice(0, 10);
+  await service.setRoleDuty({ accountId: 'pat', via: 'test', channel: 'ui' }, { role: 'pm_review', from: today, to: today });
+  await service.setRoleDuty({ accountId: 'pat', via: 'test', channel: 'ui' }, { role: 'pm_review', clear: true });
+  allowAdmComment = false;
+  await service.setDelegate({ accountId: 'adm', via: 'test', channel: 'ui' }, { fromAccountId: 'pat', toAccountId: 'alex', hours: 24 });
+  await service.clearDelegate({ accountId: 'adm', via: 'test', channel: 'ui' }, { accountId: 'pat' });
+  assert.equal(notified.length, before, 'browse-only user without ADD_COMMENTS cannot trigger Jira turn notifications via leave/delegation');
+  ok('setRoleDuty, setDelegate and clearDelegate skip Jira notifications when caller lacks ADD_COMMENTS');
+}
+
 console.log('PASS security.regressions.test.js');
