@@ -1252,7 +1252,7 @@ claim('assign-team', async () => {
 
 claim('live-testing', () => {
   saidText('The Forge SQL storage (every live check ran on it, and its migrations run on each install or upgrade) and the MCP connection were exercised on a development site, mostly with one account: the MCP client ran `who-am-i` and submitted one release window, the later course-setup walk (7.24.0 to 7.30.0, an earlier batch; `forge-app/README.md` dates 7.24.0 and the root `README.md` 7.28.0, the dates of the others were not kept) also covered agent seats with an agent draft, and only PM deputy cover, with the deputy pressing Got it, used two accounts (`forge-app/README.md`, Limits and the paragraph above its table).', 'item 13: what was run on the development site');
-  saidText('Not live-tested by us: Content Security Policy behaviour of the panel, principal and `mypermissions` behaviour for every role mix, and full conversations with the five Rovo agents (four course agents and the Chair agent) in Rovo chat (in an earlier batch the four agents of that time each answered a starter question and only the Coordination agent read a sample request; the Chair agent, added with meetings, has not run live; the general-setup Rovo agents were run live on 4.6.0 to 4.8.0).', 'item 13: what was not run live');
+  saidText('Not live-tested by us: Content Security Policy behaviour of the panel, principal and `mypermissions` behaviour for every role mix, and full conversations with the five Rovo agents (four course agents and the Chair agent) in Rovo chat (in an earlier batch the four agents of that time each answered a starter question and only the Coordination agent read a sample request; the Chair agent, added with meetings, was asked on development builds 8.1.0 and 8.10.0 (it found no meeting and said so), and the AI chair ran on production 3.12.0 (root `README.md` appendix); the general-setup Rovo agents were run live on 4.6.0 to 4.8.0).', 'item 13: what was not run live');
   const readme = read('../README.md');
   // the account counts
   grab(readme, /seen on a Forge demo development site, with one account,/, 'the Live rows are one account');
@@ -1317,7 +1317,8 @@ claim('dependency-audit', () => {
   saidText('Runtime dependencies are `@forge/api`, `@forge/bridge`, `@forge/kvs`, `@forge/llm`, `@forge/realtime`, `@forge/resolver` and `@forge/sql` (`forge-app/package.json`);', 'item 14: the runtime dependencies');
   saidText('`esbuild` is dev-only.', 'item 14: esbuild');
   saidText('`npm run audit:deps` (`npm audit --audit-level=high`) runs before every `npm run deploy` (`predeploy` in `forge-app/package.json`) and covers the whole locked tree.', 'item 14: the audit before deploy');
-  saidText('After these changes `npm audit` reported 0 on 2026-12-18.', 'item 14: the audit result (run by hand; it needs the registry, so the test reads only the versions)');
+  saidText('After these changes `npm audit` reported 0 after that review.', 'item 14: the audit result (run by hand; it needs the registry, so the test reads only the versions)');
+  saidText('2026-12-18: dependency review (item 14): `npm audit` reported 0 after the upgrades.', 'item 14: the dated audit result, in the appendix');
   const named = [...threat.matchAll(/Runtime dependencies are ((?:`@forge\/[a-z]+`(?:, | and )?)+) \(`forge-app\/package\.json`\)/g)].flatMap((m) => [...m[1].matchAll(/`(@forge\/[a-z]+)`/g)].map((x) => x[1]));
   const pkg = JSON.parse(read('../package.json'));
   assert.deepEqual(Object.keys(pkg.dependencies).sort(), [...named].sort(), 'the runtime dependencies in package.json differ from item 14 of docs/THREAT_MODEL.md');

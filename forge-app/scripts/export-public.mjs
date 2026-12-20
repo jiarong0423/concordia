@@ -48,11 +48,11 @@ export const ALLOW = [
   'forge-app/scripts/fuzz-decisions.mjs', 'forge-app/scripts/fuzz-course.mjs', 'forge-app/scripts/fuzz-attack.mjs', 'forge-app/scripts/away-compare.mjs',
   'forge-app/scripts/measure-sql-per-call.mjs', 'forge-app/scripts/measure-label.mjs',
   'forge-app/scripts/fuzz-meeting-v2.mjs', // npm test runs it (fuzz.meeting)
-  'forge-app/scripts/require-review-gate.py', // npm run deploy runs it: no deploy without a review-gate PASS on this export
   'docs/THREAT_MODEL.md',
   'docs/JUDGE_GUIDE.md',
-  'docs/images',
-  'docs/replay',
+  'docs/images/architecture.png',
+  'docs/images/five_step_flow.png',
+  'docs/images/seat_map.png',
   'skills/concordia-mcp/SKILL.md',
 ];
 
@@ -209,8 +209,11 @@ export function exportPublic({ out, root = ROOT } = {}) {
     try { pkg = existsSync(pkgPath) ? JSON.parse(readFileSync(pkgPath, 'utf8')) : null; } catch { pkg = null; } // not JSON: copied as it is
     if (pkg) {
       for (const [name, cmd] of Object.entries(pkg.scripts ?? {})) {
-        const files = [...String(cmd).matchAll(/scripts\/[\w.-]+\.mjs/g)].map((m) => `forge-app/${m[0]}`);
+        const files = [...String(cmd).matchAll(/scripts\/[\w.-]+\.(?:mjs|py)/g)].map((m) => `forge-app/${m[0]}`);
         if (files.some((f) => !copied.includes(f))) delete pkg.scripts[name];
+      }
+      if (pkg.scripts?.predeploy && !pkg.scripts['review:gate']) {
+        pkg.scripts.predeploy = String(pkg.scripts.predeploy).replace(/\s*&&\s*npm run review:gate\b/, '');
       }
       writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
     }

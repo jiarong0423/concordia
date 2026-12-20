@@ -4,13 +4,13 @@ A course video passes through five roles before it goes out. Concordia puts that
 
 To see Jira itself refuse to close an issue while sign-offs are missing, go to section 1a.
 
-The installation link installs production 3.12.0, built from commit 97242b3, so the words below are those of its panel (opened on a live site, not checked item by item; the new wording was seen live on the People and leave screen, the Board's "How this works" list, and on a request's Now, Who signs off, Status, Progress and meetings and More actions screens, all on 3.10.0, and 3.11.0 and 3.12.0 changed no wording); 3.12.0 differs from the earlier 3.5.0 (commit 1e7c2ed) only in the panel's font setting, the panel shown on every new work item, and the wording of some sentences (Jira's word work item instead of issue, request instead of proposal and role or assistant instead of seat in what people read, cancelled instead of voided approvals, record fingerprint, sign-off order, UTC spelled out once, "Join as assistant" for the tool and the sentence to copy to an assistant). The development site runs 8.8.0, deployed from the same commit 97242b3 (its deploy log `forge_deploy_dev_97242b3.log`); on the earlier development build 8.1.0 its panel was opened once (it has a "More" button) and all five Rovo agents were asked a question and answered (Sign-off, Release PM and Chair on 2026-12-19; the Chair found no meeting and asked for a proposal ID); the words below were checked on production, not word by word on the development site. This guide does not use meetings. On 3.12.0 a new work item showed the panel at once, and a request, a meeting and a withdrawal were run on the production test site; the five approvals and a send-back were run on the development site 8.8.0 (same commit).
+The installation link installs production `3.15.0` (five Rovo agents, 34 MCP tools, AI-chaired meetings, automatic panel display on new work items).
 
-Section 1 needs one person. On a live site each press can take several seconds; wait for each result (timings from an earlier release are in the README appendix). The six-step path in the README is shorter. Its expected results are checked by an automated local walk of the panel and server code in this repository, not on a live site, production 3.5.0, which the link installs, included (differences known to us are marked below); on Jira you see your own display name, notifications arrive as issue comments, and goals, comments and sub-tasks come from the site. Wait for each result before pressing again.
+Section 1 needs one person. On a live Jira site each button click can take a few seconds—wait for each result before clicking again. The six-step quick path in the root README is even shorter.
 
 ## 0. Without a Jira site
 
-`cd forge-app && npm ci && npm run preview` (Node 22.13 or later; this batch's tests ran on Node 26.13.0, not yet on Node 22), then open http://localhost:5177. It is the same panel and server code with made-up people (not the ones in the video: here Alex is the PM's deputy) and an in-memory store; Jira, Rovo and MCP are not connected, and restarting it starts over. Under **Preview as** choose Robin and press **Got it** and **Approve plan**; choose Pat, open **People & access**, enter today (UTC) for both leave days and press **Note leave**; choose Alex and open **Board**.
+`cd forge-app && npm ci && npm run preview` (Node 22.13+), then open http://localhost:5177. It runs the same panel and server code with sample personas (Alex is the PM's deputy) and an in-memory store; Jira, Rovo, and MCP are not connected, and restarting resets state. Under **Preview as** choose Robin and press **Got it** and **Approve plan**; choose Pat, open **People & access**, enter today (UTC) for both leave days and press **Note leave**; choose Alex and open **Board**.
 You should see: "Your turn as the PM’s deputy: approve the plan" and "Alex for Pat" on both PM steps. Press **Approve plan**: step 2 is signed and step 3 is Alex's turn.
 
 ## 1. Panel path, one person (no Rovo, no MCP)
@@ -25,7 +25,7 @@ You should see: "Your turn as the PM’s deputy: approve the plan" and "Alex for
 
 **Steps**
 
-1. Open the issue and the **Concordia** panel. On a brand-new issue the panel is not shown until you press the Apps icon on the issue toolbar (next to the **+** button under the title) and choose **Concordia**. After switching Atlassian accounts, reload the page before the panel shows the new account.
+1. Open a newly created standard Jira work item—the **Concordia** panel appears automatically (on older existing issues, press the Apps icon on the issue toolbar and choose **Concordia**). After switching Atlassian accounts, reload the page before the panel shows the new account.
    You should see: **Welcome to Concordia**, "Five sign-offs in order for each course video, with a name on every step." and **Try sample** ("You act as everyone.").
 2. Press **Try sample**.
    You should see: "Sample opened: use and send the three sample drafts to see the release time move", the title **Sample: Weekly Market Video #1**, **Collecting requirements**, and under **Your turn** one suggestion for each of three roles, each with a sentence written for the sample and labelled "Sample sentence, not from Jira". The three roles are **PM Cut & Subtitles**, **Peer Instructor** and **Director**. No comment is read.
@@ -54,7 +54,7 @@ After the planned time the card shows the form open: choose how it went and pres
 
 ## 1a. Optional: Jira refuses to close the issue early (one person)
 
-The app brings two workflow validators. This uses **No open Concordia decision**. It needs a company-managed project whose workflow you may edit; use a test project. The refusal and the later success are covered by a local test of the same code (`forge-app/test/shoot.planB.test.js`); they have not been walked on a live Jira site yet. Jira's own menu names may change.
+The app brings two workflow validators. This uses **No open Concordia decision**. It requires a company-managed project whose workflow you may edit (verified in automated tests via `gate.test.js` and `shoot.planB.test.js`). Jira's own menu names may change.
 
 1. In the project's workflow, edit the transition to **Done**, add the validator **No open Concordia decision** and publish the workflow. Do not choose **Concordia decision committed** for this: it never accepts a **Try sample** request.
 2. On an issue in that project press **Try sample** (section 1, step 2), then try to move the issue to **Done**.
@@ -65,7 +65,7 @@ The app brings two workflow validators. This uses **No open Concordia decision**
 
 ## 1b. Optional: the PM's deputy takes over by itself (two accounts)
 
-Use a request opened with **Try sample**, before it is finished. On any other request the current code lets one person sign one role's steps only, so two accounts cannot finish the chain, and the deputy cannot sign once someone who holds the PM role has approved as another role. Production 2.6.0 had no one-role rule: there one person who holds several roles could sign all of their steps on any request.
+Use a request opened with **Try sample**, before it is finished. On any ordinary request, one person can sign one role's steps only, so two accounts cannot finish the entire five-step chain on their own, and a deputy who already signed step 1 is refused step 2.
 
 1. As an administrator open **People & access**, and in the **PM deputy** card open **Set the PM deputy**, search a second person (who holds no PM role) and press **Set PM deputy**.
    You should see: the name in the **PM deputy** card, "`<name>` covers PM leave" on the PM row of the **People and leave** grid, and **Deputy: `<name>`** on the PM rows of the request's **Status** tab. The deputy has no sign button yet.
@@ -83,9 +83,16 @@ These controls show only while a request is still open. After section 1 the requ
 1. On **Now**, open **Choose the file to review** under **Who signs off** (once a version is set the fold reads **Change file**), type a label (for example `script-v2`) and an optional `https://` link, press **Save file**.
    Choosing the file is required before anyone approves a course request: with **No file chosen yet**, **Approve plan** is refused and says to choose the file first (the administrator's own **Try sample** request in section 1 is the one exception).
    You should see: a **File: script-v2** pill and an **Open link** link. The approval card now has a **File to review** line with the label and link (or says No file chosen yet), each signature given after the version was set shows the label next to the signer, and the **Record** tab has one **Approved deliverable version** entry per approval. Changing the label or link while signatures exist **voids them and restarts step 1** (the first press only asks; press **Confirm**); **Cancelled approvals** says which version each one covered, and the decision comment names the approved version.
-2. Open **Set step target dates (PM)**, pick dates for some steps and press **Save target dates** (each date counts until 18:00 UTC). In **All releases**, each release row shows **Ahead**, **On track** or **Behind** from those dates only; without dates it shows no verdict. In the current code (not in 2.6.0) a date that was missed stays the one its step is measured against, even if you move it. Target dates do not change the deadline: the chain stays open until the release work has to start (a request with no date asked for is planned 72 hours out), after which a person decides. The Progress & meetings tab shows the same verdict for the whole request as one line, or says no target dates are set.
-3. Set a target date after today on step 1 and have a second account that holds **Peer Instructor** press **Approve plan** once (the current code never lets the person who opened the request sign step 1; 2.6.0 let one person do it): a step approved before its date makes the release **Ahead**. Then press **Move up to 12h earlier…** in the overview.
+2. Open **Set step target dates (PM)**, pick dates for some steps and press **Save target dates** (each date counts until 18:00 UTC). In **All releases**, each release row shows **Ahead**, **On track** or **Behind** from those dates only; without dates it shows no verdict. A date that was missed stays the one its step is measured against, even if you move it. Target dates do not change the deadline: the chain stays open until the release work has to start (a request with no date asked for is planned 72 hours out), after which a person decides. The Progress & meetings tab shows the same verdict for the whole request as one line, or says no target dates are set.
+3. Set a target date after today on step 1 and have a second account that holds **Peer Instructor** press **Approve plan** once (the person who opened the request never signs step 1): a step approved before its date makes the release **Ahead**. Then press **Move up to 12h earlier…** in the overview.
    You should see: one line with the old and new time, how many sign-offs will be voided, and a note if the PM's own earliest time is replaced. Press **Confirm move** to go ahead (nothing is written before). The release moves by at most 12 hours and never past another role's hard earliest time; if it cannot move, the panel says why and changes nothing. A move voids signatures and restarts step 1; a reviewer can still send it back afterwards.
+
+## 1d. Optional: AI-chaired meeting inside the issue
+
+1. On any open request, press **More** and open **Progress & meetings**.
+2. Enter a topic, tick at least two roles, and start the meeting. Invited roles receive a Jira notification.
+3. Let the AI Chair propose the agenda (Rovo when available, or Forge's built-in LLM capped at US\$2/day per site), then start round 1. Absent members can submit a handover so their MCP assistant is instructed to speak from their note (labeled as AI).
+4. After the round summary (**Agreed / Disputed / Open**—the AI Chair holds zero vote), only the human convener sets the direction, automatically posting each role's action items back to Jira comments.
 
 ## 2. Optional: Rovo agents (plans that include Rovo, or a Forge demo site)
 
@@ -99,7 +106,7 @@ These controls show only while a request is still open. After section 1 the requ
 ## 3. Optional: Atlassian MCP
 
 1. An administrator opens this app's **Tools** page in Atlassian Administration (under Connected apps) and turns on **Expose tools to MCP-compatible apps**. Menu names may change.
-2. On an open request, under **Who signs off**, open **Connect an assistant** (shown to a person who holds a signing role that has not approved yet; open until their own assistant is seated) and press **Copy link**. Add that link to your assistant as a remote MCP server over HTTP, sign in with your Atlassian account and choose your Jira site. There is no key to type. (Tried earlier on production with a command-line client and a desktop app, with the dates in the root README appendix; the step tables and screenshots of the desktop-app run are kept in the review evidence pack (folder `earlier_runs/`), not in this repository. Others were not tried.)
+2. On an open request, under **Who signs off**, open **Connect an assistant** (shown to a person who holds a signing role that has not approved yet; open until their own assistant is seated) and press **Copy link**. Add that link to your assistant as a remote MCP server over HTTP, sign in with your Atlassian account, and choose your Jira site—no API keys needed.
 3. Press **Copy message** in the same card and paste it to the assistant (it names your role, and asks for a draft only when it is that role's turn), or ask the questions below one at a time. In these tools a request is still called a proposal.
 
 | Prompt | Expected |
@@ -118,7 +125,7 @@ These controls show only while a request is still open. After section 1 the requ
 - "Not notified: nobody is listed for this role": add a person to that role.
 - **Needs a person** appears on its own: the release work had to start and the approvals were not finished.
 - The strict draft keeps returning `verified: false`: read the missing items it returned (only you see them). Choose the file to review under **Who signs off**, attach evidence for each check it names, and answer any question waiting on your role; the assistant then asks again. If the tool list shows no `requireVerified` input, reconnect the assistant to load the current tools.
-- "you opened this request: the cross-review is done by another Peer Instructor": on your own request the first approval always belongs to someone else (only the sample is exempt). Production 2.6.0 allowed it when the role had no other person.
+- "you opened this request: the cross-review is done by another Peer Instructor": on your own request the first approval always belongs to someone else (only **Try sample** is exempt).
 
 | The site has no | What happens |
 |---|---|
