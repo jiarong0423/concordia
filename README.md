@@ -6,7 +6,7 @@ Concordia is a Forge app for Jira Cloud for any release that needs several peopl
 
 | | |
 |---|---|
-| **Demo video** | [Watch the 4:44 demo on YouTube](https://youtu.be/3zuvAJcre3E) |
+| **Demo video** | [Watch the 4:49 demo on YouTube](https://youtu.be/f1zKwPyEHOk) |
 | **Install link** (Jira Cloud) | [Install Concordia][install] (needs a Jira Cloud site and an organization administrator) |
 | **Category** | Apps for Business Teams · **Bonus prize:** Best app with Atlassian MCP |
 | **Try locally (30 seconds)** | `cd forge-app && npm ci && npm run preview` (Node 22.13+) |
