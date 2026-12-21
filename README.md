@@ -16,7 +16,7 @@ Concordia is a Forge app for Jira Cloud for any release that needs several peopl
 - **Eliminates PM leave bottlenecks:** When the PM notes leave, both PM steps route automatically to the pre-named deputy with zero ticket reassignment—cutting a simulated 3-day PM absence (**73h, 2/5 signed**) down to **10 hours** (`npm run away`).
 - **AI checks, humans sign:** Every role seats an **Atlassian MCP assistant** (34 tools, zero API keys, open-source MIT `SKILL.md`) that checks prerequisites privately and drafts approvals—while only humans can press **Confirm approval**.
 - **AI-chaired meetings inside Jira:** Resolve disagreements before signing with timed rounds, MCP assistant handovers, and an AI Chair (Rovo first when available, with Forge LLM fallback capped at US\$2/day—live-verified on production via Forge LLM) with **zero vote**—only the human convener sets the direction.
-- **5 Rovo agents + Teamwork Graph:** Five `rovo:agent` modules share one `rovo:skill`, backed by 6 read-only Teamwork Graph scopes pulling linked Goals, Teams, and comments directly into deterministic scheduling.
+- **5 Rovo agents + Teamwork Graph:** Five `rovo:agent` modules (four share one `rovo:skill`; the meeting Chair reads only its own meeting), backed by 6 read-only Teamwork Graph scopes pulling linked Goals, Teams, and comments directly into deterministic scheduling.
 - **Deterministic guardrails, not a prompt wrapper:** Zero external network egress (**Runs on Atlassian** eligible), SHA-256 hash-chained Forge SQL audit log, **154 tests**, **500 randomized histories (12,312 refused or draft-only calls)**, and **103,013 adversarial calls across 112/112 entry points (`node --no-warnings scripts/fuzz-attack.mjs 400 1`)—0 rules broken**.
 
 ## Why Concordia
@@ -71,7 +71,7 @@ Open http://localhost:5177 (Node 22.13+). It runs the same panel and server code
 | Innovation | [What you see](#what-you-see): per-role MCP assistant seats, AI-chaired meetings with zero vote, automatic PM deputy · [MCP skill](skills/concordia-mcp/SKILL.md) |
 | Presentation | Demo video and [Judge it yourself](#judge-it-yourself-jira-cloud) |
 | **Bonus: Best app with Atlassian MCP** | 1 `rovo:mcp` server, **34 tools** (16 read-only, 18 write), zero API keys, open-source MIT [`SKILL.md`](skills/concordia-mcp/SKILL.md) |
-| **Bonus: Best Agents** | **5 `rovo:agent` modules** + **1 shared `rovo:skill`** (`concordia-comment-to-condition`) sharing the same Forge service layer |
+| **Bonus: Best Agents** | **5 `rovo:agent` modules** + **1 shared `rovo:skill`** (`concordia-comment-to-condition`, used by the four course agents) on the same Forge service layer |
 | **Bonus: Teamwork Graph** | **6 read-only scopes** reading linked Goals (target dates drive the plan), Teams (batch role assignment), and recent issue comments |
 
 ## How the 5-step chain works
@@ -228,6 +228,7 @@ Built for Atlassian Codegeist 2026 (Apps for Business Teams). Licence: MIT, see 
 
 ## Live verification summary
 
+- **Not re-tested live:** the live checks below ran on earlier production releases (the latest listed is `3.15.0`). The current `3.20.0` is covered by the local test scripts and fuzzing, not by a new live run.
 - **Sequential 5-step review & publish record:** verified live on Jira Cloud across four accounts (automatic panel display on new work items, file-to-review guard, out-of-turn refusal, sequential sign-off, SHA-256 record verification, early publish recording).
 - **Send-back & clean restart:** verified live (reason required, earlier approvals cancelled and kept visible, **Ready for review** restarts cleanly at step 1).
 - **Automatic PM leave cover:** verified live (PM notes leave, steps 2 and 3 route automatically to the pre-named deputy, one-role-per-person guard blocks step-1 signer from stepping into step 2, deputy signs steps 2 and 3 marked *Signed as the PM's deputy*).
