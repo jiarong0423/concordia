@@ -52,6 +52,7 @@ export const ALLOW = [
   'docs/JUDGE_GUIDE.md',
   'docs/images/architecture.png',
   'docs/images/five_step_flow.png',
+  'docs/images/mcp_assistants.png',
   'docs/images/seat_map.png',
   'skills/concordia-mcp/SKILL.md',
 ];
