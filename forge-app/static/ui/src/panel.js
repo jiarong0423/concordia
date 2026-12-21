@@ -49,6 +49,22 @@ export function pollPlan({ now, lastInput, quiet, hidden, pushed = false }) {
 }
 
 /**
+ * How long the panel leaves the AI chair alone after the server's answer to runChair. Each call that writes nothing still costs
+ * about fourteen Forge SQL requests, so a panel asks again only when the answer can have changed: after the Rovo window, after
+ * the lock (a minute), after a failed try (the server keeps its own count), not before. A clock that is off is capped.
+ */
+export function chairWait(r, now) {
+  switch (r?.why) {
+    case 'rovo_first': return Math.min(Math.max(Number(r.retryAt) - now + 1500, 5_000), 130_000);
+    case 'running': return 60_000;
+    case 'nothing is due': return 60_000;
+    case 'budget': return 10 * 60_000;
+    case 'off': return 30 * 60_000;
+    default: return 30_000; // failed, or anything new
+  }
+}
+
+/**
  * Pure Chain view model for sequential sign-off proposals.
  * Returns null for non-sequential proposals so existing parallel proposals stay unchanged.
  */
@@ -2594,18 +2610,24 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
     const p = S.board?.proposals?.find((x) => (x.meetings ?? []).some((y) => y === m));
     if (!p) return;
     const r = await call('runChair', { proposalId: p.proposalId, meeting: m.number });
-    if (r?.ran) { if (byHand) toast(r.seat ? 'The AI stand-in spoke' : 'The AI chair wrote'); await refresh(false); }
-    else if (byHand && r?.why) toast({ 'nothing is due': 'Nothing is due for the AI chair now', rovo_first: 'Rovo has the first two minutes; the app\u2019s AI comes after', budget: 'Today\u2019s $2 for the app\u2019s AI is used up', running: 'The AI chair is already writing', off: 'The app\u2019s AI is off on this site', failed: 'The AI chair could not write this time' }[r.why] ?? r.why, r.why !== 'nothing is due' && r.why !== 'rovo_first');
+    S.chairNext ??= new Map();
+    S.chairNext.set(chairKey(p, m), r?.ran ? 0 : Date.now() + chairWait(r, Date.now()));
+    if (r?.ran) { if (byHand) toast(r.seat ? 'The AI stand-in spoke' : r.plain ? 'The AI gave none: a plain summary was written' : 'The AI chair wrote'); await refresh(false); }
+    else if (r?.why === 'failed' && !byHand) await refresh(false); // the reason is kept in the meeting: show it
+    else if (byHand && r?.why) toast({ 'nothing is due': 'Nothing is due for the AI chair now', rovo_first: 'Rovo has the first two minutes; the app\u2019s AI comes after', budget: 'Today\u2019s $2 for the app\u2019s AI is used up', running: 'The AI chair is already writing', off: 'The app\u2019s AI is off on this site', failed: `The AI chair could not write this time${r.detail ? `: ${String(r.detail).slice(0, 160)}` : ''}` }[r.why] ?? r.why, r.why !== 'nothing is due' && r.why !== 'rovo_first');
   }
+  // One entry a meeting round: a new round or a new proposal asks at once, the same one waits for what the server last said.
+  const chairKey = (p, m) => `${p.proposalId}:${m.number}:${m.setup ? 'setup' : m.round}`;
   function autoChair() {
-    if (PREVIEW || S.busy || document.hidden || !S.board) return;
-    S.chairAsked ??= new Map();
+    // A panel nobody is using (paused after three idle minutes) or hidden asks nothing: each ask costs Forge SQL requests.
+    if (PREVIEW || S.busy || S.paused || document.hidden || !S.board) return;
+    S.chairNext ??= new Map();
     for (const p of S.board.proposals ?? []) for (const m of p.meetings ?? []) {
       if (m.status !== 'open' || m.timeOver) continue;
       const due = m.setup ? !m.proposal : !m.turn || m.sent?.[m.turn.role]?.app;
-      const key = `${p.proposalId}:${m.number}`;
-      if (!due || Date.now() - (S.chairAsked.get(key) ?? 0) < 30_000) continue;
-      S.chairAsked.set(key, Date.now());
+      const key = chairKey(p, m);
+      if (!due || Date.now() < (S.chairNext.get(key) ?? 0)) continue;
+      S.chairNext.set(key, Date.now() + 30_000); // until the answer comes
       runChairNow(m).catch(() => {});
     }
   }
@@ -2797,6 +2819,8 @@ export function start({ invoke, preview = null, subscribe = null, currentIssue =
       if (!m.setup && convenes && m.totalMin && !m.timeOver) kids.push(h('div', { class: 'row small' },
         m.turn ? h('button', { class: 'quiet', disabled: S.busy, onclick: () => act('steerMeeting', { proposalId: p.proposalId, meeting: m.number, step: 'skip', round: m.round, dept: m.turn.role }, `${label(m.turn.role)} skipped`) }, `Skip ${label(m.turn.role)}`) : null,
         !m.extended ? h('button', { class: 'quiet', disabled: S.busy, onclick: () => act('steerMeeting', { proposalId: p.proposalId, meeting: m.number, step: 'extend', round: m.round }, 'Meeting extended by 5 minutes') }, 'Extend 5 minutes (once)') : null));
+      // Why the chair has not written yet, from the meeting itself: an automatic try that failed says nothing else.
+      if (!m.timeOver && m.chairNote && m.chairNote.round === (m.setup ? 0 : m.round)) kids.push(h('p', { class: 'small warn', role: 'note' }, `The AI chair has not written yet: ${m.chairNote.text}. It tries again by itself; after three tries the app writes a plain summary.`));
       // The AI chair speaks when its turn comes (Rovo first, then the app's AI); anyone in the meeting may ask it now.
       if (!m.timeOver && (m.setup ? !m.proposal : !m.turn || m.sent?.[m.turn.role]?.app)) kids.push(h('p', { class: 'small' }, h('button', { class: 'quiet', disabled: S.busy, onclick: () => runChairNow(m, true) }, m.turn ? `Let the AI delegate speak for ${label(m.turn.role)}` : m.setup ? 'Ask the AI chair to propose' : 'Ask the AI chair to sum up'), ' ', h('span', { class: 'muted' }, chairLine(m))));
       // Can't come? Send my assistant with what to say; it stays silent when the note has nothing.

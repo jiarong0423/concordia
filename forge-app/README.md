@@ -73,7 +73,7 @@ Twelve parts were also checked live on earlier releases (4.6.0 to 7.11.0); they 
 
 ## Install and first run
 
-Install with the installation link in the submission on a Jira Cloud site where you are the organization administrator. The link installs production `3.19.0` (five Rovo agents, 34 MCP tools, AI-chaired meetings, automatic panel display on new work items). Approve the permissions on the consent screen and the Forge SQL tables are created automatically on install. To deploy your own copy, see **Tests, build and deploy** below.
+Install with the installation link in the submission on a Jira Cloud site where you are the organization administrator. The link installs production `3.20.0` (five Rovo agents, 34 MCP tools, AI-chaired meetings, automatic panel display on new work items). Approve the permissions on the consent screen and the Forge SQL tables are created automatically on install. To deploy your own copy, see **Tests, build and deploy** below.
 
 1. An organization administrator opens the installation link, chooses the Jira site and approves the permissions. The database tables are created on install.
 2. Open a Jira issue and the **Concordia** panel. If it is not shown, press the Apps icon on the issue toolbar and choose Concordia.

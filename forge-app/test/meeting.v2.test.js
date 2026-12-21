@@ -6,7 +6,9 @@
  */
 import assert from 'node:assert/strict';
 import { build, quietly } from './helpers/courseWorld.js';
-import { ROVO_FIRST_MS, LLM_DAY_BUDGET_USD } from '../src/core/service/autoChair.js';
+import { mock } from 'node:test';
+import { ROVO_FIRST_MS, LLM_DAY_BUDGET_USD, LLM_TOTAL_MS, PLAIN_LABEL, repairBoard } from '../src/core/service/autoChair.js';
+import { meetingKey } from '../src/core/meetingModel.js';
 
 let n = 0;
 const ok = (name) => console.log(`  ok ${++n} ${name}`);
@@ -182,4 +184,225 @@ await quietly(async () => {
   await w.must(w.ui0('closeMeeting', { proposalId: id, meeting: '1', outcome: 'Pick it up on Friday.', nextTime: true }, 'pm_lead'), 'the PM closes a meeting the director opened');
   ok('the PM, as co-organizer, closes a meeting someone else opened (for next time); a seat holder does not');
 });
+
+// A model call that is too slow: the app waits at most LLM_TOTAL_MS (20 s) for it, says why it gave up, holds the round a short while, and keeps the call's reservation listed.
+const reply = (o) => ({ choices: [{ message: { role: 'assistant', content: JSON.stringify(o) } }], usage: { input_tokens: 1000, output_tokens: 200 } });
+/** Runs `start()` with the timers faked: time moves in 500 ms steps until it settles, and the real event loop gets a turn between steps. */
+async function withClock(start, maxMs = 60_000, extraMs = 0) {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const p = start();
+    let done = false;
+    let out;
+    p.then((v) => { done = true; out = v; }, (e) => { done = true; out = { threw: e }; });
+    for (let t = 0; t <= maxMs && !done; t += 500) {
+      for (let i = 0; i < 20; i += 1) await new Promise((r) => setImmediate(r));
+      mock.timers.tick(500);
+    }
+    for (let t = 0; t < extraMs; t += 500) { for (let i = 0; i < 20; i += 1) await new Promise((r) => setImmediate(r)); mock.timers.tick(500); } // time goes on after the call ended
+    for (let i = 0; i < 20; i += 1) await new Promise((r) => setImmediate(r));
+    assert.ok(done, 'the call never ended');
+    if (out?.threw) throw out.threw;
+    return out;
+  } finally { mock.timers.reset(); }
+}
+
+for (const kind of ['memory', 'sql']) {
+  const [, lines] = await quietly(async () => {
+    const state = { mode: 'hang', delayMs: 0 };
+    const calls = [];
+    const model = {
+      async chat(req) {
+        calls.push(req);
+        if (state.mode === 'hang') return new Promise(() => {});
+        if (state.mode === 'late-fail') return new Promise((_, rej) => setTimeout(() => rej(new Error('late model failure')), LLM_TOTAL_MS + 3_000));
+        if (state.delayMs) await new Promise((r) => setTimeout(r, state.delayMs));
+        return reply({ outcome: 'Plan: each course has its review steps, an owner and a date' });
+      },
+    };
+    const w = build(kind, { siteAdmins: ['admin1'], llm: model });
+    const id = await w.open();
+    const ui = (call, x, who) => w.ui0(call, { proposalId: id, ...x }, who);
+    const run = () => ui('runChair', { meeting: '1' }, 'pm_lead');
+    await w.must(ui('openMeeting', { topic: 'New course review', seats: 'pm_review:person,peer_fa,director,manager_two', summary: 'Two new courses to review.', kind: 'chair' }, 'pm_lead'), 'open');
+    w.clock.now += ROVO_FIRST_MS + 1000;
+    const day = () => `llm:spend:${new Date(w.clock.now).toISOString().slice(0, 10)}`;
+
+    const must = () => w.must(run(), 'run');
+
+    // 1. The model never answers: the app stops waiting and says why, instead of the platform ending the call without a word.
+    const t0 = Date.now();
+    const r1 = await withClock(must);
+    assert.equal(r1.ran, false);
+    assert.equal(r1.why, 'failed', JSON.stringify(r1));
+    assert.match(r1.detail ?? '', /took longer than 20 s/, 'the panel is told the reason');
+    assert.equal(LLM_TOTAL_MS, 20_000);
+    assert.equal(calls.length, 1);
+    assert.ok(Date.now() - t0 < 10_000, 'the test itself did not wait in real time');
+    ok(`[${kind}] a model that never answers ends as "could not write" with its reason, after the wait and not later`);
+
+    // 2. The round is held a short while (20 s), and the reservation of the call stays listed: it may still be billed.
+    const rec = await w.repo.getSetting(day());
+    assert.equal(rec.open?.length, 1, 'the call the app gave up on stays listed');
+    assert.equal((await must()).why, 'running', 'at once, the round is still held');
+    ok(`[${kind}] the round is held, and the reservation of the dropped call stays listed`);
+
+    // 3. A model that fails after the app stopped waiting does not crash the process (its late failure is already handled).
+    w.clock.now += 21_000;
+    state.mode = 'late-fail';
+    const late = [];
+    const onLate = (e) => late.push(e);
+    process.on('unhandledRejection', onLate);
+    const r4 = await withClock(must, 60_000, 6_000);
+    await new Promise((r) => setImmediate(r));
+    process.off('unhandledRejection', onLate);
+    assert.equal(r4.why, 'failed', JSON.stringify(r4));
+    assert.equal(late.length, 0, 'no unhandled rejection');
+    ok(`[${kind}] a model that fails after the wait ended leaves no unhandled failure behind`);
+
+    // 4. A model that answers in 8 s is waited for, and its board or proposal is written.
+    w.clock.now += 61_000;
+    await w.repo.setSetting(`llm:lock:${meetingKey({ id, issueKey: 'VID-1' }, 1).slice(4)}:0`, { at: 0, by: 'test', fails: 0, tries: 0 }, 'app', w.clock.now); // two failures would make the next try a plain one: start the count again
+    state.mode = 'slow'; state.delayMs = 8_000;
+    const r3 = await withClock(must);
+    assert.equal(r3.ran, true, JSON.stringify(r3));
+    ok(`[${kind}] a model that takes 8 s is waited for and its answer is used`);
+
+    // 5. A model that answers at once, as before.
+    const m = (await w.must(w.act('get-meeting-action', { proposalId: id }, 'pm_lead'), 'read')).meeting;
+    assert.equal(m.proposal?.kind, 'plan');
+    ok(`[${kind}] the proposal is in the meeting`);
+  });
+  assert.ok(lines.some((l) => /^ERROR the AI model gave no answer within \d+ ms/.test(l)), 'the dropped call is logged with its time');
+  assert.ok(lines.some((l) => /^INFO the AI model answered in \d+ ms \(1000 in, 200 out tokens\)/.test(l)), 'an answer is logged with its time and its size');
+  assert.ok(!lines.some((l) => /course review|Two new courses/.test(l)), 'the log holds no text people wrote');
+  for (const l of lines.filter((x) => x.startsWith('  ok'))) console.log(l);
+}
+
+// A round the model cannot write is never left without one: the reason shows in the meeting, and after two failures (or three tries) the app writes a plain board itself.
+for (const kind of ['memory', 'sql']) {
+  const [, lines] = await quietly(async () => {
+    const model = { calls: 0, async chat() { this.calls += 1; return new Promise(() => {}); } };
+    const w = build(kind, { siteAdmins: ['admin1'], llm: model });
+    const id = await w.open();
+    const ui = (call, x, who) => w.ui0(call, { proposalId: id, meeting: '1', ...x }, who);
+    const read = async () => (await w.must(w.act('get-meeting-action', { proposalId: id, meeting: '1' }, 'pm_lead'), 'read')).meeting;
+    const poll = () => withClock(() => w.must(ui('runChair', {}, 'pm_lead'), 'run'));
+    await w.must(w.ui0('openMeeting', { proposalId: id, topic: 'Who finishes the subtitles?', seats: 'pm_review:person,peer_fa', kind: 'chair' }, 'pm_lead'), 'open');
+    w.clock.now += ROVO_FIRST_MS + 1000;
+
+    // The proposal before round 1: two failed tries say why, the third writes a plain proposal.
+    const a = await poll();
+    assert.equal(a.why, 'failed', JSON.stringify(a));
+    let m = await read();
+    assert.equal(m.chairNote?.round, 0, JSON.stringify(m.chairNote));
+    assert.match(m.chairNote?.text ?? '', /took longer than 20 s/, 'every panel can read why');
+    w.clock.now += 21_000;
+    assert.equal((await poll()).why, 'failed');
+    w.clock.now += 21_000;
+    const c = await poll();
+    assert.equal(c.ran, true, JSON.stringify(c));
+    assert.equal(c.plain, true);
+    assert.equal(model.calls, 2, 'the plain proposal needs no model call');
+    m = await read();
+    assert.equal(m.proposal?.kind, 'plan');
+    assert.equal(m.proposal?.via, 'assistant');
+    assert.equal(m.chairNote, null, 'the reason goes when the chair has written');
+    ok(`[${kind}] two failed tries show their reason in the meeting; the third writes a plain proposal with no model call`);
+
+    // A board: a condition still stands, so it is under open, whoever's words it was; nobody's text is copied.
+    await w.must(ui('steerMeeting', { step: 'start', kind: 'plan', minutes: '1', total: '15' }, 'pm_lead'), 'start');
+    await w.must(ui('speakInMeeting', { dept: 'pm_review', stance: 'condition', text: 'Only if the subtitles are checked first', fix: 'Check them before Dec 24' }, 'pm_lead'), 'condition');
+    await w.must(ui('steerMeeting', { step: 'skip', round: '1', dept: 'peer_fa' }, 'pm_lead'), 'skip');
+    w.clock.now += ROVO_FIRST_MS + 1000;
+    assert.equal((await poll()).why, 'failed');
+    w.clock.now += 21_000;
+    assert.equal((await poll()).why, 'failed');
+    assert.equal((await read()).chairNote?.round, 1);
+    w.clock.now += 21_000;
+    const d = await poll();
+    assert.equal(d.ran, true, JSON.stringify(d));
+    assert.equal(d.plain, true);
+    m = await read();
+    assert.equal(m.boards.length, 1);
+    assert.equal(m.round, 2);
+    const b = m.boards[0];
+    assert.equal(b.label, PLAIN_LABEL);
+    assert.deepEqual([b.agreed.length, b.disputed.length, b.open.length], [0, 0, 1], JSON.stringify(b));
+    assert.deepEqual(b.open[0].from, [1]);
+    assert.match(b.open[0].text, /condition/);
+    assert.ok(!JSON.stringify(m.boards[0]).includes('checked first'), 'no one\'s words are copied');
+    assert.equal(m.chairNote, null);
+    ok(`[${kind}] a round the model cannot write gets a plain board: the condition under open, nothing copied, the reason cleared`);
+
+    // Three tries that left no failure behind (the platform ended them): the next try is plain, with no model call.
+    const before = model.calls;
+    await w.must(ui('speakInMeeting', { dept: 'pm_review', stance: 'ready', text: 'Checked.', round: '2' }, 'pm_lead'), 'round 2');
+    await w.must(ui('steerMeeting', { step: 'skip', round: '2', dept: 'peer_fa' }, 'pm_lead'), 'skip 2');
+    w.clock.now += ROVO_FIRST_MS + 1000;
+    await w.repo.setSetting(`llm:lock:${meetingKey({ id, issueKey: 'VID-1' }, 1).slice(4)}:2`, { at: 0, by: 'test', fails: 0, tries: 2 }, 'app', w.clock.now);
+    const e = await poll();
+    assert.equal(e.ran, true, JSON.stringify(e));
+    assert.equal(e.plain, true);
+    assert.equal(model.calls, before, 'no model call');
+    assert.equal((await read()).round, 3, 'round 2 ended with the plain board');
+    ok(`[${kind}] three tries with no failure left behind also end in a plain board`);
+  });
+  assert.ok(lines.some((l) => /^ERROR the AI chair \(Forge LLM\) did not write for meeting 1 round 0/.test(l)));
+  for (const l of lines.filter((x) => x.startsWith('  ok'))) console.log(l);
+}
+
+// A board the model wrote badly in form (a condition under agreed, a line too long, an ask for nobody) is put right and written at the first try.
+for (const kind of ['memory', 'sql']) {
+  await quietly(async () => {
+    const long = 'The intro audio is not final yet, so the subtitles cannot start until somebody confirms the final audio. '.repeat(4);
+    const model = {
+      calls: 0,
+      async chat(req) {
+        this.calls += 1;
+        const data = JSON.parse(req.messages.at(-1).content.match(/\{[\s\S]*\}$/)?.[0] ?? '{}');
+        if (data.round === 0) return reply({ outcome: 'Plan: the roles settle who finishes the subtitles' });
+        return reply({ agreed: `#1 #2 ${long}`, disputed: '#99 There is no such statement', open: `#1 ${long}`, ask: 'video_editor: Who is it?\npeer_fa: When is the audio final?', marks: 'nonsense line', outcome: 'Not yet', steps: 'x' });
+      },
+    };
+    const w = build(kind, { siteAdmins: ['admin1'], llm: model });
+    const id = await w.open();
+    const ui = (call, x, who) => w.ui0(call, { proposalId: id, meeting: '1', ...x }, who);
+    const read = async () => (await w.must(w.act('get-meeting-action', { proposalId: id, meeting: '1' }, 'pm_lead'), 'read')).meeting;
+    await w.must(w.ui0('openMeeting', { proposalId: id, topic: 'Who finishes the subtitles?', seats: 'pm_review:person,peer_fa', kind: 'chair' }, 'pm_lead'), 'open');
+    w.clock.now += ROVO_FIRST_MS + 1000;
+    assert.equal((await w.must(ui('runChair', {}, 'pm_lead'), 'propose')).ran, true);
+    await w.must(ui('steerMeeting', { step: 'start', kind: 'plan', minutes: '1', total: '15' }, 'pm_lead'), 'start');
+    await w.must(ui('speakInMeeting', { dept: 'pm_review', stance: 'condition', text: 'Only if the audio is final', fix: 'Confirm it by Dec 23' }, 'pm_lead'), 'condition');
+    await w.must(ui('steerMeeting', { step: 'skip', round: '1', dept: 'peer_fa' }, 'pm_lead'), 'skip');
+    w.clock.now += ROVO_FIRST_MS + 1000;
+    const before = model.calls;
+    const r = await w.must(ui('runChair', {}, 'pm_lead'), 'board');
+    assert.equal(r.ran, true, JSON.stringify(r));
+    assert.equal(r.plain, undefined, 'the model\'s own board was used, put right');
+    assert.equal(model.calls, before + 1, 'one call: the board was accepted at the first try');
+    const m = await read();
+    assert.equal(m.round, 2);
+    const b = m.boards[0];
+    assert.equal(b.label, 'AI chair (Forge LLM)');
+    assert.ok(b.open.some((l) => l.from.includes(1)), 'the condition is under open');
+    assert.ok(!b.agreed.some((l) => l.from.includes(1)), 'and not under agreed');
+    assert.ok(b.agreed.length + b.disputed.length + b.open.length > 0);
+    assert.ok([...b.agreed, ...b.disputed, ...b.open].every((l) => l.text.length <= 240 && l.from.every((x) => x >= 1 && x <= m.turns.length)), 'lines are short and name only statements that exist');
+    assert.deepEqual(Object.keys(b.ask), ['peer_fa'], 'an ask for a role that is not at the table is dropped');
+    ok(`[${kind}] a board with a condition under agreed, a line too long, a made-up number and a bad ask is put right and written at the first try`);
+  });
+}
+{
+  const turns = (n) => Array.from({ length: n }, (_, i) => ({ role: i % 2 ? 'peer_fa' : 'pm_review', stance: i === 0 ? 'condition' : 'ready', text: 't', round: 1 }));
+  const name = (r) => r;
+  const m = { turns: turns(12), roles: ['pm_review', 'peer_fa'], round: 1, boards: [] };
+  const lines = Array.from({ length: 14 }, (_, i) => `#${(i % 12) + 1} ${'word '.repeat(60)}`).join('\n');
+  const out = repairBoard({ agreed: lines, open: lines, disputed: lines }, m, { roles: m.roles, name });
+  const count = (k) => (out[k] ?? '').split('\n').filter(Boolean).length;
+  assert.ok(count('agreed') <= 10 && count('open') <= 10 && count('disputed') <= 10, 'at most ten lines a field');
+  assert.ok(Buffer.byteLength(JSON.stringify(out)) < 2400, 'the whole board fits the meeting\'s record');
+  assert.equal(out.outcome, undefined, 'a round before the last carries no outcome');
+  ok('a board of many long lines is cut to ten lines a field and fits the 2,400 bytes the meeting keeps');
+}
 console.log('meeting.v2: all passed');

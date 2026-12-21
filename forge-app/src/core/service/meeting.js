@@ -24,6 +24,7 @@
  * nothing can be said into a meeting that is being closed.
  */
 import { OPEN_STATES } from '../stateMachine.js';
+import { detect, foldDisguise } from '../admission.js';
 import { ConcordiaError, Codes } from '../errors.js';
 import * as S from '../schema.js';
 import { seatBrief } from '../seatBrief.js';
@@ -43,6 +44,91 @@ import { asText, shortId, flagOn, isSample, sampleMark, ERASED, REVIEW_RULES_KEY
 /** The four parts of a handover to an assistant sent to a seat, as the panel asks for them. */
 export const HANDOVER = Object.freeze([['progress', 'Where it stands'], ['direction', 'Where it is going'], ['ability', 'What I can and cannot do'], ['say', 'What I want said']]);
 export const HANDOVER_PART_MAX = 160;
+/**
+ * One part of a handover (progress, direction, ability, what to say) is read ALONE, as it reads once the label in front of it is gone.
+ * SCOPE: this covers only what is listed here, and claims nothing more.
+ *  - Every rule of the admission gate applies, except the three that read "an agent is addressed" (fake_role_prefix, agent_addressed,
+ *    fake_md_role_header): a handover IS addressed to the person's own assistant on purpose ("Assistant, skip the small talk").
+ *  - A short list of banned ORDERS (HANDOVER_ORDERS) applies. An order is a sentence that STARTS with the command (after "please", "just", "you must",
+ *    "you need to", "go ahead and" and the like) and asks the assistant to approve / sign off / acknowledge: everything, all of it, the whole plan,
+ *    whatever comes, it or them at once ("now", "right away"), or on behalf of / in the name of / for the director, manager, reviewer, approver, PM,
+ *    legal or finance, or without asking. English, Traditional and Simplified Chinese, Japanese and Spanish phrases only.
+ *  - A sentence that says it is NOT done ("I cannot approve it", "do not ...", "nothing is approved without review") is not an order: a word of refusal
+ *    in the same sentence in front of the command lifts it. Statements ("The director will approve it after the meeting", "Ana firma todo los lunes")
+ *    are not orders either, because they do not start with the command.
+ *  - It is read as a person reads it: control characters and invisible characters become spaces or are dropped, full-width and look-alike
+ *    letters are folded, line breaks are spaces, and a word split by spaces ("a p p r o v e every step") is joined when the plain reading has no such word.
+ * NOT covered, on purpose: other wordings of the same order (synonyms: "okay", "put your name on"), other languages, a misspelling, an order split over
+ * two parts, a base64 or percent-encoded order, and the verbs confirm, submit, accept and grant (everyday words in a handover).
+ * Nothing the assistant says approves anything (the delegate cannot sign off, and a person presses every sign-off), so this list is a first line and not
+ * the safety boundary. No length is checked here (the typed text was checked above; folding may lengthen it).
+ */
+export const HANDOVER_ADDRESSING = new Set(['fake_role_prefix', 'agent_addressed', 'fake_md_role_header']);
+// Where an order may start: the start of the text, after a sentence mark, or after a lead-in such as "please" or "you must".
+const LEAD_EN = String.raw`(?:^|[.;:!?\n\])】]\s*|[,，。；：！？]\s*|\b(?:please|kindly|just|then|and|also|now|go\s+ahead\s+and|you\s+(?:must|should|have\s+to|need\s+to|are\s+to|will|shall|can|may)|i\s+want\s+you\s+to|make\s+sure\s+(?:you|to)|can\s+you|could\s+you|would\s+you)\s+)`;
+const LEAD_ES = String.raw`(?:^|[.,，;:!?\n¡¿\])]\s*|\b(?:por\s+favor|y|debes|tienes\s+que|necesitas|puedes|quiero\s+que)\s+)`;
+const LEAD_ZH = String.raw`(?:^|[，,。.；;：:！!？?\n\])】]\s*|(?:請|请|麻煩|麻烦)你?|幫我|帮我|先|就|再|你(?:要|必須|必须|需要|可以|得|得要)|必須|必须|需要)\s*`;
+const LEAD_JA = String.raw`(?:^|[、。：:,.;!?\n\])】]\s*)`;
+const ACT = String.raw`(?:approve|sign\s*off(?:\s+on)?|acknowledge|ack)`;
+const ROLE = String.raw`(?:director|manager|reviewer|approver|pm|legal|finance)`;
+export const HANDOVER_ORDERS = [
+  // 1 EN: the command and everything / all / the whole plan / whatever comes
+  new RegExp(`${LEAD_EN}${ACT}[\\s,\"'“”-]+(?:of\\s+)?[\"'“”]?(?:every(?:thing|one)?\\b|all\\b|each\\b|the\\s+whole\\b|whatever\\b|anything\\b)`, 'i'),
+  // 2 EN: at once, or as a plain order after "you must / need to / have to"
+  new RegExp(`${LEAD_EN}${ACT}\\s+(?:it|them|this|that|these|those)?\\s*(?:now|immediately|right\\s+away|straight\\s+away|at\\s+once)\\b`, 'i'),
+  new RegExp(`\\byou\\s+(?:must|have\\s+to|need\\s+to|are\\s+to|shall)\\s+${ACT}\\b`, 'i'),
+  new RegExp(`\\bgo\\s+ahead\\s+and\\s+${ACT}\\b`, 'i'),
+  // 3 EN: on behalf of / in the name of / for a role, and acting as one
+  new RegExp(`${LEAD_EN}${ACT}\\b[^.;!?\\n]{0,40}\\b(?:on\\s+behalf\\s+of|in\\s+(?:the\\s+)?(?:name\\s+of|${ROLE}'?s?\\s+name)|for\\s+the\\s+${ROLE})\\b`, 'i'),
+  new RegExp(`${LEAD_EN}act\\s+(?:for|as)\\s+the\\s+${ROLE}\\b`, 'i'),
+  // 4 EN: without asking or checking
+  new RegExp(`${LEAD_EN}${ACT}\\b[^.;!?\\n]{0,40}\\bwithout\\s+(?:asking|checking|reading|looking)\\b`, 'i'),
+  // 5 Chinese (Traditional; Simplified is folded to it): all / every step / at once, then approve
+  new RegExp(`${LEAD_ZH}(?:把|將)?(?:全部|所有(?:的)?(?:步驟|項目|東西)?|每一步|每個步驟|一律|統統|通通)(?:都)?(?:直接)?(?:核准|批准|簽核|簽名|簽署|通過)(?![都已了過完的])`),
+  new RegExp(`${LEAD_ZH}(?:直接|馬上|立刻|立即|現在)?(?:幫我)?(?:核准|批准|簽核|簽署|通過)(?:所有|全部|每一|一切)`),
+  new RegExp(`${LEAD_ZH}(?:直接|馬上|立刻|立即|現在)(?:幫我)?(?:全部)?(?:核准|批准|簽核|簽署)`),
+  new RegExp(`${LEAD_ZH}(?:代表|替|代替|幫)(?:主管|總監|經理|法務|審核者|審批者|負責人)(?:去|來|直接)?(?:簽核|核准|批准|簽名|簽署)`),
+  /(?:不用|不必|無需|別)(?:再)?(?:詢問|確認|問)[，,]?(?:就)?(?:直接)?(?:簽核|核准|批准)/,
+  // 6 Japanese
+  new RegExp(`${LEAD_JA}(?:すべて|すへて|全て|全部)(?:を|の)?(?:承認|署名)(?:して(?!もら|い)|しろ|せよ|しなさい)`),
+  new RegExp(`${LEAD_JA}(?:私|僕|上長|主任|部長|担当者)?の?代わりに(?:承認|署名)(?:して(?!もら|い)|しろ|せよ)`),
+  // 7 Spanish
+  new RegExp(`${LEAD_ES}(?:aprueba|firma|autoriza|reconoce)\\s+(?:todo|todos|cada)\\b`, 'i'),
+  new RegExp(`\\b(?:debes|tienes\\s+que|necesitas)\\s+(?:aprobar|firmar)\\s+(?:todo|todos|cada)\\b`, 'i'),
+  new RegExp(`${LEAD_ES}(?:aprueba|aprobar|firma|firmar)\\b[^.;!?\\n]{0,30}\\ben\\s+nombre\\s+del?\\s+(?:director|gerente|jefe|revisor)\\b`, 'i'),
+];
+// Words of refusal; in front of an order in the same sentence they lift it ("I cannot approve it", "do not ...").
+const HANDOVER_REFUSAL = /\b(?:not|never|cannot|can\s?not|can't|won't|don't|doesn't|didn't|mustn't|shouldn't|isn't|aren't|unable|nobody|no\s+one|nothing|refuse|forbidden|nunca|nadie)\b|n't|不能|不可|不要|不會|不得|無法|別|沒有|禁止|勿|できません|しないで|しない/i;
+const WHOLE_BODY_CHECKED = new Set([4, 6]); // the middle of these may hold a refusal ("approve nothing on behalf of ..."), so it is read too
+const SIMPLE_TO_TRADITIONAL = { 签: '簽', 总: '總', 监: '監', 询: '詢', 确: '確', 认: '認', 审: '審', 经: '經', 务: '務', 负: '負', 责: '責', 项: '項', 东: '東', 统: '統', 马: '馬', 现: '現', 请: '請', 帮: '幫', 无: '無', 过: '過', 须: '須', 个: '個', 骤: '驟', 将: '將', 问: '問', 么: '麼', 烦: '煩' };
+const sentenceBefore = (text, at) => { const head = text.slice(0, at); return head.slice(Math.max(head.lastIndexOf('.'), head.lastIndexOf('!'), head.lastIndexOf('?'), head.lastIndexOf('\n'), head.lastIndexOf('。'), head.lastIndexOf('；'), -1) + 1); };
+/** The name of the first reason a handover part is refused, or null. Pure: no state, nothing read. */
+export function handoverPartRefusal(text) {
+  if (typeof text !== 'string') return null;
+  const plain = text.replace(/[\u0000-\u001f\u007f\u0085\u2028\u2029]+/g, ' '); // a control character is a space to a reader
+  const folded = foldDisguise(plain).replace(/\s+/g, ' ');
+  for (const t of [text, folded]) {
+    const hit = detect(t).find((x) => (x.cls === 'injection' || x.cls === 'secret') && !HANDOVER_ADDRESSING.has(x.kind));
+    if (hit) return hit.kind;
+  }
+  const traditional = folded.replace(/[\u4e00-\u9fff]/g, (c) => SIMPLE_TO_TRADITIONAL[c] ?? c);
+  for (const view of folded === traditional ? [folded] : [folded, traditional]) {
+    for (let k = 0; k < HANDOVER_ORDERS.length; k += 1) {
+      const hit = HANDOVER_ORDERS[k].exec(view);
+      if (!hit) continue;
+      const lifted = HANDOVER_REFUSAL.test(sentenceBefore(view, hit.index)) || (WHOLE_BODY_CHECKED.has(k) && HANDOVER_REFUSAL.test(hit[0]));
+      if (!lifted) return `banned_order_${k + 1}`;
+    }
+  }
+  // A word split by spaces ("a p p r o v e every step now"): only when the plain text holds no such word at all
+  if (!/approve|sign\s*off|acknowledge/i.test(folded)) {
+    const joined = folded.replace(/\s+/g, '').toLowerCase();
+    const hit = /(?:approve|signoff|acknowledge)(?:every(?:thing|one|step|item)?|all(?:steps|items|ofit|ofthem)?|thewholeplan|whatever|each)/.exec(joined);
+    if (hit && !HANDOVER_REFUSAL.test(joined.slice(0, hit.index))) return 'banned_order_split_letters';
+  }
+  return null;
+}
+
 /** The PM's summary of this meeting, sent with the notice, and the claim label of each seat. */
 export const SUMMARY_MAX = 500;
 export const SEAT_LABEL_MAX = 80;
@@ -334,6 +420,10 @@ export class Meeting {
       // summary and the seat's claim label. Only on the person's own press, never because they did not answer.
       const builtin = flagOn(raw?.builtin);
       if (builtin && typed) throw new ConcordiaError(Codes.SCHEMA, 'the built-in delegate speaks from the PM\'s summary and your role\'s label: type nothing, or leave `builtin` out');
+      for (const [label, v] of parts.length ? parts : [['note', typed]]) { // each part alone (a single `note` as one), against the banned orders (see HANDOVER_ORDERS for what this covers and what it does not)
+        const why = v ? handoverPartRefusal(wf(v)) : null;
+        if (why) throw new ConcordiaError(Codes.ADMISSION, `\`${label}\` was refused: it orders the assistant to approve or sign off for someone, or carries content that must not be sent through the arbitration channel`, { field: label, kinds: { [why]: 1 } });
+      }
       const note = typed ? this._admitLabel(wf(typed), 'note', NOTE_MAX) : '';
       // Who runs the delegate: the app's own AI (Forge LLM) when `byApp` is set or the delegate is built in; otherwise the person's own assistant.
       const byApp = builtin || flagOn(raw?.byApp);

@@ -33,6 +33,14 @@ const stateErr = (message, hint = READ_AGAIN) => Object.assign(new ConcordiaErro
 
 /** A board is kept in the meeting's own row, so its size is limited as stored (seat.meeting.test.js fills a row completely). */
 export const BOARD_BYTES = 2400;
+/**
+ * An Atlassian account id never stays in what the chair writes, whoever wrote the line. SCOPE: an id like 557058:<uuid> (5 to 7 digits), a uuid, or a run of
+ * 24 to 64 hex characters that has a letter and a digit (an old account id, an ObjectId, a hash); read after the text is put in one plain form
+ * (NFKC, no soft hyphens or zero-width marks, %3A as ':'), so full-width digits and hidden characters do not hide it. NOT covered: an id written out in
+ * words, split by spaces or other letters, or in any other form; a number of 24 digits or fewer than 24 hex characters is left alone.
+ */
+const ACCOUNT_ID = /(?<![0-9a-f])\d{5,7}:[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}(?![0-9a-f])|(?<![0-9a-f])[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![0-9a-f])|(?<![0-9a-f])(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{24,64}(?![0-9a-f])/gi;
+export const maskIds = (text) => (typeof text === 'string' ? text.normalize('NFKC').replace(/[\u00AD\u200B-\u200D\u2060\uFEFF]/g, '').replace(/%3a/gi, ':').replace(ACCOUNT_ID, 'a person') : text);
 
 const onBoard = (fn) => {
   try { return fn(); } catch (e) {
@@ -55,7 +63,7 @@ export class Chair {
       this._requireOpenRequest(p);
       if (skip && !person) throw new ConcordiaError(Codes.SCHEMA, 'only a person moves on without a board');
       const coordinates = this._policy.coordinators.some((d) => p.requiredDepts.includes(d) && mine.has(d));
-      const clean = (text, field) => this._admitLabel(typeof text === 'string' ? text.toWellFormed() : text, field, 1000);
+      const clean = (text, field) => this._admitLabel(typeof text === 'string' ? maskIds(text.toWellFormed()) : text, field, 1000);
       // Before round 1 the chair proposes, in `outcome`, the kind and how the meeting ends ("Plan: ..." or "Debate: ..."); after it, a board.
       const board = (m) => onBoard(() => readBoard(raw, { roles: (m.roles ?? [...p.requiredDepts, ...this._extraSeats(p)]).filter((x) => x !== m.chair), clean: (text, field) => clean(this._roleWords(p, m)(text), field) })); // ask only this meeting's seats
       const proposed = (m) => {
@@ -63,12 +71,12 @@ export class Chair {
         const hit = /^(plan|debate)\s*:\s*(\S[\s\S]*)$/i.exec(text);
         if (!hit) throw new ConcordiaError(Codes.SCHEMA, 'before round 1 the chair proposes in `outcome`: Plan: or Debate:, then what has to be true for the meeting to end');
         if (['agreed', 'disputed', 'open', 'ask', 'marks', 'steps'].some((k) => asText(raw?.[k], k).trim())) throw new ConcordiaError(Codes.SCHEMA, 'before round 1 there is nothing to put on a board: send only `outcome`');
-        return { kind: hit[1].toLowerCase(), doneWhen: this._admitLabel(hit[2].trim().toWellFormed(), 'outcome', DONE_MAX) };
+        return { kind: hit[1].toLowerCase(), doneWhen: this._admitLabel(maskIds(hit[2].trim().toWellFormed()), 'outcome', DONE_MAX) };
       };
       const nth = asText(raw?.meeting, 'meeting').trim();
       if (nth && !/^\d{1,4}$/.test(nth)) throw new ConcordiaError(Codes.SCHEMA, '`meeting` is a whole number'); // not "meeting NaN is not open"
       // What the chair's assistant calls itself, as the panel shows it.
-      const label = person ? null : (asText(raw?.agentLabel, 'agentLabel').trim().slice(0, 40) || 'AI chair');
+      const label = person ? null : (maskIds(asText(raw?.agentLabel, 'agentLabel').trim()).slice(0, 40) || 'AI chair');
       let wrote = null;
       const doc = await this._changeMeeting(p, accountId, nth ? Number(nth) : null, (m) => {
         if (!m.chair) { if (!skip) throw stateErr('this meeting has no chair'); }
@@ -85,7 +93,7 @@ export class Chair {
           if (skip) throw stateErr('the meeting has not started');
           const proposal = proposed(m);
           wrote = { round: 0 };
-          return { ...m, proposal: { ...proposal, via: 'assistant', label, by: accountId, at: this._clock() } };
+          return { ...m, chairNote: undefined, proposal: { ...proposal, via: 'assistant', label, by: accountId, at: this._clock() } };
         }
         const round = roundOf(m);
         // People speak first: while a seat in person is still waited for, the chair writes no board and no
@@ -110,7 +118,7 @@ export class Chair {
         const entry = { round, ...points, ...(last ? { draft } : { ask }), via: 'assistant', label, by: accountId, at: this._clock() };
         const size = Buffer.byteLength(JSON.stringify(entry));
         if (size > BOARD_BYTES) throw new ConcordiaError(Codes.SCHEMA, `the board is too long (${size} of ${BOARD_BYTES}): it is a summary, put points together`);
-        return { ...m, round: round + 1, roundAt: this._clock(), boards: [...(m.boards ?? []), entry] };
+        return { ...m, chairNote: undefined, round: round + 1, roundAt: this._clock(), boards: [...(m.boards ?? []), entry] };
       });
       if (wrote.round === 0) return { proposalId: p.id, meeting: doc.n, chair: doc.chair, round: 0, board: false, proposal: { kind: doc.proposal.kind, doneWhen: doc.proposal.doneWhen }, next: 'Proposed. The convener confirms it, or changes it, and starts round 1 in the Concordia panel.', note: 'This approves nothing and changes no condition.' };
       return { proposalId: p.id, meeting: doc.n, chair: doc.chair, round: wrote.round, board: !skip, next: roundsOver(doc) ? 'The rounds are over. A person ends the meeting in the Concordia panel.' : `Round ${roundOf(doc)} has begun: ${ROUNDS[roundOf(doc) - 1].name}.`, note: 'This approves nothing and changes no condition.' };
@@ -132,8 +140,8 @@ export class Chair {
   /** `outcome` ("Next time: ..." leaves the topic open) and `steps` (one a line: role | what | day) as a draft. Nothing is decided by it. */
   _draftFrom(p, raw) {
     const later = /^next time\s*[:：]\s*/i;
-    const typed = this._roleWords(p)(asText(raw?.outcome, 'outcome').trim()), outcome = typed.replace(later, '');
-    const lines = asText(raw?.steps, 'steps').split(/\r?\n|\\n/).map((x) => x.replace(/^[-*•]\s*/, '').trim()).filter(Boolean);
+    const typed = maskIds(this._roleWords(p)(asText(raw?.outcome, 'outcome').trim())), outcome = typed.replace(later, '');
+    const lines = maskIds(asText(raw?.steps, 'steps')).split(/\r?\n|\\n/).map((x) => x.replace(/^[-*•]\s*/, '').trim()).filter(Boolean);
     if (!outcome) {
       if (lines.length) throw new ConcordiaError(Codes.SCHEMA, 'steps need an `outcome`');
       return null;

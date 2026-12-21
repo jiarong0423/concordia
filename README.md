@@ -6,7 +6,7 @@ Concordia is a Forge app for Jira Cloud for any release that needs several peopl
 
 | | |
 |---|---|
-| **Demo video** | [Watch the 3:50 demo on YouTube](https://youtu.be/SlU-N_MZObY) |
+| **Demo video** | [Watch the 4:44 demo on YouTube](https://youtu.be/3zuvAJcre3E) |
 | **Install link** (Jira Cloud) | [Install Concordia][install] (needs a Jira Cloud site and an organization administrator) |
 | **Category** | Apps for Business Teams · **Bonus prize:** Best app with Atlassian MCP |
 | **Try locally (30 seconds)** | `cd forge-app && npm ci && npm run preview` (Node 22.13+) |
@@ -46,7 +46,7 @@ Open http://localhost:5177 (Node 22.13+). It runs the same panel and server code
 
 ## Judge it yourself (Jira Cloud)
 
-**Prerequisites:** a Jira Cloud site and an **organization administrator** to approve the Teamwork Graph read scopes on install. Once installed (production `3.19.0`), the Concordia panel appears automatically on every new work item (`concordia-panel-on-create`). One site administrator can walk the full flow with **Try sample**—no Rovo or MCP setup required.
+**Prerequisites:** a Jira Cloud site and an **organization administrator** to approve the Teamwork Graph read scopes on install. Once installed (production `3.20.0`), the Concordia panel appears automatically on every new work item (`concordia-panel-on-create`). One site administrator can walk the full flow with **Try sample**—no Rovo or MCP setup required.
 
 | Step | Do | You see |
 |---|---|---|

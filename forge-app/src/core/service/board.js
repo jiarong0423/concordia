@@ -1062,6 +1062,7 @@ export class Board {
       if (me.isAdministrator) await this._rememberSiteAdmin(accountId).catch((e) => console.error(`ERROR remembering a site administrator failed: ${e?.message ?? e}`));
       const adminIds = mine.length || me.isAdministrator ? [] : await this._helperIds();
       const ids = [accountId, me.delegate?.to, ...me.actingFor.map((a) => a.from), ...adminIds];
+      const meetingClock = [];
       for (const pr of proposals) {
         // Who opened it and who closed or re-opened it are shown by name, never by account id.
         ids.push(pr.createdBy, pr.outcome?.withdrawnBy, pr.outcome?.decidedBy, pr.outcome?.reopenedBy);
@@ -1106,6 +1107,8 @@ export class Board {
         if (meetings.length) {
           pr.meetings = meetings;
           for (const m of meetings) if (m.status === 'open') m.notes = this._notesFor(m);
+          // A meeting's turn and its total time end by the clock alone: an open panel must read again then.
+          for (const m of meetings) if (m.status === 'open') for (const at of [m.turn?.endsAt, m.endsAt]) meetingClock.push(Date.parse(at));
           for (const m of meetings) ids.push(...peopleIn(m).filter((x) => x !== ERASED));
         }
         if (ver?.proposalId === pr.proposalId && ver.label) {
@@ -1189,6 +1192,7 @@ export class Board {
         ...Object.values(dutyRoster).map((v) => Date.parse(`${v.to}T23:59:59.999Z`)),
         ...dels.map((d) => d.untilAt),
         ...proposals.flatMap((pr) => Object.values(pr.milestones ?? {}).map((v) => Date.parse(v))),
+        ...meetingClock,
       ].filter((t) => t > now);
       // An open panel asks only "has anything been written?", so it is told when to read again anyway (a leave that starts too).
       const turns = [...later, ...Object.values(dutyRoster).map((v) => Date.parse(`${v.from}T00:00:00Z`)).filter((t) => t > now)];

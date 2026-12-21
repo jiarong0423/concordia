@@ -251,7 +251,7 @@ export const NOT_A_PERSON = new Set(['system', 'unknown', ERASED]);
 export const UNREAD = Symbol('unread');
 /** The entry itself was written, only the pointer to it was not: the mark names the entry, so the record can show it is still there. */
 export const ANCHOR_LOST = 'anchor_not_written';
-export const GAP_HIDES_NO_WORK = new Set(['transition', ANCHOR_LOST, 'withdraw_proposal', 'create_proposal']);
+export const GAP_HIDES_NO_WORK = new Set(['transition', ANCHOR_LOST, 'withdraw_proposal', 'create_proposal', 'chair_meeting']); // a board summary missing hides no approval: the record shows the mark, the release gate does not close on it
 export const SEES_FOR_ITSELF = new Set(['get_board', 'get_board_version', 'get_progress']);
 export const noopJira = { comment: async () => {}, notify: async () => {}, onCommitted: async () => {}, onEscalated: async () => {} };
 export const MAX_NOTIFY = 25;

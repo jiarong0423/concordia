@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { pollPlan, IDLE_MS } from '../static/ui/src/panel.js';
+import { pollPlan, IDLE_MS, chairWait } from '../static/ui/src/panel.js';
 
 let n = 0;
 const ok = (m) => console.log(`  ok ${++n} ${m}`);
@@ -40,4 +40,20 @@ for (const ev of ['pointerdown', 'keydown', 'wheel', 'focusin', 'touchstart']) a
 assert.match(src, /Updates paused. Click to refresh./);
 assert.match(src, /visibilitychange[^\n]*wake\(\)/);
 ok('clicks, keys, scrolling, focus and touch wake it; the header reads "Updates paused. Click to refresh."; coming back to the tab resumes');
+
+// 6. the AI chair is not asked again before the answer can have changed (each ask that writes nothing is about 14 SQL requests)
+assert.equal(chairWait({ why: 'rovo_first', retryAt: T + 90_000 }, T), 91_500, 'after the Rovo window, plus a moment');
+assert.equal(chairWait({ why: 'rovo_first', retryAt: T + 9_000_000 }, T), 130_000, 'a clock that is far off is capped');
+assert.equal(chairWait({ why: 'rovo_first', retryAt: T - 5_000 }, T), 5_000, 'a time already past still waits five seconds');
+assert.equal(chairWait({ why: 'running' }, T), 60_000);
+assert.equal(chairWait({ why: 'nothing is due' }, T), 60_000);
+assert.equal(chairWait({ why: 'budget' }, T), 600_000);
+assert.equal(chairWait({ why: 'off' }, T), 1_800_000);
+assert.equal(chairWait({ why: 'failed' }, T), 30_000);
+assert.equal(chairWait(null, T), 30_000);
+const auto = src.slice(src.indexOf('function autoChair()'), src.indexOf('/** What the meetings agreed'));
+assert.match(auto, /S\.paused \|\| document\.hidden/, 'a paused or hidden panel does not ask the AI chair');
+assert.match(auto, /Date\.now\(\) < \(S\.chairNext\.get\(key\) \?\? 0\)/, 'it waits for what the server last said');
+assert.match(src, /S\.chairNext\.set\(chairKey\(p, m\), r\?\.ran \? 0 : Date\.now\(\) \+ chairWait\(r, Date\.now\(\)\)\)/, 'the answer sets the wait');
+ok('the AI chair is asked once, then not again until the Rovo window, the lock or the failure wait is over; never by a paused or hidden panel');
 console.log('PASS poll.idle.test.js');

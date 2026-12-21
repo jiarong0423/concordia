@@ -250,6 +250,7 @@ export function meetingView(doc, p, version = null, now = null) {
     totalMin: doc.totalMin ?? null,
     extended: Boolean(doc.extended),
     endsAt: endsAtOf(doc) ? iso(endsAtOf(doc)) : null,
+    chairNote: doc.chairNote ? { round: doc.chairNote.round, text: doc.chairNote.text } : null,
     turn: (() => { const t = inTurns(doc) && !overTime(doc, now) ? turnOf(doc, now) : null; return t ? { role: t.role, endsAt: iso(t.endsAt) } : null; })(),
     order: inTurns(doc) ? speakOrder(doc) : null,
     timeOver: overTime(doc, now),
