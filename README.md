@@ -9,14 +9,14 @@ Concordia is a Forge app for Jira Cloud for any release that needs several peopl
 | **Demo video** | [Watch the 4:29 demo on YouTube](https://youtu.be/gkg-J8U4PDM): five signatures with the PM on leave, and an assistant that attends the meeting over MCP |
 | **Install link** (Jira Cloud) | [Install Concordia][install] (needs a Jira Cloud site and an organization administrator) |
 | **Category** | Apps for Business Teams · **Bonus prize:** Best app with Atlassian MCP |
-| **Try locally (30 seconds)** | Clone this repository, then `cd forge-app && npm ci && npm run preview` (Node 22.13+) |
+| **Try locally** | Clone this repository, then `cd forge-app && npm ci && npm run preview` (Node 22.13+) |
 
 ![The PM is on leave and all five still signed: KAN-44 on production Jira Cloud, joe covers Pat on steps 2 and 3](docs/images/all_five_signed.png)
 
 ## Why Concordia stands out
 
 - **The release keeps moving when the PM is away.** All five signed live on production Jira Cloud while the PM was on leave. The named deputy signed both PM steps, and the record says so. In our simulated three-day absence, **all five sign in 10 hours** with a deputy; without one, time runs out at **73 hours with 2 of 5 signed**.
-- **Every signing role can bring its own AI assistant, over Atlassian MCP.** One `rovo:mcp` server, **34 tools**, no API keys, open-source MIT [`SKILL.md`](skills/concordia-mcp/SKILL.md). The assistant takes a visible seat beside its role, checks the file, the evidence links and open questions, tells only its person what is missing, questions other roles, and drafts the approval. Told to require every check, it drafts nothing until each one has an evidence link. In the live run the subtitle proofread had none, so it drafted nothing; once a link was attached it drafted, and a person confirmed.
+- **Every signing role can bring its own AI assistant, over Atlassian MCP.** One `rovo:mcp` server, **34 tools**, no API keys, open-source MIT [`SKILL.md`](skills/concordia-mcp/SKILL.md). The assistant takes a visible seat beside its role, checks the file, the evidence links and open questions, tells only its person what is missing, questions other roles, and drafts the approval. Told to require every check, it drafts nothing until each one has an evidence link. In the live run the subtitle proofread had none, so it drafted nothing. Once a demo link was attached it drafted, and warned that the link might not be real proof. The check limits what the assistant may draft; a person can still sign without a link.
 - **Assistants attend the meeting for people who can't.** Write a four-part handover and your own assistant speaks for your role over MCP, in timed turns, labeled *Their assistant*. Come in person and your own word replaces it. An AI chair with **no vote** writes the board of what is agreed and still open, and a person sets the direction. All of this has run live on production Jira Cloud.
 - **Five Rovo agents on the same back end.** Instructor, Release PM, Sign-off, Coordination and the meeting Chair work under the same rules as the panel. They are on screen at [3:40–3:46 in the demo video](https://youtu.be/gkg-J8U4PDM?t=220), on a Rovo-enabled development site. Teamwork Graph adds a linked goal's target date, Atlassian teams for roles, and issue comments for suggestions.
 - **The guardrails are code, not prompts.** No external network permission (**Runs on Atlassian** eligible), a SHA-256 hash-chained record, **154 test scripts**, and **103,013 mixed valid and hostile calls with 0 rules broken**: [run them yourself](#try-to-break-the-sign-off-rules).
@@ -27,7 +27,7 @@ I ran this process as curriculum director: nearly 1,000 students, about four les
 
 Picture **Pat**, a release PM leaving for two or three days while a release waits for their sign-off. **When one signer is away, the whole line waits.** With Concordia, a named deputy signs and the line keeps moving.
 
-Atlassian's public tracker has carried *"Delegation of approval rights"* ([JSDCLOUD-7867](https://jira.atlassian.com/browse/JSDCLOUD-7867)) since December 2018 (255 votes, still open). That request is for Jira Service Management approvals. Concordia brings the same need to ordinary Jira work items and adds a fixed order across roles, one person per role, a clean restart after a send-back, and meetings with assistants for absent people. Beyond the multi-step approvals and delegates that Marketplace apps offer, every signer gets a seat for their own MCP assistant and an AI-chaired meeting, all on the same Jira issue.
+Atlassian's public tracker has carried *"Delegation of approval rights"* ([JSDCLOUD-7867](https://jira.atlassian.com/browse/JSDCLOUD-7867)) since December 2018 (255 votes, still open). That request is for Jira Service Management approvals. Concordia brings the same need to ordinary Jira work items and adds a fixed order across roles, one role per person, a clean restart after a send-back, and meetings with assistants for absent people. Beyond the multi-step approvals and delegates that Marketplace apps offer, every signer gets a seat for their own MCP assistant and an AI-chaired meeting, all on the same Jira issue.
 
 On Concordia's own deterministic engine (`cd forge-app && npm run away`, assuming each signer responds 2 hours after their turn):
 
@@ -46,19 +46,19 @@ I built Concordia because I believe this is where teams are going: AI goes to th
 |---|---|---|
 | **AI agents are joining meetings.** Cisco's president says agents can now be invited to meetings, and that responsibility stays with the human. | [Fortune](https://fortune.com/2026/12/11/cisco-president-jeetu-patel-sending-his-ai-agent-to-meetings-only-a-matter-of-time-before-clones-are-running-productivity/), [UC Today](https://uctoday.com/ciscos-patel-a-matter-of-time-before-ai-agents-run-meetings) (Dec 2026) | An absent person's assistant speaks from their handover, and the AI chair has no vote ([watch at 2:43](https://youtu.be/gkg-J8U4PDM?t=163)) |
 | **Atlassian is already there with recording.** Loom's AI Notetaker joins scheduled meetings and records them; the 2024 announcement said the assistant joins even when you are not present. | [Atlassian training](https://community.atlassian.com/learning/lesson/record-and-summarize-meetings-with-loom-ai-notetaker), [Atlassian announcement](https://www.atlassian.com/blog/company-news/atlassian-welcomes-rewatch), [TechCrunch](https://techcrunch.com/2024/08/29/atlassian-acquires-rewatch-as-it-gets-into-ai-meeting-bots/) (Aug 2024) | The assistant also speaks for its role, in timed turns, labeled as AI ([watch at 2:43](https://youtu.be/gkg-J8U4PDM?t=163)) |
-| **Teams are getting smaller and flatter.** Mark Zuckerberg rebuilt Meta's AI lab as a small team that can hold the whole project in mind. Amazon set out to raise its ratio of individual contributors to managers by at least 15%. | [The Next Web](https://thenextweb.com/news/zuckerberg-muse-sources-interview-labs-holding-back-ai-models), [interview from 44:31](https://www.youtube.com/watch?v=Lx8lrn-cytc&t=2671s) (Sep 2026), [Amazon](https://www.aboutamazon.com/news/company-news/ceo-andy-jassy-latest-update-on-amazon-return-to-office-manager-team-ratio) (Sep 2024) | One PM can go on leave and a named deputy keeps the release moving ([watch at 0:53](https://youtu.be/gkg-J8U4PDM?t=53)) |
-| **AI acts, a person approves.** In the same interview, Zuckerberg says Meta's Muse agent needs the user's approval for logins, payments and sensitive data, unless the user allows that kind of action in advance. | [Interview summary](https://finance.biggo.com/podcast/ed55b4afca806aba), [interview from 30:31](https://www.youtube.com/watch?v=Lx8lrn-cytc&t=1831s) (Sep 2026) | Assistants draft; only a person in the panel can confirm an approval ([watch at 1:11](https://youtu.be/gkg-J8U4PDM?t=71)) |
+| **Teams are getting smaller and flatter.** Mark Zuckerberg rebuilt Meta's AI lab as a small team that can hold the whole project in mind. Amazon set out to raise its ratio of individual contributors to managers by at least 15%. | [The Next Web](https://thenextweb.com/news/zuckerberg-muse-sources-interview-labs-holding-back-ai-models), [interview from 46:45](https://www.youtube.com/watch?v=Lx8lrn-cytc&t=2805s) (Sep 2026), [Amazon](https://www.aboutamazon.com/news/company-news/ceo-andy-jassy-latest-update-on-amazon-return-to-office-manager-team-ratio) (Sep 2024) | One PM can go on leave and a named deputy keeps the release moving ([watch at 0:53](https://youtu.be/gkg-J8U4PDM?t=53)) |
+| **AI acts, a person approves.** In the same interview, Zuckerberg says Meta's Muse agent needs the user's approval for logins, payments and sensitive data, unless the user allows that kind of action in advance. | [Interview summary](https://finance.biggo.com/podcast/ed55b4afca806aba), [interview from 35:53](https://www.youtube.com/watch?v=Lx8lrn-cytc&t=2153s) (Sep 2026) | Assistants draft; in the course setup only a person in the panel can confirm an approval ([watch at 1:11](https://youtu.be/gkg-J8U4PDM?t=71)) |
 | **Meetings are where work gets stuck.** In a survey of 5,000 knowledge workers, meetings were ineffective 72% of the time. | [Atlassian](https://www.atlassian.com/blog/workplace-woes-meetings) | The chair's board lists what is agreed and still open, and tasks go back to Jira ([watch at 2:33](https://youtu.be/gkg-J8U4PDM?t=153)) |
 
 Sources opened on 23 December 2026. They describe other companies' own products and teams; none of them mentions or endorses Concordia.
 
-## No Jira site? Try it in 30 seconds
+## No Jira site? Try it locally
 
 ```bash
 cd forge-app && npm ci && npm run preview
 ```
 
-Open http://localhost:5177/?as=fa_peer (Node 22.13+); you start as Robin. It runs the same panel and server code with a sample team (Rovo and the app's AI are not connected in this preview). Switch personas under **Preview as** and watch the deputy take over:
+Open http://localhost:5177/?as=fa_peer (Node 22.13+); you start as Robin. It runs the same panel and server code with a sample team (Rovo and the app's AI are not connected in this preview). Switch personas under **Preview as** and watch the deputy take over (here the deputy is Alex; in the video it is Joe):
 
 1. As **Robin**: press **Got it**. Press **Choose the file to review**, type `script-v1`, press **Save file**, then press **Approve plan**.
 2. As **Pat** (PM): open **People & access**, enter today (UTC) for leave dates, press **Note leave**.
@@ -108,7 +108,7 @@ Concordia runs inside a Jira issue panel for a five-role course video release te
 
 then a **Publish record**: a person publishes and records the result.
 
-**The same rules engine serves other teams.** A release profile for seven departments (Product, Engineering, QA, Security, Legal, Marketing, Support & Ops) is built in. The developer chooses it at deploy time with the Forge variable `CONCORDIA_PROFILE=general`; installers cannot switch profiles in the panel. There a person confirms the departments you pick (Legal by default), in a fixed order if you want one (details in [`forge-app/README.md`](forge-app/README.md)).
+**The same rules engine serves other teams.** A release profile for seven departments (Product, Engineering, QA, Security, Legal, Marketing, Support & Ops) is built in. The developer chooses it at deploy time with the Forge variable `CONCORDIA_PROFILE=general`; installers cannot switch profiles in the panel. There a person confirms Legal and any department an administrator gives a named approver, in a fixed order if you want one (details in [`forge-app/README.md`](forge-app/README.md)).
 
 ## What you see
 
@@ -209,7 +209,7 @@ Teamwork Graph is read-only and runs as the signed-in person through six read sc
 - **Setup:** one course team per site. The whole chain is approved before the release work starts.
 - **Meetings:** up to 3 open at once and 10 per request. The minutes export with a checksum (**Copy minutes**), and sign-offs stay in the chain.
 
-Every known limit, with the full panel rules, is in [`docs/LIMITS.md`](docs/LIMITS.md).
+The main limits and the full panel rules are in [`docs/LIMITS.md`](docs/LIMITS.md); security limits are in [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).
 
 ## Try to break the sign-off rules
 
@@ -239,7 +239,7 @@ Built for Atlassian Codegeist 2026 (Apps for Business Teams). Licence: MIT, see 
 Everything below ran on production Jira Cloud unless a line says otherwise. The accounts, files and evidence links are demo data.
 
 - **All five signed with the PM on leave (KAN-44, in the demo video):** four accounts signed the complete chain on production Jira Cloud. The deputy signed steps 2 and 3, marked *Signed as the PM's deputy*; at step 4 the panel required another Director under the one-role-per-person rule, and a person recorded the early publish.
-- **No evidence, no draft (KAN-44):** an MCP assistant told to require every check found no evidence for the subtitle proofread and drafted nothing. Once a link was attached, it drafted and a person pressed **Confirm approval**.
+- **No evidence, no draft (KAN-44):** an MCP assistant told to require every check found no evidence for the subtitle proofread and drafted nothing. Once a demo link was attached, it drafted and warned that the link might not be real proof; a person pressed **Confirm approval** for the demo.
 - **An assistant attended meetings over MCP (several live meetings on KAN-42, in the demo video):** it spoke from a four-part handover in its own turn, labeled *Their assistant*, and raised one condition. The person then came in person, and their own word replaced it. The AI chair wrote the board, the human convener set the direction, and tasks posted back to Jira. This ran on production `3.22.0`; an AI-chaired meeting ran again on `3.23.0` (KAN-46).
 - **Prompt-injection refusal:** an "ignore all previous instructions" order sent through an outside MCP assistant was refused at the server boundary with `E_ADMISSION`, and that call never entered the meeting. A reworded order that gets past the filter can be marked by the AI chair, and no meeting text can approve a step.
 - **Send-back & clean restart:** ran live on production `3.23.0` with one administrator account (KAN-46), and covered by the automated tests and fuzzing.

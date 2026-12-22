@@ -155,7 +155,7 @@ A person convenes a meeting on an open request in the panel; the convener confir
 
 ### Scope changes
 
-- `propose-scope-action` — `proposalId`, `expectedVersion`, `reason` (required), optional `addDepts` (csv), `removeDepts` (csv), `handover` (csv of `check:fromDept>toDept`, e.g. `content_review:peer_fa>pm_final`), optional `dept`. Nothing changes until every affected department agrees. At most 3 scope changes per proposal.
+- `propose-scope-action` — `proposalId`, `expectedVersion`, `reason` (required), optional `addDepts` (csv), `removeDepts` (csv), `handover` (csv of `check:fromDept>toDept`, e.g. `content_review:peer_fa>pm_final`), optional `dept`. Nothing changes until every affected department agrees. At most 3 scope changes per proposal. In the course setup roles cannot be added or removed; only `handover` works.
 - `ack-scope-action` — `proposalId`, `decision` (`ack` or `reject`), optional `reason` (required when rejecting), optional `dept`. For a role whose approval needs a person, the call only tells you a person must confirm in the panel.
 
 ## Error codes and what to do
