@@ -24,7 +24,7 @@ The short version is in the [README](../README.md). This page keeps the full wor
 - The Chair agent in Rovo, asked single questions on a development site, did not find the meeting; the AI chair that ran the live production meetings is the app's own.
 - Full multi-turn Rovo chats have not been live-tested.
 - Team-to-department assignment ran live once, for a team whose one member already held the department; local tests cover the rest.
-- If the panel ever shows "Could not reach Concordia", reload and look at the result before pressing again.
+- If the panel ever shows "Could not reach Concordia", reload and look at the result before pressing again: on 2026-12-19 it appeared twice although the action had gone through, and the cause was not found.
 
 ## Panel and meeting rules in full
 

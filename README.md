@@ -16,12 +16,14 @@ Concordia is a Forge app for Jira Cloud for any release that needs several peopl
 ## Why Concordia Stands Out
 
 - **The release keeps moving when the PM is away.** On 2026-12-22 all five signatures landed on production Jira Cloud while the PM was on leave; the named deputy signed both PM steps. In our simulation of a three-day absence, the chain runs out of time at **73 hours with 2 of 5 signed**; with a deputy, all five sign in **10 hours** (`npm run away`: one person per role, each answering two hours after their turn).
-- **Every signing role can bring its own AI assistant, over Atlassian MCP.** One `rovo:mcp` server, **34 tools**, no API keys, open-source MIT [`SKILL.md`](skills/concordia-mcp/SKILL.md). The assistant can take a visible seat beside its role. It checks the file and the evidence, tells only its person what is missing, asks other roles questions and drafts the approval. In the live run, told to require every check, it found one without evidence and drafted nothing; once a link was attached it drafted, and a person pressed **Confirm approval**.
-- **Assistants attend the meeting for people who can't.** Write a four-part handover and your own assistant speaks for your role over MCP, in timed turns, labeled as AI. Come in person and your own word replaces it. An AI chair with **zero vote** writes the board of what is agreed and still open, and the human convener sets the direction. All of this has run live on production Jira Cloud.
+- **Every signing role can bring its own AI assistant, over Atlassian MCP.** One `rovo:mcp` server, **34 tools**, no API keys, open-source MIT [`SKILL.md`](skills/concordia-mcp/SKILL.md). The assistant can take a visible seat beside its role. It checks that the file is chosen, that every required check has its evidence link and that no question is waiting, tells only its person what is missing, asks other roles questions and drafts the approval; the person judges what is behind the links. In the live run, told to require every check, it found one without evidence and drafted nothing; once a link was attached it drafted, and a person pressed **Confirm approval**.
+- **Assistants attend the meeting for people who can't.** Write a four-part handover and your own assistant speaks for your role over MCP, in timed turns, labeled *Their assistant*. Come in person and your own word replaces it. An AI chair with **zero vote** writes the board of what is agreed and still open, and the human convener sets the direction. All of this has run live on production Jira Cloud.
 - **Five Rovo agents on the same back end.** Instructor, Release PM, Sign-off, Coordination and the meeting Chair work under the same rules as the panel. Teamwork Graph adds a linked goal's target date, Atlassian teams for roles, and issue comments for suggestions.
 - **The guardrails are code, not prompts.** No external network permission (**Runs on Atlassian** eligible), a SHA-256 hash-chained record, **154 test scripts**, and **103,013 mixed valid and hostile calls with 0 rules broken**: [run them yourself](#try-to-break-the-sign-off-rules).
 
-## Why Concordia
+## The problem
+
+I ran this process as curriculum director: nearly 1,000 students, about four lessons a week, one PM on three projects. When the PM was away, everything stopped.
 
 Picture **Pat**, a release PM leaving for two or three days while a release waits for their sign-off. **When one signer is away, the whole line waits.** Concordia keeps it moving: a named deputy signs, assistants check the work before anyone signs, and an absent person's assistant speaks for them in the meeting.
 
@@ -44,11 +46,13 @@ All of it lives in one Jira issue panel: **Atlassian MCP assistants** that verif
 cd forge-app && npm ci && npm run preview
 ```
 
-Open http://localhost:5177/?as=fa_peer (Node 22.13+); you start as Robin. The same panel and server code runs fully on your computer, with its own sample people (Jira, Rovo, MCP and the app's AI are not connected). Switch personas under **Preview as** to see the deputy take over in a few short steps:
+Open http://localhost:5177/?as=fa_peer (Node 22.13+); you start as Robin. The same panel and server code runs fully on your computer, with its own sample team (here Alex is the PM's deputy); Jira, Rovo, an MCP client and the app's AI are not connected. Switch personas under **Preview as** to see the deputy take over in a few short steps:
 
 1. As **Robin**: press **Got it**. Press **Choose the file to review**, type `script-v1`, press **Save file**, then press **Approve plan**.
 2. As **Pat** (PM): open **People & access**, enter today (UTC) for leave dates, press **Note leave**.
 3. As **Alex** (PM deputy): open **Board**. It shows *"Your turn as the PM's deputy"*. Press **Approve plan**.
+
+Judging the MCP part? The assistant's own tools answer in this preview too: [no evidence, no draft, and a refused order](docs/JUDGE_GUIDE.md#0-without-a-jira-site), in one paste.
 
 ## Judge it yourself (Jira Cloud)
 
@@ -73,7 +77,7 @@ Open http://localhost:5177/?as=fa_peer (Node 22.13+); you start as Robin. The sa
 |---|---|
 | Technological implementation | [How it fits together](#how-it-fits-together) · [Try to break the sign-off rules](#try-to-break-the-sign-off-rules) · [app README](forge-app/README.md) · [threat model](docs/THREAT_MODEL.md) |
 | Design | [What you see](#what-you-see): one panel, whose turn it is, one solid button, light & dark themes |
-| Potential impact | [Why Concordia](#why-concordia): all five signed with the PM on leave; the same rules engine serves other departments |
+| Potential impact | [The problem](#the-problem): all five signed with the PM on leave; the same rules engine serves other departments |
 | Innovation | [What you see](#what-you-see): per-role MCP assistant seats, AI-chaired meetings with zero vote, automatic PM deputy · [MCP skill](skills/concordia-mcp/SKILL.md) |
 | Presentation | [Demo video](https://youtu.be/r2FWj9vgh90) and [Judge it yourself](#judge-it-yourself-jira-cloud) |
 | **Bonus: Best app with Atlassian MCP** | 1 `rovo:mcp` server, **34 tools** (16 read-only, 18 write), zero API keys, open-source MIT [`SKILL.md`](skills/concordia-mcp/SKILL.md) |
@@ -122,9 +126,9 @@ then a **Publish record**: a person publishes and records the real result.
 When roles disagree before signing, Concordia runs structured meetings right inside the Jira issue:
 
 - **Timed 3-round structure:** the convener opens a topic, invites up to six roles (sending Jira notifications), picks a Plan or Debate format (or lets the AI Chair propose one), and runs timed rounds with turn enforcement.
-- **Absent? Send your assistant via MCP:** someone who cannot attend submits a 4-part handover; their external AI assistant (or the app's built-in delegate) is instructed to speak from that handover and is clearly labeled as AI.
+- **Absent? Send your assistant via MCP:** someone who cannot attend submits a 4-part handover; their external AI assistant (or the app's built-in delegate) is instructed to speak from that handover and is clearly labeled as an assistant.
 - **AI Chair with zero vote:** after each round it posts a board: **Agreed**, **Different views**, **Still open** and **Left the topic**. No text in a meeting can approve a step.
-- **Cost cap:** the chair runs on Forge's built-in LLM while someone has the panel open, capped at **US\$2/day per site**; Atlassian also caps the whole app at US\$1 per hour. If the model fails twice, the app posts a "Plain summary (no AI)", so every round still ends with a summary.
+- **Cost cap:** the chair runs on Forge's built-in LLM while someone has the panel open, capped at **US\$2/day per site** (Atlassian's own cap is in [LIMITS.md](docs/LIMITS.md)). If the model fails twice, the app posts a "Plain summary (no AI)", so every round still ends with a summary.
 - **Humans set the direction:** only the human convener can set the final direction (requiring at least one human statement), automatically posting each role's action items back to Jira and generating checksummed Markdown minutes. Meetings never approve a sign-off step.
 
 The panel calls a proposal a **request**, conditions **requirements** and sign-off **approval**. A general setup with seven departments (Product, Engineering, QA, Security, Legal, Marketing, Support & Ops) is available at deployment time via the developer Forge variable `CONCORDIA_PROFILE=general` (installers cannot switch profiles in the panel).
@@ -137,7 +141,7 @@ The panel calls a proposal a **request**, conditions **requirements** and sign-o
 
 Every request and both scheduled jobs go through one service layer, so the same rules apply to a person in the panel, a Rovo agent and an outside assistant. The install and new-work-item triggers only set things up. In the course setup, confirming an approval works only in the panel; so do changing members and recording a release result.
 
-Everything runs on Atlassian Forge with no external network permission in the manifest. The two workflow validators block nothing until an administrator adds them to a transition. What an outside assistant reads goes to the AI tool its owner connected.
+Everything runs on Atlassian Forge with no external network permission in the manifest. Add one of the two workflow validators to a transition and Jira itself refuses to close the issue while sign-offs are missing. What an outside assistant reads goes to the AI tool its owner connected.
 
 <details>
 <summary>The same diagram as text</summary>

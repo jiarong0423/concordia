@@ -7,4 +7,4 @@ What ran live, by date and release. The current results are in the [README](../R
 - **2026-12-19 (prod `3.3.0`, `3.12.0`, `3.14.0`, `3.15.0` & dev `8.1.0`, `8.10.0`):** two-to-four-account production runs covering sequential 5-step sign-off (`3.3.0`), AI-chaired meetings (`3.12.0`), MCP assistant meeting handover (`3.14.0`), PM deputy signing steps 2 and 3 and automatic panel display on new work items (`3.15.0`); Chair agent single-question checks on dev `8.1.0` and `8.10.0`.
 - **2026-12-07 to 2026-12-09 (dev `7.28.0` / prod `2.3.0`–`2.6.0`):** initial solo walkthroughs, MCP client seating & drafting, full sign-off with send-back on `2.6.0`, and single-question checks across the four course Rovo agents on a Forge demo/dev site.
 
-On 2026-12-19 the panel twice showed "Could not reach Concordia" although the action had gone through; the cause is not known.
+On 2026-12-19 the panel twice showed "Could not reach Concordia" although the action had gone through; a reload shows the result.

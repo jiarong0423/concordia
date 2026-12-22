@@ -201,7 +201,7 @@ export async function startPreview(port = PORT, { likeSite = process.argv.includ
       res.writeHead(500, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: false, error: { code: 'E_PREVIEW', message: String(e?.message ?? e) } }));
     }
   });
-  const defaultAs = courseTeam ? 'pm_lead' : 'alice';
+  const defaultAs = courseTeam ? 'fa_peer' : 'alice';
   await new Promise((r) => server.listen(port, '127.0.0.1', r));
   console.log(`preview on http://127.0.0.1:${port}/?preview=1&as=${defaultAs}`);
   console.log(`(server running — open the URL in your browser; press Ctrl+C to stop)`);
