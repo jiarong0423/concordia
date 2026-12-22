@@ -19,7 +19,7 @@ The short version is in the [README](../README.md). This page keeps the full wor
 - The list of voided sign-offs on the chain card is kept in settings, not in the hash-chained record.
 - Choosing the file to review for the first time after prior approvals exist, or changing it later, voids earlier approvals and restarts step 1 (concurrent signing during a version update is refused or voided inside the version lock); if storage fails mid-way through changing the file to review or moving a release earlier, the request stays locked in recalculation until the hourly job recovers it.
 - Reading an overdue request through most read-tagged MCP tools settles it at once, as the hourly job would; `get-context-action` also stores the comment references it issues.
-- The whole chain must be approved before the release work has to start (a request with no date asked for is planned 72 hours out).
+- The whole chain must be approved before the release work has to start (with no date asked for, approvals stay open for 72 hours).
 - One course team per site: the roles, the PM deputy and leave apply to every video.
 - The Chair agent in Rovo, asked single questions on a development site, did not find the meeting; the AI chair that ran the live production meetings is the app's own.
 - Full multi-turn Rovo chats have not been live-tested.

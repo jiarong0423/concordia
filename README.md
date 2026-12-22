@@ -36,7 +36,7 @@ On Concordia's own deterministic engine (`cd forge-app && npm run away`, assumin
 | 2 days | 54 hours | **10 hours** |
 | 3 days | **Out of time at 73 hours (2 of 5 signed)** | **10 hours** |
 
-The simulation has one person per role. A request with no date asked for is planned 72 hours out, so a three-day absence uses up the window.
+The simulation has one person per role. With no date asked for, approvals stay open for 72 hours, so a three-day absence uses up the window.
 
 All of it lives in one Jira issue panel: **Atlassian MCP assistants** that verify, draft and attend, **AI-chaired meetings**, **automatic PM leave cover**, **sequential 5-step review** and **clean send-back & reset**. People hold the final signature.
 
@@ -52,7 +52,7 @@ Open http://localhost:5177/?as=fa_peer (Node 22.13+); you start as Robin. Runs t
 2. As **Pat** (PM): open **People & access**, enter today (UTC) for leave dates, press **Note leave**.
 3. As **Alex** (PM deputy): open **Board**. It shows *"Your turn as the PM's deputy"*. Press **Approve plan**.
 
-Judging the MCP part? The assistant's own tools answer in this preview too: [no evidence, no draft, and a refused order](docs/JUDGE_GUIDE.md#0-without-a-jira-site), in one paste.
+Judging the MCP part? Restart the preview (Ctrl+C, then `npm run preview`) and the assistant's own tools answer here too: [no evidence, no draft, and a refused order](docs/JUDGE_GUIDE.md#0-without-a-jira-site), in one paste.
 
 ## Judge it yourself (Jira Cloud)
 
@@ -68,7 +68,7 @@ Judging the MCP part? The assistant's own tools answer in this preview too: [no 
 | 6 | Open **Already published? Record it**, choose **Published early**, press **Record early publish**, then open **Record** | complete SHA-256 hash-chained audit trail |
 
 - **Rovo agents** (on Rovo-enabled sites): after step 1, open **Concordia Coordination Agent** in Rovo chat and ask: *"What is blocking the sample request on this work item right now, and who needs to act?"*
-- **Atlassian MCP**: enable **Expose tools to MCP-compatible apps** in Atlassian Administration; on any open request press **Connect an assistant**, **Copy link**, and **Copy message**—no API keys needed.
+- **Atlassian MCP**: enable **Expose tools to MCP-compatible apps** in Atlassian Administration (the app is listed there as **Concordia-Arbiter**); on an open request (press **Try sample** on another work item if you finished the first) press **Connect an assistant**, **Copy link**, and **Copy message**—no API keys needed.
 - **Full step-by-step guide:** [`docs/JUDGE_GUIDE.md`](docs/JUDGE_GUIDE.md) covers expected UI states, the two-account PM deputy flow, and ready-to-paste Rovo/MCP prompts.
 
 ## For judges
@@ -184,6 +184,8 @@ A seat shows Checking, Draft ready, Verified · ready or Done, and a send-back r
 
 ![Bring your own assistant, you sign: 34 MCP tools, the same rules as the panel, a person confirms](docs/images/mcp_assistants.png)
 
+![No evidence, no draft: live on KAN-44, the assistant drafts only after the missing link is attached, and a person confirms](docs/images/no_evidence_no_draft.png)
+
 Five Rovo agents (instructor, release PM, sign-off and coordination, which share one Rovo skill, and the meeting chair, which is instructed to work only on its own meeting), and an Atlassian MCP server (`rovo:mcp`) with 34 tools. The panel flow works without Rovo.
 
 Teamwork Graph is read-only, executed as the signed-in user through six read scopes: linked goals (when the Jira due date has passed, the goal's target date drives the plan), team memberships (an admin can assign a team's first 25 members to a role), and recent issue comments (up to 25 comments from the last 30 days, allowing the Instructor agent to quote exact sentences when suggesting conditions). If Teamwork Graph data is unavailable on a site, Concordia degrades gracefully and the sign-off chain continues without it.
@@ -206,7 +208,7 @@ cd forge-app && npm ci && npm run fuzz:course
 node --no-warnings scripts/fuzz-attack.mjs 400 1
 ```
 
-`npm run fuzz:course` runs in ~30 seconds locally with no Jira site needed. It executes **500 randomized five-step histories** (out-of-turn sign-offs, dual-role attempts, leave transitions, send-backs, file version changes) and **50 concurrent burst runs** (up to 24 rounds × 60 simultaneous calls on a local SQL stand-in), verified by an independent rule checker: **2,528 approvals stored**, **12,312 refused or draft-only calls**, **1,004 send-backs**, and **over 37,000 non-approving concurrent calls** (exact count varies slightly with async scheduling) with **0 rules broken**. The deterministic attack suite (`node --no-warnings scripts/fuzz-attack.mjs 400 1`) runs locally and fires **103,013 mixed valid and hostile calls**: all 112 entry points tried, 93 reached a success path, **0 rules broken**.
+`npm run fuzz:course` runs in about a minute locally with no Jira site needed. It executes **500 randomized five-step histories** (out-of-turn sign-offs, dual-role attempts, leave transitions, send-backs, file version changes) and **50 concurrent burst runs** (up to 24 rounds × 60 simultaneous calls on a local SQL stand-in), verified by an independent rule checker: **2,528 approvals stored**, **12,312 refused or draft-only calls**, **1,004 send-backs**, and **about 37,000 non-approving concurrent calls** (exact count varies slightly with async scheduling) with **0 rules broken**. The deterministic attack suite (`node --no-warnings scripts/fuzz-attack.mjs 400 1`) runs locally and fires **103,013 mixed valid and hostile calls**: all 112 entry points tried, 93 reached a success path, **0 rules broken**.
 
 To reproduce the PM absence simulation (`cd forge-app && npm run away`, <1 second): four people sign five steps (each 2 hours after their turn starts) in **10 hours**. Without a deputy, a 2-day PM absence takes **54 hours** and a 3-day absence runs out of time at **73 hours** with only **2 of 5** signed. With a named PM deputy, both stay **10 hours**. All figures are asserted in `npm test` (154 test scripts, passing on Node 22 CI).
 
@@ -226,10 +228,10 @@ Everything below ran on production Jira Cloud unless a line says otherwise. The 
 
 - **All five signed with the PM on leave (KAN-44, in the demo video):** four accounts signed the complete chain on production Jira Cloud. The deputy signed steps 2 and 3, marked *Signed as the PM's deputy*; at step 4 the panel required another Director under the one-role-per-person rule, and a person recorded the early publish.
 - **No evidence, no draft (KAN-44):** an MCP assistant running in strict mode found missing evidence for the subtitle proofread and drafted nothing. Once a link was attached, it drafted and a person pressed **Confirm approval**.
-- **An assistant attended a meeting over MCP (KAN-42, in the demo video):** it spoke from a four-part handover in its own turn, labeled *Their assistant*, and raised one condition. The person then joined in person and their own word replaced it. The AI chair wrote the board with zero vote, the human convener set the direction, and tasks posted back to Jira.
-- **Prompt-injection refusal:** an injected order sent through an outside MCP assistant was refused at the server boundary with `E_ADMISSION`, and nothing entered the meeting.
+- **An assistant attended a meeting over MCP (KAN-42, in the demo video):** it spoke from a four-part handover in its own turn, labeled *Their assistant*, and raised one condition. The person then joined in person and their own word replaced it. The AI chair wrote the board with zero vote, the human convener set the direction, and tasks posted back to Jira. This ran on production `3.22.0`; an AI-chaired meeting ran again on `3.23.0` (KAN-46).
+- **Prompt-injection refusal:** an "ignore all previous instructions" order sent through an outside MCP assistant was refused at the server boundary with `E_ADMISSION`, and that call never entered the meeting. A reworded order that gets past the filter can be marked by the AI chair, and no meeting text can approve a step.
 - **Send-back & clean restart:** ran live on production `3.23.0` with one administrator account (KAN-46), and continuously covered by automated tests and fuzzing.
-- **5 Rovo agents & Teamwork Graph:** each of the five Rovo agents answered single questions on a Rovo-enabled development site, where a linked goal's target date also drove the release plan.
+- **5 Rovo agents & Teamwork Graph:** the four course agents answered questions about a live request on a Rovo-enabled development site, where a linked goal's target date also drove the release plan. The chair in the live production meetings is the app's own AI; the Rovo Chair agent did not find the meeting there (see [LIMITS.md](docs/LIMITS.md)).
 - **Automated verification:** 154 test scripts (`npm test`), the UI build check (`npm run verify:ui-build`) and randomized + concurrent fuzzing (`npm run fuzz:course`) pass on Node 22 CI; the deterministic attack suite (`node --no-warnings scripts/fuzz-attack.mjs 400 1`) passes locally with 103,013 calls and 0 rules broken.
 
 Runs on earlier releases are in [`docs/LIVE_LOG.md`](docs/LIVE_LOG.md). Full technical details: [`forge-app/README.md`](forge-app/README.md).
