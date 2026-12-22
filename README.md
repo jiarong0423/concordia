@@ -6,7 +6,7 @@ Concordia is a Forge app for Jira Cloud for any release that needs several peopl
 
 | | |
 |---|---|
-| **Demo video** | [Watch the 3:56 demo on YouTube](https://youtu.be/r2FWj9vgh90): five signatures with the PM on leave, and an assistant that attends the meeting over MCP |
+| **Demo video** | [Watch the 4:53 demo on YouTube](https://youtu.be/TtfMCZQds2M): five signatures with the PM on leave, and an assistant that attends the meeting over MCP |
 | **Install link** (Jira Cloud) | [Install Concordia][install] (needs a Jira Cloud site and an organization administrator) |
 | **Category** | Apps for Business Teams · **Bonus prize:** Best app with Atlassian MCP |
 | **Try locally (30 seconds)** | Clone this repository, then `cd forge-app && npm ci && npm run preview` (Node 22.13+) |
@@ -79,7 +79,7 @@ Judging the MCP part? The assistant's own tools answer in this preview too: [no 
 | Design | [What you see](#what-you-see): one panel, whose turn it is, one solid button, light & dark themes |
 | Potential impact | [The problem](#the-problem): all five signed with the PM on leave; the same rules engine serves other departments |
 | Innovation | [What you see](#what-you-see): per-role MCP assistant seats, AI-chaired meetings with zero vote, automatic PM deputy · [MCP skill](skills/concordia-mcp/SKILL.md) |
-| Presentation | [Demo video](https://youtu.be/r2FWj9vgh90) and [Judge it yourself](#judge-it-yourself-jira-cloud) |
+| Presentation | [Demo video](https://youtu.be/TtfMCZQds2M) and [Judge it yourself](#judge-it-yourself-jira-cloud) |
 | **Bonus: Best app with Atlassian MCP** | 1 `rovo:mcp` server, **34 tools** (16 read-only, 18 write), zero API keys, open-source MIT [`SKILL.md`](skills/concordia-mcp/SKILL.md) |
 | **Rovo agents** | **5 `rovo:agent` modules** + **1 shared `rovo:skill`** (`concordia-comment-to-condition`, used by the four course agents) on the same Forge service layer |
 | **Teamwork Graph** | **6 read-only scopes** reading linked Goals (target dates drive the plan), Teams (batch role assignment), and recent issue comments |
