@@ -6,7 +6,7 @@ Concordia is a Forge app for Jira Cloud for any release that needs several peopl
 
 | | |
 |---|---|
-| **Demo video** | [Watch the 4:49 demo on YouTube](https://youtu.be/bkMdXNLhAHY) |
+| **Demo video** | [Watch the 4:49 demo on YouTube](https://youtu.be/-i242iHETaE) |
 | **Install link** (Jira Cloud) | [Install Concordia][install] (needs a Jira Cloud site and an organization administrator) |
 | **Category** | Apps for Business Teams · **Bonus prize:** Best app with Atlassian MCP |
 | **Try locally (30 seconds)** | `cd forge-app && npm ci && npm run preview` (Node 22.13+) |
@@ -16,7 +16,7 @@ Concordia is a Forge app for Jira Cloud for any release that needs several peopl
 - **Eliminates PM leave bottlenecks:** When the PM notes leave, both PM steps route automatically to the pre-named deputy with zero ticket reassignment—cutting a simulated 3-day PM absence (**73h, 2/5 signed**) down to **10 hours** (`npm run away`: one person per role, each answering two hours after their turn).
 - **AI checks, humans sign:** Every role seats an **Atlassian MCP assistant** (34 tools, zero API keys, open-source MIT `SKILL.md`) that checks prerequisites privately and drafts approvals—while only humans can press **Confirm approval**.
 - **AI-chaired meetings inside Jira:** Resolve disagreements before signing with timed rounds, MCP assistant handovers, and an AI Chair on Forge LLM (ran live on production, capped at US\$2/day; a Rovo Chair agent is a second way in) with **zero vote**—only the human convener sets the direction.
-- **5 Rovo agents + Teamwork Graph:** Five `rovo:agent` modules (four share one `rovo:skill`; the meeting Chair reads only its own meeting), backed by 6 read-only Teamwork Graph scopes: a linked goal's target date drives the plan, an Atlassian team (its first 25 members) can be assigned to a role, and recent comments feed the suggestions.
+- **5 Rovo agents + Teamwork Graph:** Five `rovo:agent` modules (four share one `rovo:skill`; the meeting Chair is instructed to work only on its own meeting), backed by 6 read-only Teamwork Graph scopes: a linked goal's target date drives the plan, an Atlassian team (its first 25 members) can be assigned to a role, and recent comments feed the suggestions.
 - **Deterministic guardrails, not a prompt wrapper:** Zero external network egress (**Runs on Atlassian** eligible), SHA-256 hash-chained Forge SQL audit log, **154 test scripts**, **500 randomized histories (12,312 refused or draft-only calls)**, and **103,013 mixed valid and hostile calls (`node --no-warnings scripts/fuzz-attack.mjs 400 1`): all 112 entry points tried, 93 reached a success path, 0 rules broken**.
 
 ## Why Concordia
@@ -194,7 +194,7 @@ A seat shows Checking, Draft ready, Verified · ready or Done, and a send-back r
 
 ## Rovo, MCP and Teamwork Graph
 
-Five Rovo agents (instructor, release PM, sign-off and coordination, which share one Rovo skill, and the meeting chair, which reads only its own meeting), and an Atlassian MCP server (`rovo:mcp`) with 34 tools. The panel flow works without Rovo.
+Five Rovo agents (instructor, release PM, sign-off and coordination, which share one Rovo skill, and the meeting chair, which is instructed to work only on its own meeting), and an Atlassian MCP server (`rovo:mcp`) with 34 tools. The panel flow works without Rovo.
 
 Teamwork Graph is read-only, executed as the signed-in user through six read scopes: linked goals (when the Jira due date has passed, the goal's target date drives the plan), team memberships (an admin can assign a team's first 25 members to a role), and recent issue comments (up to 25 comments from the last 30 days, allowing the Instructor agent to quote exact sentences when suggesting conditions). If Teamwork Graph data is unavailable on a site, Concordia degrades gracefully and the sign-off chain continues without it.
 
@@ -244,7 +244,7 @@ Built for Atlassian Codegeist 2026 (Apps for Business Teams). Licence: MIT, see 
 - **Automatic PM leave cover:** verified live (PM notes leave, steps 2 and 3 route automatically to the pre-named deputy, one-role-per-person guard blocks step-1 signer from stepping into step 2, deputy signs steps 2 and 3 marked *Signed as the PM's deputy*).
 - **AI-chaired meetings & Atlassian MCP (34 tools):** verified live (meeting open & invites, AI Chair agenda proposal and round summary with zero vote, convener **Set the direction** write-back, MCP assistant speaking from a handover labeled *Their assistant*, MCP assistant checking & drafting step 2 confirmed by a human in the panel, light & dark Jira themes).
 - **5 Rovo agents & Teamwork Graph:** each of the five Rovo agents answered single questions live on a Rovo-enabled development site (the Coordination agent read a sample request; the three other course agents answered single questions on an open request; the Chair agent, asked on dev `8.1.0` and `8.10.0`, did not find the meeting; the AI Chair ran live on production Jira meetings; full multi-turn Rovo chat conversations have not been live-tested). Teamwork Graph goal target-date planning and team-to-department assignment were verified live on a development site and covered by automated tests.
-- **Automated test suite:** 154 test scripts (`npm test`), UI build check (`npm run build:ui && npm run verify:ui-build`), and randomized + concurrent fuzzing (`npm run fuzz:course`) pass on Node 22 CI; deterministic attack fuzzing (`node --no-warnings scripts/fuzz-attack.mjs 400 1`) passes locally; both Jira workflow validators are verified by automated tests.
+- **Automated test suite:** 154 test scripts (`npm test`), the UI build check (`npm run verify:ui-build`), and randomized + concurrent fuzzing (`npm run fuzz:course`) pass on Node 22 CI; deterministic attack fuzzing (`node --no-warnings scripts/fuzz-attack.mjs 400 1`) passes locally; both Jira workflow validators are verified by automated tests.
 
 <details>
 <summary>Live verification log (appendix)</summary>
