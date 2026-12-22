@@ -5,6 +5,7 @@
  * `seq` is the insertion order. Audit, sign-off and arbitration reads order by
  * it, because several rows can share the same millisecond timestamp.
  * Migration names are permanent: add new entries, never edit shipped ones.
+ * Every statement says IF NOT EXISTS: a run stopped after a statement but before its checkpoint repeats that statement.
  */
 export const MIGRATIONS = Object.freeze([
   {
@@ -81,15 +82,15 @@ export const MIGRATIONS = Object.freeze([
   },
   {
     name: 'v006_audit_add_prev_hash',
-    sql: `ALTER TABLE audit_log ADD COLUMN prev_hash VARCHAR(64) NOT NULL DEFAULT ''`,
+    sql: `ALTER TABLE audit_log ADD COLUMN IF NOT EXISTS prev_hash VARCHAR(64) NOT NULL DEFAULT ''`,
   },
   {
     name: 'v007_audit_add_hash',
-    sql: `ALTER TABLE audit_log ADD COLUMN hash VARCHAR(64) NOT NULL DEFAULT ''`,
+    sql: `ALTER TABLE audit_log ADD COLUMN IF NOT EXISTS hash VARCHAR(64) NOT NULL DEFAULT ''`,
   },
   {
     name: 'v008_audit_chain_unique',
-    sql: `CREATE UNIQUE INDEX uq_audit_chain ON audit_log (proposal_id, prev_hash)`,
+    sql: `CREATE UNIQUE INDEX IF NOT EXISTS uq_audit_chain ON audit_log (proposal_id, prev_hash)`,
   },
   {
     name: 'v009_create_requests',
@@ -112,7 +113,7 @@ export const MIGRATIONS = Object.freeze([
   },
   {
     name: 'v010_proposals_add_scope_rev',
-    sql: `ALTER TABLE proposals ADD COLUMN scope_rev INT NOT NULL DEFAULT 0`,
+    sql: `ALTER TABLE proposals ADD COLUMN IF NOT EXISTS scope_rev INT NOT NULL DEFAULT 0`,
   },
   {
     name: 'v011_create_scope_revisions',
@@ -161,12 +162,12 @@ export const MIGRATIONS = Object.freeze([
       PRIMARY KEY (issue_key, account_id)
     )`,
   },
-  { name: 'v015_idx_proposals_issue', sql: `CREATE INDEX idx_proposals_issue ON proposals (issue_key, created_at)` },
-  { name: 'v016_idx_proposals_state', sql: `CREATE INDEX idx_proposals_state ON proposals (state)` },
-  { name: 'v017_idx_requests_proposal', sql: `CREATE INDEX idx_requests_proposal ON requests (proposal_id, status)` },
-  { name: 'v018_idx_arbitrations_proposal', sql: `CREATE INDEX idx_arbitrations_proposal ON arbitrations (proposal_id, seq)` },
-  { name: 'v019_idx_signoffs_arbitration', sql: `CREATE INDEX idx_signoffs_arbitration ON signoffs (arbitration_id, seq)` },
-  { name: 'v020_idx_scope_revisions_proposal', sql: `CREATE INDEX idx_scope_revisions_proposal ON scope_revisions (proposal_id, seq)` },
+  { name: 'v015_idx_proposals_issue', sql: `CREATE INDEX IF NOT EXISTS idx_proposals_issue ON proposals (issue_key, created_at)` },
+  { name: 'v016_idx_proposals_state', sql: `CREATE INDEX IF NOT EXISTS idx_proposals_state ON proposals (state)` },
+  { name: 'v017_idx_requests_proposal', sql: `CREATE INDEX IF NOT EXISTS idx_requests_proposal ON requests (proposal_id, status)` },
+  { name: 'v018_idx_arbitrations_proposal', sql: `CREATE INDEX IF NOT EXISTS idx_arbitrations_proposal ON arbitrations (proposal_id, seq)` },
+  { name: 'v019_idx_signoffs_arbitration', sql: `CREATE INDEX IF NOT EXISTS idx_signoffs_arbitration ON signoffs (arbitration_id, seq)` },
+  { name: 'v020_idx_scope_revisions_proposal', sql: `CREATE INDEX IF NOT EXISTS idx_scope_revisions_proposal ON scope_revisions (proposal_id, seq)` },
   {
     name: 'v021_create_settings',
     sql: `CREATE TABLE IF NOT EXISTS settings (
@@ -186,7 +187,7 @@ export const MIGRATIONS = Object.freeze([
       created_at BIGINT NOT NULL
     )`,
   },
-  { name: 'v023_idx_delegations_to', sql: `CREATE INDEX idx_delegations_to ON delegations (to_account)` },
+  { name: 'v023_idx_delegations_to', sql: `CREATE INDEX IF NOT EXISTS idx_delegations_to ON delegations (to_account)` },
   {
     name: 'v024_create_drafts',
     sql: `CREATE TABLE IF NOT EXISTS drafts (
@@ -212,7 +213,7 @@ export const MIGRATIONS = Object.freeze([
       added_at BIGINT NOT NULL
     )`,
   },
-  { name: 'v026_idx_evidence_proposal', sql: `CREATE INDEX idx_evidence_proposal ON evidence (proposal_id, added_at)` },
+  { name: 'v026_idx_evidence_proposal', sql: `CREATE INDEX IF NOT EXISTS idx_evidence_proposal ON evidence (proposal_id, added_at)` },
   {
     name: 'v027_create_watchers',
     sql: `CREATE TABLE IF NOT EXISTS watchers (

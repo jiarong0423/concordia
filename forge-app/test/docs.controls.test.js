@@ -2181,7 +2181,7 @@ claim('audit-chain-integrity', () => d9Quiet(async () => {
     }
   }
   // a unique index on (proposal_id, prev_hash) blocks forks: a writer that still thinks the chain is empty clashes, reads again and links after the first entry
-  grab(code('adapters/sqlSchema.js'), /CREATE UNIQUE INDEX uq_audit_chain ON audit_log \(proposal_id, prev_hash\)/, 'the unique index on (proposal_id, prev_hash)');
+  grab(code('adapters/sqlSchema.js'), /CREATE UNIQUE INDEX IF NOT EXISTS uq_audit_chain ON audit_log \(proposal_id, prev_hash\)/, 'the unique index on (proposal_id, prev_hash)');
   const client = f60SqliteClient();
   const first = new f60SqlRepo(client);
   const late = new f60SqlRepo(client);

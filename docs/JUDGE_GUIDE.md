@@ -4,14 +4,14 @@ A course video passes through five roles before it goes out. Concordia puts that
 
 To see Jira itself refuse to close an issue while sign-offs are missing, go to section 1a.
 
-The installation link installs production `3.22.0` (five Rovo agents, 34 MCP tools, AI-chaired meetings, automatic panel display on new work items).
+The installation link installs production `3.23.0` (five Rovo agents, 34 MCP tools, AI-chaired meetings, automatic panel display on new work items). Right after a first install the app is still creating its tables: if the panel shows an error, wait a minute and reload.
 
 Section 1 needs one person. On a live Jira site each button click can take a few seconds—wait for each result before clicking again. The six-step quick path in the root README is even shorter.
 
 ## 0. Without a Jira site
 
 `cd forge-app && npm ci && npm run preview` (Node 22.13+), then open http://localhost:5177/?as=fa_peer (you start as Robin). It runs the same panel and server code with sample personas (Alex is the PM's deputy) and an in-memory store; Jira, Rovo, MCP and the app's AI are not connected, and restarting resets state. As Robin press **Got it**, press **Choose the file to review**, type `script-v1`, press **Save file** and then press **Approve plan**. Under **Preview as** choose Pat, open **People & access**, enter today (UTC) for both leave days and press **Note leave**; choose Alex and open **Board**.
-You should see: "Your turn as the PM’s deputy: approve the plan" and "Alex for Pat" on both PM steps. Press **Approve plan**: step 2 is signed and step 3 is Alex's turn.
+You should see: "Your turn as the PM’s deputy: approve the plan" and "Alex for Pat" on both PM steps. Press **Approve plan**: step 2 is signed and step 3 is Alex's turn. If you go on to all five steps, Dana's signature does not show the file label, because the preview account is named like her role.
 
 ## 1. Panel path, one person (no Rovo, no MCP)
 
@@ -84,14 +84,14 @@ These controls show only while a request is still open. After section 1 the requ
    Choosing the file is required before anyone approves a course request: with **No file chosen yet**, **Approve plan** is refused and says to choose the file first (the administrator's own **Try sample** request in section 1 is the one exception).
    You should see: a **File: script-v2** pill and an **Open link** link. The approval card now has a **File to review** line with the label and link (or says No file chosen yet), each signature given after the version was set shows the label next to the signer, and the **Record** tab has one **Approved deliverable version** entry per approval. Changing the label or link while signatures exist **voids them and restarts step 1** (the first press only asks; press **Confirm**); **Cancelled approvals** says which version each one covered, and the decision comment names the approved version.
 2. Open **Set step target dates (PM)**, pick dates for some steps and press **Save target dates** (each date counts until 18:00 UTC). In **All releases**, each release row shows **Ahead**, **On track** or **Behind** from those dates only; without dates it shows no verdict. A date that was missed stays the one its step is measured against, even if you move it. Target dates do not change the deadline: the chain stays open until the release work has to start (a request with no date asked for is planned 72 hours out), after which a person decides. The Progress & meetings tab shows the same verdict for the whole request as one line, or says no target dates are set.
-3. Set a target date after today on step 1 and have a second account that holds **Peer Instructor** press **Approve plan** once (the person who opened the request never signs step 1): a step approved before its date makes the release **Ahead**. Then press **Move up to 12h earlier…** in the overview.
+3. Set a target date after today on step 1 and have a second account that holds **Peer Instructor** press **Approve plan** once (the person who opened the request never signs step 1): a step approved before its date makes the release **Ahead**. Then press **Move up to 12h earlier…** on its row in **All releases**.
    You should see: one line with the old and new time, how many sign-offs will be voided, and a note if the PM's own earliest time is replaced. Press **Confirm move** to go ahead (nothing is written before). The release moves by at most 12 hours and never past another role's hard earliest time; if it cannot move, the panel says why and changes nothing. A move voids signatures and restarts step 1; a reviewer can still send it back afterwards.
 
 ## 1d. Optional: AI-chaired meeting inside the issue
 
 1. On any open request, press **More** and open **Progress & meetings**.
-2. Enter a topic, tick at least two roles, and start the meeting. Invited roles receive a Jira notification. With one account your other roles cannot join: keep **Content instructor (drafts)** ticked and choose the kind **Plan**.
-3. Keep the panel open and let the AI Chair propose the agenda (Forge's built-in LLM, capped at US\$2/day per site, and by Atlassian at US\$1 per hour for the whole app across all sites; the first two minutes are left to the Rovo Chair agent, if someone asks it). Allow about two minutes before the app's AI answers, or choose **Plan** yourself and press **Start round 1**. If the model fails twice, the app posts a "Plain summary (no AI)". Absent members can submit a handover so their MCP assistant is instructed to speak from their note (labeled as AI).
+2. Enter a topic, tick at least two roles, leave the kind on **The chair proposes** and press **Open meeting**. Invited roles receive a Jira notification. With one account your other roles cannot join: keep **Content instructor (drafts)** ticked.
+3. Keep the panel open: the AI Chair proposes the kind of meeting (Forge's built-in LLM, capped at US\$2/day per site, and by Atlassian at US\$1 per hour for the whole app across all sites; the first two minutes are left to the Rovo Chair agent, if someone asks it). Allow about two minutes before the app's AI answers, or choose **Plan** yourself, then press **Start round 1**. In your turn open **Your turn: speak now** and press **Add your view**: the chair sums up only a round in which somebody spoke. Its board then comes by itself after about two minutes. If the model fails twice, the app posts a "Plain summary (no AI)". Absent members can submit a handover so their MCP assistant is instructed to speak from their note (labeled as AI).
 4. After the round summary (**Agreed**, **Different views**, **Still open**, **Left the topic**; the AI Chair has no vote), only the human convener sets the direction, automatically posting each role's action items back to Jira comments.
 
 ## 2. Optional: Rovo agents (plans that include Rovo, or a Forge demo site)
