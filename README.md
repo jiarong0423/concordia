@@ -2,11 +2,11 @@
 
 **Multi-step Jira approvals that keep moving: fixed sign-off order, an automatic PM leave deputy, AI-chaired meetings, and per-role MCP assistants that check the work while people sign.**
 
-Concordia is a Forge app for Jira Cloud for any release that needs several people to sign in order. It ships set up for a five-step course video release, with a general seven-department profile chosen at deploy time. Assistants check and draft over Atlassian MCP; only people approve.
+Concordia is a Forge app for Jira Cloud for any release that needs several people to sign in order. It ships set up for a five-step course video release, with a general seven-department profile chosen at deploy time. Assistants check and draft over Atlassian MCP; in the course setup, only people approve.
 
 | | |
 |---|---|
-| **Demo video** | [Watch the 4:49 demo on YouTube](https://youtu.be/f1zKwPyEHOk) |
+| **Demo video** | [Watch the 4:49 demo on YouTube](https://youtu.be/bkMdXNLhAHY) |
 | **Install link** (Jira Cloud) | [Install Concordia][install] (needs a Jira Cloud site and an organization administrator) |
 | **Category** | Apps for Business Teams · **Bonus prize:** Best app with Atlassian MCP |
 | **Try locally (30 seconds)** | `cd forge-app && npm ci && npm run preview` (Node 22.13+) |
@@ -16,12 +16,12 @@ Concordia is a Forge app for Jira Cloud for any release that needs several peopl
 - **Eliminates PM leave bottlenecks:** When the PM notes leave, both PM steps route automatically to the pre-named deputy with zero ticket reassignment—cutting a simulated 3-day PM absence (**73h, 2/5 signed**) down to **10 hours** (`npm run away`).
 - **AI checks, humans sign:** Every role seats an **Atlassian MCP assistant** (34 tools, zero API keys, open-source MIT `SKILL.md`) that checks prerequisites privately and drafts approvals—while only humans can press **Confirm approval**.
 - **AI-chaired meetings inside Jira:** Resolve disagreements before signing with timed rounds, MCP assistant handovers, and an AI Chair (Rovo first when available, with Forge LLM fallback capped at US\$2/day—live-verified on production via Forge LLM) with **zero vote**—only the human convener sets the direction.
-- **5 Rovo agents + Teamwork Graph:** Five `rovo:agent` modules (four share one `rovo:skill`; the meeting Chair reads only its own meeting), backed by 6 read-only Teamwork Graph scopes pulling linked Goals, Teams, and comments directly into deterministic scheduling.
+- **5 Rovo agents + Teamwork Graph:** Five `rovo:agent` modules (four share one `rovo:skill`; the meeting Chair reads only its own meeting), backed by 6 read-only Teamwork Graph scopes: a linked goal's target date drives the plan, a whole Atlassian team can be assigned to a role, and recent comments feed the suggestions.
 - **Deterministic guardrails, not a prompt wrapper:** Zero external network egress (**Runs on Atlassian** eligible), SHA-256 hash-chained Forge SQL audit log, **154 tests**, **500 randomized histories (12,312 refused or draft-only calls)**, and **103,013 adversarial calls across 112/112 entry points (`node --no-warnings scripts/fuzz-attack.mjs 400 1`)—0 rules broken**.
 
 ## Why Concordia
 
-Picture **Pat**, a release PM leaving for two or three days while a release waits for their sign-off—the entire line stalls. **The problem isn't slow reviewers—it's that Jira approvals have no fixed order, no automatic leave cover, and no private pre-flight check.**
+Picture **Pat**, a release PM leaving for two or three days while a release waits for their sign-off. **The problem isn't slow reviewers: when one signer is away, the whole line waits.** Concordia adds a named deputy, a fixed order across roles, and a private check before anyone signs.
 
 Atlassian's public tracker has carried *"Delegation of approval rights"* ([JSDCLOUD-7867](https://jira.atlassian.com/browse/JSDCLOUD-7867)) since December 2018 (255 votes, still open). On Concordia's own deterministic engine (`cd forge-app && npm run away`, assuming each signer responds 2 hours after their turn):
 
@@ -38,7 +38,7 @@ Concordia solves this inside one Jira issue panel: **sequential 5-step review**,
 cd forge-app && npm ci && npm run preview
 ```
 
-Open http://localhost:5177 (Node 22.13+). It runs the same panel and server code locally with an in-memory store (Jira, Rovo, and MCP disconnected). Switch personas under **Preview as** to see the deputy take over in three clicks:
+Open http://localhost:5177 (Node 22.13+). It runs the same panel and server code locally with an in-memory store (Jira, Rovo, and MCP disconnected). Switch personas under **Preview as** to see the deputy take over in three short steps:
 
 1. As **Robin**: press **Got it**, then **Approve plan**.
 2. As **Pat** (PM): open **People & access**, enter today (UTC) for leave dates, press **Note leave**.
@@ -71,8 +71,8 @@ Open http://localhost:5177 (Node 22.13+). It runs the same panel and server code
 | Innovation | [What you see](#what-you-see): per-role MCP assistant seats, AI-chaired meetings with zero vote, automatic PM deputy · [MCP skill](skills/concordia-mcp/SKILL.md) |
 | Presentation | Demo video and [Judge it yourself](#judge-it-yourself-jira-cloud) |
 | **Bonus: Best app with Atlassian MCP** | 1 `rovo:mcp` server, **34 tools** (16 read-only, 18 write), zero API keys, open-source MIT [`SKILL.md`](skills/concordia-mcp/SKILL.md) |
-| **Bonus: Best Agents** | **5 `rovo:agent` modules** + **1 shared `rovo:skill`** (`concordia-comment-to-condition`, used by the four course agents) on the same Forge service layer |
-| **Bonus: Teamwork Graph** | **6 read-only scopes** reading linked Goals (target dates drive the plan), Teams (batch role assignment), and recent issue comments |
+| **Rovo agents** | **5 `rovo:agent` modules** + **1 shared `rovo:skill`** (`concordia-comment-to-condition`, used by the four course agents) on the same Forge service layer |
+| **Teamwork Graph** | **6 read-only scopes** reading linked Goals (target dates drive the plan), Teams (batch role assignment), and recent issue comments |
 
 ## How the 5-step chain works
 
@@ -103,7 +103,7 @@ then a **Publish record** that a person fills in after publishing. Concordia doe
 When roles disagree before signing, Concordia runs structured meetings right inside the Jira issue:
 - **Timed 3-round structure:** the convener opens a topic, invites up to six roles (sending Jira notifications), picks a Plan or Debate format (or lets the AI Chair propose one), and runs timed rounds with turn enforcement.
 - **Absent? Send your assistant via MCP:** someone who cannot attend submits a 4-part handover; their external AI assistant (or the app's built-in delegate) is instructed to speak from that handover and is clearly labeled as AI.
-- **AI Chair with zero vote and strict cost cap:** Rovo takes the chair first, falling back after 2 minutes to Forge's built-in LLM (`CONCORDIA_AI_CHAIR=off` disables it, capped at **US\$2/day per site**). All user text is passed as data, never instructions. After each round, the Chair posts an **Agreed / Disputed / Open** board.
+- **AI Chair with zero vote and strict cost cap:** Rovo takes the chair first, falling back after 2 minutes to Forge's built-in LLM (`CONCORDIA_AI_CHAIR=off` disables it, capped at **US\$2/day per site**). All user text is passed as data, never instructions. After each round, the Chair posts a board: **Agreed**, **Different views**, **Still open** and **Left the topic**.
 - **Humans set the direction:** only the human convener can set the final direction (requiring at least one human statement), automatically posting each role's action items back to Jira and generating checksummed Markdown minutes. Meetings never approve a sign-off step.
 
 The panel calls a proposal a **request**, conditions **requirements** and sign-off **approval**. A general setup with seven departments (Product, Engineering, QA, Security, Legal, Marketing, Support & Ops) is available at deployment time via the developer Forge variable `CONCORDIA_PROFILE=general` (installers cannot switch profiles in the panel).
@@ -145,7 +145,7 @@ flowchart TB
   MTG["Optional AI-chaired meeting<br/>zero vote · human sets direction"] -. "resolve disagreement" .-> F
   A & B & C & D & E -. "send back with a reason or change file" .-> X["Earlier approvals cancelled<br/>release re-planned"]
   X -. "new version or Ready for review" .-> A
-  DEP["PM on announced leave:<br/>the deputy signs as Stand-in"] -.-> B
+  DEP["PM on announced leave:<br/>the deputy signs for the PM"] -.-> B
   DEP -.-> C
 ```
 
@@ -199,7 +199,7 @@ A meeting approves no step and changes no requirement, plan, or file version; at
 <details>
 <summary>All known limits</summary>
 
-An assistant's seat label and a file label are text a person or agent types; they are shown as written and are not checked (a label can say anything, so read it with the name next to it). Of two agents taking the same seat at the same moment, one is refused; one agent can seat itself on any number of roles it holds. The seat of a role other than the PM stays if its person later loses the role (only PM seats are cleared when cover starts or ends). The seat button is named "Vacate", so it is not mistaken for the leave a person notes in advance. A new step target date has to be today (UTC) or later. A date that passed before its step was approved stays the one that step is measured against, even if the PM moves or clears it; a PM can still move a date before it passes. An approval, a send-back, a withdrawal and a decision on an escalated request are written to the record first, and are refused if that entry cannot be written. For other actions the action still goes through: the failure is logged and the record is marked incomplete, which the record check shows and which keeps the release gate closed; an entry that was written but whose pointer was not is checked against the record itself and does not keep it closed (if the database, the key-value store and Jira all fail together, only the log has it). Admin and role-grant changes go to a global chain not surfaced in the panel. In the course setup, a request always opens with all five roles, roles cannot be added or removed afterwards, decision-maker overrides to approve over the chain are disabled (escalations can only re-open or reject), and the committed workflow validator checks that all five role approvals are on file. The cross-review guard checks the account that opened the request, so if another role such as the PM opens a request on an instructor's behalf, that instructor can still sign step 1. If a stand-in with no role of their own opens a request with a role an instructor handed over, that instructor cannot. The list of voided sign-offs on the chain card is kept in settings, not in the hash-chained record. Choosing the file to review for the first time after prior approvals exist, or changing it later, voids earlier approvals and restarts step 1 (concurrent signing during a version update is refused or voided inside the version lock); if storage fails mid-way through changing the file to review or moving a release earlier, the request stays locked in recalculation until the hourly job recovers it. Reading an overdue request through most read-tagged MCP tools settles it at once, as the hourly job would; `get-context-action` also stores the comment references it issues. The whole chain must be approved before the release work has to start (a request with no date asked for is planned 72 hours out). One course team per site: the roles, the PM deputy and leave apply to every video.
+An assistant's seat label and a file label are text a person or agent types; they are shown as written and are not checked (a label can say anything, so read it with the name next to it). Of two agents taking the same seat at the same moment, one is refused; one agent can seat itself on any number of roles it holds. The seat of a role other than the PM stays if its person later loses the role (only PM seats are cleared when cover starts or ends). The button that ends an assistant's seat is **Remove**, so it is not mistaken for the leave a person notes in advance. A new step target date has to be today (UTC) or later. A date that passed before its step was approved stays the one that step is measured against, even if the PM moves or clears it; a PM can still move a date before it passes. An approval, a send-back, a withdrawal and a decision on an escalated request are written to the record first, and are refused if that entry cannot be written. For other actions the action still goes through: the failure is logged and the record is marked incomplete, which the record check shows and which keeps the release gate closed; an entry that was written but whose pointer was not is checked against the record itself and does not keep it closed (if the database, the key-value store and Jira all fail together, only the log has it). Admin and role-grant changes go to a global chain not surfaced in the panel. In the course setup, a request always opens with all five roles, roles cannot be added or removed afterwards, decision-maker overrides to approve over the chain are disabled (escalations can only re-open or reject), and the committed workflow validator checks that all five role approvals are on file. The cross-review guard checks the account that opened the request, so if another role such as the PM opens a request on an instructor's behalf, that instructor can still sign step 1. If a stand-in with no role of their own opens a request with a role an instructor handed over, that instructor cannot. The list of voided sign-offs on the chain card is kept in settings, not in the hash-chained record. Choosing the file to review for the first time after prior approvals exist, or changing it later, voids earlier approvals and restarts step 1 (concurrent signing during a version update is refused or voided inside the version lock); if storage fails mid-way through changing the file to review or moving a release earlier, the request stays locked in recalculation until the hourly job recovers it. Reading an overdue request through most read-tagged MCP tools settles it at once, as the hourly job would; `get-context-action` also stores the comment references it issues. The whole chain must be approved before the release work has to start (a request with no date asked for is planned 72 hours out). One course team per site: the roles, the PM deputy and leave apply to every video.
 
 </details>
 
@@ -228,12 +228,12 @@ Built for Atlassian Codegeist 2026 (Apps for Business Teams). Licence: MIT, see 
 
 ## Live verification summary
 
-- **Not re-tested live:** the live checks below ran on earlier production releases (the latest listed is `3.15.0`). The current `3.20.0` is covered by the local test scripts and fuzzing, not by a new live run.
+- **What ran live on `3.20.0`:** an AI-chaired round with its board, an assistant speaking over MCP, the person replacing it and a refused injected order, recorded on production on 2026-12-21 and 2026-12-22 for the demo video. The five-step sign-off chain, send-back and deputy cover last ran live on earlier production releases (up to `3.15.0`); on `3.20.0` they are covered by the local test scripts and fuzzing.
 - **Sequential 5-step review & publish record:** verified live on Jira Cloud across four accounts (automatic panel display on new work items, file-to-review guard, out-of-turn refusal, sequential sign-off, SHA-256 record verification, early publish recording).
 - **Send-back & clean restart:** verified live (reason required, earlier approvals cancelled and kept visible, **Ready for review** restarts cleanly at step 1).
 - **Automatic PM leave cover:** verified live (PM notes leave, steps 2 and 3 route automatically to the pre-named deputy, one-role-per-person guard blocks step-1 signer from stepping into step 2, deputy signs steps 2 and 3 marked *Signed as the PM's deputy*).
 - **AI-chaired meetings & Atlassian MCP (34 tools):** verified live (meeting open & invites, AI Chair agenda proposal and round summary with zero vote, convener **Set the direction** write-back, MCP assistant speaking from a handover labeled *Their assistant*, MCP assistant checking & drafting step 2 confirmed by a human in the panel, light & dark Jira themes).
-- **5 Rovo agents & Teamwork Graph:** each of the five Rovo agents answered single questions live on a Rovo-enabled development site (the Coordination agent read a sample request; the three other course agents answered single questions on an open request; the Chair agent answered on dev `8.1.0`/`8.10.0`, and the AI Chair ran live on production Jira meetings; full multi-turn Rovo chat conversations have not been live-tested). Teamwork Graph goal target-date planning and team-to-department assignment were verified live on a development site and covered by automated tests.
+- **5 Rovo agents & Teamwork Graph:** each of the five Rovo agents answered single questions live on a Rovo-enabled development site (the Coordination agent read a sample request; the three other course agents answered single questions on an open request; the Chair agent, asked on dev `8.1.0` and `8.10.0`, did not find the meeting; the AI Chair ran live on production Jira meetings; full multi-turn Rovo chat conversations have not been live-tested). Teamwork Graph goal target-date planning and team-to-department assignment were verified live on a development site and covered by automated tests.
 - **Automated test suite:** 154 test scripts (`npm test`), UI build check (`npm run verify:ui-build`), and randomized + concurrent fuzzing (`npm run fuzz:course`) pass on Node 22 CI; deterministic attack fuzzing (`node --no-warnings scripts/fuzz-attack.mjs 400 1`) passes locally; both Jira workflow validators are verified by automated tests.
 
 <details>
@@ -241,6 +241,7 @@ Built for Atlassian Codegeist 2026 (Apps for Business Teams). Licence: MIT, see 
 
 - **2026-12-07 / 2026-12-08 (dev `7.28.0` / prod `2.3.0`–`2.6.0`):** initial solo walkthroughs, MCP client seating & drafting, full sign-off with send-back on `2.6.0`, and single-question checks across the four course Rovo agents on a Forge demo/dev site.
 - **2026-12-19 (prod `3.3.0`, `3.12.0`, `3.14.0`, `3.15.0` & dev `8.1.0`, `8.10.0`):** two-to-four-account production runs covering sequential 5-step sign-off (`3.3.0`), AI-chaired meetings (`3.12.0`), MCP assistant meeting handover & PM deputy signing steps 2 and 3 (`3.14.0`), and automatic panel display on new work items (`3.15.0`); Chair agent single-question checks on dev `8.1.0` and `8.10.0`.
+- **2026-12-21 / 2026-12-22 (prod `3.20.0`):** AI-chaired rounds with the board, an outside assistant speaking over MCP from a handover, the person's own statement replacing it, the convener's direction posted back to Jira, and an injected order refused with `E_ADMISSION`. The release number is taken from the deployment times, which are earlier than the recordings.
 
 </details>
 
