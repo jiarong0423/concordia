@@ -40,6 +40,20 @@ The simulation has one person per role. With no date asked for, approvals stay o
 
 All of it lives in one Jira issue panel: **Atlassian MCP assistants** that verify, draft and attend, **AI-chaired meetings**, **automatic PM leave cover**, **sequential 5-step review** and **clean send-back & reset**. People hold the final signature.
 
+## Where teams are going: the evidence
+
+I built Concordia because I believe this is where teams are going: AI goes to the meeting, so people don't have to. They step in to decide and to sign.
+
+| What is happening | Source | In Concordia |
+|---|---|---|
+| **AI agents are joining meetings.** Cisco's president says agents can now be invited to meetings, and that responsibility stays with the human. | [Fortune](https://fortune.com/2026/12/11/cisco-president-jeetu-patel-sending-his-ai-agent-to-meetings-only-a-matter-of-time-before-clones-are-running-productivity/), [UC Today](https://uctoday.com/ciscos-patel-a-matter-of-time-before-ai-agents-run-meetings) (Dec 2026) | An absent person's assistant speaks from their handover, and the AI chair has no vote |
+| **Atlassian is already there with recording.** Loom's AI Notetaker joins scheduled meetings and records them; the 2024 announcement said the assistant joins even when you are not present. | [Atlassian training](https://community.atlassian.com/learning/lesson/record-and-summarize-meetings-with-loom-ai-notetaker), [Atlassian announcement](https://www.atlassian.com/blog/company-news/atlassian-welcomes-rewatch), [TechCrunch](https://techcrunch.com/2024/08/29/atlassian-acquires-rewatch-as-it-gets-into-ai-meeting-bots/) (Aug 2024) | The assistant also speaks for its role, in timed turns, labeled as AI |
+| **Teams are getting smaller and flatter.** Mark Zuckerberg rebuilt Meta's AI lab as a small team that can hold the whole project in mind. Amazon set out to raise its ratio of individual contributors to managers by at least 15%. | [The Next Web](https://thenextweb.com/news/zuckerberg-muse-sources-interview-labs-holding-back-ai-models), [interview from 44:31](https://www.youtube.com/watch?v=Lx8lrn-cytc&t=2671s) (Sep 2026), [Amazon](https://www.aboutamazon.com/news/company-news/ceo-andy-jassy-latest-update-on-amazon-return-to-office-manager-team-ratio) (Sep 2024) | One PM can go on leave and a named deputy keeps the release moving |
+| **AI acts, a person approves.** In the same interview, Zuckerberg says Meta's Muse agent needs the user's approval for logins, payments and sensitive data, unless the user allows that kind of action in advance. | [Interview summary](https://finance.biggo.com/podcast/ed55b4afca806aba), [interview from 30:31](https://www.youtube.com/watch?v=Lx8lrn-cytc&t=1831s) (Sep 2026) | Assistants draft; only a person in the panel can confirm an approval |
+| **Meetings are where work gets stuck.** In a survey of 5,000 knowledge workers, meetings were ineffective 72% of the time. | [Atlassian](https://www.atlassian.com/blog/workplace-woes-meetings) | The chair's board lists what is agreed and still open, and tasks go back to Jira |
+
+Sources opened on 23 December 2026. They describe other companies' own products and teams; none of them mentions or endorses Concordia.
+
 ## No Jira site? Try it in 30 seconds
 
 ```bash
