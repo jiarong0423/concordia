@@ -10,7 +10,7 @@ Section 1 needs one person. On a live Jira site each button click can take a few
 
 ## 0. Without a Jira site
 
-`cd forge-app && npm ci && npm run preview` (Node 22.13+), then open http://localhost:5177. It runs the same panel and server code with sample personas (Alex is the PM's deputy) and an in-memory store; Jira, Rovo, and MCP are not connected, and restarting resets state. Under **Preview as** choose Robin and press **Got it** and **Approve plan**; choose Pat, open **People & access**, enter today (UTC) for both leave days and press **Note leave**; choose Alex and open **Board**.
+`cd forge-app && npm ci && npm run preview` (Node 22.13+), then open http://localhost:5177/?as=fa_peer (you start as Robin). It runs the same panel and server code with sample personas (Alex is the PM's deputy) and an in-memory store; Jira, Rovo, MCP and the app's AI are not connected, and restarting resets state. As Robin press **Got it**, press **Choose the file to review**, type `script-v1`, press **Save file** and then press **Approve plan**. Under **Preview as** choose Pat, open **People & access**, enter today (UTC) for both leave days and press **Note leave**; choose Alex and open **Board**.
 You should see: "Your turn as the PM’s deputy: approve the plan" and "Alex for Pat" on both PM steps. Press **Approve plan**: step 2 is signed and step 3 is Alex's turn.
 
 ## 1. Panel path, one person (no Rovo, no MCP)
@@ -67,7 +67,7 @@ The app brings two workflow validators. This uses **No open Concordia decision**
 
 Use a request opened with **Try sample**, before it is finished. On any ordinary request, one person can sign one role's steps only, so two accounts cannot finish the entire five-step chain on their own, and a deputy who already signed step 1 is refused step 2.
 
-1. As an administrator open **People & access**, and in the **PM deputy** card open **Set the PM deputy**, search a second person (who holds no PM role) and press **Set PM deputy**.
+1. As an administrator open **People & access**, and in the **PM deputy** card open **Set the PM deputy**, search a second person and press **Set PM deputy**. Name a deputy who holds no other signing role. One person signs for one role only, so a deputy who signed the PM steps cannot also sign as Director; that step waits for another holder of the role.
    You should see: the name in the **PM deputy** card, "`<name>` covers PM leave" on the PM row of the **People and leave** grid, and **Deputy: `<name>`** on the PM rows of the request's **Status** tab. The deputy has no sign button yet.
 2. On an open request, before step 1 is signed or while a PM step is waiting, open **People & access**, choose **PM (steps 2 and 3)** in the **Leave** card, type today's date in UTC as the first day and press **Note leave**.
    You should see: the PM row of the grid in purple with "On leave `<date>` · `<name>` covers"; on the request's **Status** tab both PM rows read **Day Off** and **Covering now**.
@@ -91,7 +91,7 @@ These controls show only while a request is still open. After section 1 the requ
 
 1. On any open request, press **More** and open **Progress & meetings**.
 2. Enter a topic, tick at least two roles, and start the meeting. Invited roles receive a Jira notification.
-3. Let the AI Chair propose the agenda (Rovo when available, or Forge's built-in LLM capped at US\$2/day per site), then start round 1. Absent members can submit a handover so their MCP assistant is instructed to speak from their note (labeled as AI).
+3. Keep the panel open and let the AI Chair propose the agenda (Forge's built-in LLM, capped at US\$2/day per site; the first two minutes are left to the Rovo Chair agent, if someone asks it). Allow about two minutes before the app's AI answers, or choose **Plan** yourself and press **Start round 1**. If the model fails twice, the app posts a "Plain summary (no AI)". Absent members can submit a handover so their MCP assistant is instructed to speak from their note (labeled as AI).
 4. After the round summary (**Agreed**, **Different views**, **Still open**, **Left the topic**; the AI Chair has no vote), only the human convener sets the direction, automatically posting each role's action items back to Jira comments.
 
 ## 2. Optional: Rovo agents (plans that include Rovo, or a Forge demo site)

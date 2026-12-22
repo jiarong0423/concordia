@@ -67,7 +67,7 @@ Twelve parts were also checked live on earlier releases (4.6.0 to 7.11.0); they 
 | `read:jira-work` | reading the issue, linked issues, sub-task status and your permissions on the issue |
 | `write:jira-work` | comments and @mentions, issue properties, sub-tasks and their assignee (never the issue's status or due date) |
 | `read:jira-user` | Jira groups, people search, display names |
-| `storage:app` | change markers in Forge key-value storage, so unchanged boards and idle sweeps skip SQL |
+| `storage:app` | change markers in Forge key-value storage, so unchanged boards and idle sweeps skip SQL, and a gap mark when a record entry could not be written |
 | `report:personal-data` | weekly report of stored account ids; closed accounts are erased |
 | `read:graph:issue:jira`, `read:graph:goal:atlassian`, `read:graph:goal-update:atlassian`, `read:graph:team:atlassian`, `read:graph:user:atlassian`, `read:graph:issue-comment:jira` | read only, as the person: goals an issue (or its parent) supports with state and target date, your teams and their members, recent issue comments |
 
@@ -147,8 +147,8 @@ manifest.yml     5 rovo:agent, 1 rovo:skill, 1 rovo:mcp (34 tools), 36 actions, 
 skills/          the Rovo skill
 src/index.js     production wiring; src/resolver.js serves the panel; src/app.js dispatches calls
 src/core/        service, state machine, sign-off chain, team profiles, admission gate, audit chain, blockers, outcomes
-src/core/service/ the parts of the service: access, people, sign-off, intake, planning, board, audit, assistant seats
-src/adapters/    Forge SQL, access directory, Jira, issue context, sub-task status, Teamwork Graph, arbiter, hot-key storage, issue access
+src/core/service/ the parts of the service: access, people, sign-off, intake, planning, board, audit, assistant seats, meetings, AI chair
+src/adapters/    Forge SQL, access directory, Jira, issue context, sub-task status, Teamwork Graph, arbiter, hot-key storage, issue access, Forge LLM, panel visibility
 static/ui/src/   panel source
 test/            test scripts and helpers
 scripts/         UI build and verify, local preview, public export
@@ -156,7 +156,7 @@ scripts/         UI build and verify, local preview, public export
 
 ## Limits
 
-- **Live verification scope.** The five-step sign-off chain, send-back & restart, automatic PM deputy signing steps 2 and 3, AI-chaired meetings, MCP assistant meeting handovers, MCP step-2 verification & drafting, dark theme, and publish recording were verified live on Jira Cloud production (`3.3.0`–`3.15.0` series) across up to four accounts; each of the five Rovo agents answered single questions live on a Rovo-enabled development site (full multi-turn Rovo chat conversations have not been live-tested). Named approvers with receipts and a chain with five real people have not been run live. Two Jira workflow validators are verified by automated tests.
+- **Live verification scope.** The five-step sign-off chain, send-back & restart (one administrator account), automatic PM deputy signing steps 2 and 3, AI-chaired meetings, MCP assistant meeting handovers, MCP step-2 verification & drafting, dark theme, and publish recording were verified live on Jira Cloud production (`3.3.0`–`3.15.0` series) across up to four accounts; each of the five Rovo agents answered single questions live on a Rovo-enabled development site (full multi-turn Rovo chat conversations have not been live-tested). Named approvers with receipts and a chain with five real people have not been run live. Two Jira workflow validators are verified by automated tests. On `3.20.0` an AI-chaired round with its board, an assistant speaking over MCP, the person replacing it and a refused injected order ran live; the five-step chain, send-back and deputy cover were not repeated on that release.
 - **Course chain scope.** No student tickets, claim board, subtitle comparison, video generation or publish blocking on any video platform, and no connection to messaging, spreadsheet or ticketing systems. A turn notification is one @mention comment per step and plan. Halfway to a request's deadline the hourly sweeper adds one automatic @mention reminder for the people whose answer is missing, and it is never repeated; a person can send more (one per department and request every 4 hours). If sign-offs are not finished inside the window, a person decides.
 - **Teamwork Graph** results depend on the site's data and the viewer's access. Comments read are from the last 30 days (up to 25, first 1,000 characters each). If they cannot be read, there are no suggestions or open points from real comments; the rest of the flow works.
 - **Reading comments is rule-checked, not understood.** The quote check shows a sentence is in the comment, not that it states a condition. Open points are picked by fixed wording rules and can miss or over-flag.

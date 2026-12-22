@@ -32,7 +32,7 @@ The app is set up for a course video team by default: roles `peer_fa`, `pm_revie
 
 ## Connect a client
 
-1. A site or organisation administrator opens Atlassian Administration > Apps > Sites > your site > Connected apps > Concordia > Tools and turns the tools on (menu names change; look for the app's Tools page). Install the app on Jira only.
+1. A site or organisation administrator opens Atlassian Administration > Apps > Sites > your site > Connected apps > Concordia-Arbiter > Tools and turns the tools on (menu names change; look for the app's Tools page). Install the app on Jira only.
 2. Add the server to your MCP client over HTTP, with the URL `https://mcp.atlassian.com/forge/<appId>`,
    then enable it in the client and complete the OAuth consent for your Jira site.
 3. Every tool description starts with READ-ONLY or WRITES, so a client can ask for confirmation before any write.
