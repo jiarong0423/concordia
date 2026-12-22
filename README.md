@@ -23,7 +23,7 @@ Concordia is a Forge app for Jira Cloud for any release that needs several peopl
 
 ## The problem
 
-I ran this process as curriculum director: nearly 1,000 students, about four lessons a week, one PM on three projects. When the PM was away, everything stopped.
+I ran this process as curriculum director: nearly 1,000 students, about four lessons a week, one PM on three projects. When the PM was away, everything stopped. I had already automated lesson production with AI; the sign-offs and the meetings were still slow. I have also run a separate AI agent roundtable, with a locked topic and a chair that has no vote. Concordia brings both lessons into Jira.
 
 Picture **Pat**, a release PM leaving for two or three days while a release waits for their sign-off. **When one signer is away, the whole line waits.** Concordia keeps it moving: a named deputy signs, assistants check the work before anyone signs, and an absent person's assistant speaks for them in the meeting.
 
