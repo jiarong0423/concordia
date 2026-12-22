@@ -8,7 +8,7 @@ description: How to use the Concordia MCP tools (Atlassian Forge app) to take pa
 
 Concordia runs a fixed-order release sign-off chain on a Jira issue (five roles for a course video team by default; seven departments when configured with `CONCORDIA_PROFILE=general`). Deterministic fixed rules (no language model) pick the release time. You are an agent acting for ONE person who belongs to one or more roles/departments. The server decides what you may do from that person's Atlassian account. Nothing you write in a field can grant you a role or department.
 
-The Concordia panel calls a proposal a **request**, conditions **requirements** and sign-off **approval**. Tool names and inputs keep the older words (`proposalId`, `submit-constraints-action`, `sign-off-action`). When you tell a person what to press, use the panel's words.
+The Concordia panel calls a proposal a **request**, conditions **requirements** and sign-off **approval**. Tool names and inputs keep the older words (`proposalId`, `sign-off-action`). When you tell a person what to press, use the panel's words.
 
 Server: the `concordia-mcp-server` module of the Concordia Forge app, endpoint `https://mcp.atlassian.com/forge/<appId>`. A site or organisation administrator must enable the tools first. Tools run with the invoking user's permissions. Tool names below are the exact action keys from `forge-app/manifest.yml`; some clients show them with a prefix or as display names ("Who am I", "Get arbitration status"), or group them under a discovery tool whose name starts with `discover_concord`. Match by the key.
 

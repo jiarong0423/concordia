@@ -1,0 +1,37 @@
+# Known limits and full panel rules
+
+The short version is in the [README](../README.md). This page keeps the full wording.
+
+## Known limits
+
+- An assistant's seat label and a file label are text a person or agent types; they are shown as written and are not checked (a label can say anything, so read it with the name next to it).
+- Of two agents taking the same seat at the same moment, one is refused; one agent can seat itself on any number of roles it holds.
+- The seat of a role other than the PM stays if its person later loses the role (only PM seats are cleared when cover starts or ends).
+- The button that ends an assistant's seat is **Remove**, so it is not mistaken for the leave a person notes in advance.
+- A new step target date has to be today (UTC) or later.
+- A date that passed before its step was approved stays the one that step is measured against, even if the PM moves or clears it; a PM can still move a date before it passes.
+- An approval, a send-back, a withdrawal and a decision on an escalated request are written to the record first, and are refused if that entry cannot be written.
+- For other actions the action still goes through: the failure is logged and the record is marked incomplete, which the record check shows and which keeps the release gate closed; an entry that was written but whose pointer was not is checked against the record itself and does not keep it closed (if the database, the key-value store and Jira all fail together, only the log has it).
+- Admin and role-grant changes go to a global chain not surfaced in the panel.
+- In the course setup, a request always opens with all five roles, roles cannot be added or removed afterwards, decision-maker overrides to approve over the chain are disabled (escalations can only re-open or reject), and the committed workflow validator checks that all five role approvals are on file.
+- The cross-review guard checks the account that opened the request, so if another role such as the PM opens a request on an instructor's behalf, that instructor can still sign step 1.
+- If a stand-in with no role of their own opens a request with a role an instructor handed over, that instructor cannot.
+- The list of voided sign-offs on the chain card is kept in settings, not in the hash-chained record.
+- Choosing the file to review for the first time after prior approvals exist, or changing it later, voids earlier approvals and restarts step 1 (concurrent signing during a version update is refused or voided inside the version lock); if storage fails mid-way through changing the file to review or moving a release earlier, the request stays locked in recalculation until the hourly job recovers it.
+- Reading an overdue request through most read-tagged MCP tools settles it at once, as the hourly job would; `get-context-action` also stores the comment references it issues.
+- The whole chain must be approved before the release work has to start (a request with no date asked for is planned 72 hours out).
+- One course team per site: the roles, the PM deputy and leave apply to every video.
+- The Chair agent in Rovo, asked single questions on a development site, did not find the meeting; the AI chair that ran the live production meetings is the app's own.
+- Full multi-turn Rovo chats have not been live-tested.
+- Team-to-department assignment ran live once, for a team whose one member already held the department; local tests cover the rest.
+- If the panel ever shows "Could not reach Concordia", reload and look at the result before pressing again.
+
+## Panel and meeting rules in full
+
+**Who signs off** card: every step with its status, signer and time, and an assistant seat under each person. When a step's turn comes, its people listed in Concordia are mentioned on the issue (people who belong to a role only through a Jira group can act, but are not listed or @mentioned); the action card under the relay shows when they were notified and who pressed **Got it** (received ≠ signed), with the version, attached evidence links, any open parallel questions, and the one **Approve plan** / **Confirm approval** button. An outside assistant can take a seat under that role's step, shown by name: it gathers progress, verifies fixed-rule prerequisites (the file to review, check evidence, open questions) and marks the seat **Verified · ready** when complete, while only the person confirms. The **file to review** is chosen before the first approval of a course request: an approval with no file chosen is refused (an assistant's draft, a send-back and the administrator's own **Try sample** request are not approvals of a file, so they are exempt). It is shown on the approval card; each approval records the file it was given for, and a changed label or link voids earlier signatures and restarts step 1 and the PM can set **step target dates** and preview, then confirm, moving a release earlier.
+
+**In order**: a sign-off out of turn is refused, the account that opened the request never gives its cross-review, and one person signs the steps of one role only (the PM's two steps count as one role), whatever groups or cover they hold. Only a sample created via **Try sample** is exempt, and a sample never counts for the release gate. A one-instructor team has the PM open the request. A send-back needs a reason, keeps the earlier signatures as voided, and holds approvals until a new version is added or someone allowed presses **Ready for review**; then step 1 starts again. A request can be sent back three times; the fourth hands it to a person, who decides whether to re-open it.
+
+**Automatic PM cover**: only the PM has a deputy. An administrator names the deputy once; during the PM's announced leave (UTC dates) both PM steps go to the deputy by themselves (notification, reminders, signing, marked **Stand-in** in the panel and recorded as the PM's deputy; the publish task and closing a stuck request too) and go back when the leave ends. The PM can still sign during the leave. Name a deputy who holds no other signing role: one person signs for one role only, so a deputy who signed the PM steps cannot also sign as Director, and that step waits for another holder of the role. Other roles have no automatic deputy: the table flags leave that falls before the release. Separately, an administrator can name a stand-in for one person for up to two weeks (**While you are away**); an approval given with that person's role counts as that person's. Where a role has a named approver, the approval carries a receipt hash.
+
+**AI Chair with zero vote and strict cost cap:** the chair runs on Forge's built-in LLM while someone has the panel open (`CONCORDIA_AI_CHAIR=off` disables it, capped at **US\$2/day per site**). Atlassian also limits the whole app to US\$1 of Forge LLM use per hour across all sites; when that is reached, model calls fail until the next hour starts. It leaves the first two minutes of each turn to Rovo, in case someone asks the Chair agent. If the model fails twice, the app posts a "Plain summary (no AI)", so every round still ends with a summary. All user text is passed as data, never instructions. The admission check refuses known injection patterns; a reworded order can pass it and enter the meeting, where the chair can mark it, but no text in a meeting can approve a step. After each round, the Chair posts a board: **Agreed**, **Different views**, **Still open** and **Left the topic**.
