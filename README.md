@@ -16,9 +16,9 @@ Concordia is a Forge app for Jira Cloud for any release that needs several peopl
 ## Why Concordia Stands Out
 
 - **The release keeps moving when the PM is away.** On 2026-12-22 all five signatures landed on production Jira Cloud while the PM was on leave; the named deputy signed both PM steps. In our simulation of a three-day absence, the chain runs out of time at **73 hours with 2 of 5 signed**; with a deputy, all five sign in **10 hours** (`npm run away`: one person per role, each answering two hours after their turn).
-- **AI checks the work, people sign it.** Every signing role can seat its own assistant over **Atlassian MCP** (34 tools, no API keys, open-source MIT [`SKILL.md`](skills/concordia-mcp/SKILL.md)). In the live run it was told to draft only if every check passed: it found no evidence for one check and drafted nothing. Once a link was attached it drafted, and a person pressed **Confirm approval**.
-- **Meetings end with a written board.** An AI chair with **zero vote** runs timed rounds inside the Jira work item and lists what is agreed and what is still open. An absent person can send an assistant with a handover. The human convener sets the direction.
-- **Five Rovo agents and Teamwork Graph on the same back end.** The agents check, draft and chair. A linked goal's target date can drive the plan, an Atlassian team can fill a role, and issue comments feed the suggestions.
+- **Every signing role brings its own AI assistant, over Atlassian MCP.** One `rovo:mcp` server, **34 tools**, no API keys, open-source MIT [`SKILL.md`](skills/concordia-mcp/SKILL.md). The assistant takes a visible seat beside its role, checks the file and the evidence, tells only its person what is missing, asks other roles questions and drafts the approval. In the live run it found no evidence for one check and drafted nothing; once a link was attached it drafted, and a person pressed **Confirm approval**.
+- **Assistants attend the meeting for people who can't.** Write a four-part handover and your own assistant speaks for your role over MCP, in timed turns, labeled as AI. Come in person and your own word replaces it. An AI chair with **zero vote** writes the board of what is agreed and still open, and the human convener sets the direction. All of this has run live on production Jira Cloud.
+- **Five Rovo agents on the same back end.** Instructor, Release PM, Sign-off, Coordination and the meeting Chair work under the same rules as the panel. Teamwork Graph adds a linked goal's target date, Atlassian teams for roles, and issue comments for suggestions.
 - **The guardrails are code, not prompts.** No external network permission (**Runs on Atlassian** eligible), a SHA-256 hash-chained record, **154 test scripts**, and **103,013 mixed valid and hostile calls with 0 rules broken**: [run them yourself](#try-to-break-the-sign-off-rules).
 
 ## Why Concordia
@@ -105,6 +105,8 @@ then a **Publish record** that a person fills in after publishing. Concordia doe
 - **Publish record**: after the fifth approval the PM has one task; the result is recorded by a person, also as **Published early**.
 - **All releases** with **Waiting on** and recently released videos; on the Board, **Open points**, **Send reminder** and **Decided before**; Jira write-back (comment, properties, sub-tasks), Teamwork Graph goals and teams, and a SHA-256 hash-chained record kept in the app's own storage (a local anchor checks it while a request is open; when a decision ends, its newest entry is also put on the Jira issue as an anchor).
 ### AI-chaired meetings (zero vote, human-owned outcome)
+
+![Can't attend? Your own assistant speaks for your role over Atlassian MCP, and your word replaces it when you arrive](docs/images/assistant_in_meeting.png)
 
 When roles disagree before signing, Concordia runs structured meetings right inside the Jira issue:
 - **Timed 3-round structure:** the convener opens a topic, invites up to six roles (sending Jira notifications), picks a Plan or Debate format (or lets the AI Chair propose one), and runs timed rounds with turn enforcement.
