@@ -4,7 +4,7 @@ A course video passes through five roles before it goes out. Concordia puts that
 
 To see Jira itself refuse to close an issue while sign-offs are missing, go to section 1a.
 
-The installation link installs production `3.20.0` (five Rovo agents, 34 MCP tools, AI-chaired meetings, automatic panel display on new work items).
+The installation link installs production `3.22.0` (five Rovo agents, 34 MCP tools, AI-chaired meetings, automatic panel display on new work items).
 
 Section 1 needs one person. On a live Jira site each button click can take a few seconds—wait for each result before clicking again. The six-step quick path in the root README is even shorter.
 
@@ -39,7 +39,7 @@ You should see: "Your turn as the PM’s deputy: approve the plan" and "Alex for
 6. Press **Approve plan**.
    You should see: step 1 **Signed** with your name and time; step 2 **PM draft review** is the current turn and was notified, and the action card now reads **Approve as PM Review**. Only one role can sign at a time, although you hold all five.
 7. In the action card open **Send back** beside **Approve plan**, press **Send back** once without a reason, then type a reason, keep "The work needs to be redone" and press **Send back**.
-   You should see: first "Give a reason for sending it back"; then "Sent back. Approvals wait for the new work, then start again at step 1.", the action card turns red with your reason and "1 approval cancelled · starts again at step 1", **Cancelled approvals (1)** under **Who signs off**, no sign button, and an issue comment with the reason. Nobody can approve the version that was just sent back.
+   You should see: first "Give a reason for sending it back"; then "Sent back. Approvals wait for the new work, then start again at step 1.", the action card turns red with your reason and "1 approval cancelled · starts again at step 1", **Cancelled approvals (1)** under **Who signs off**, no sign button, and an issue comment with the reason. Nobody can approve until someone adds a new version or presses **Ready for review**; Ready for review does not require a new file.
 8. Press **Ready for review** in the card (or **Add the new version**, which opens **Choose the file to review** under **Who signs off**).
    You should see: step 1 is the current turn again and was notified.
 9. Press **Approve plan** five times, one step after another.
@@ -90,8 +90,8 @@ These controls show only while a request is still open. After section 1 the requ
 ## 1d. Optional: AI-chaired meeting inside the issue
 
 1. On any open request, press **More** and open **Progress & meetings**.
-2. Enter a topic, tick at least two roles, and start the meeting. Invited roles receive a Jira notification.
-3. Keep the panel open and let the AI Chair propose the agenda (Forge's built-in LLM, capped at US\$2/day per site; the first two minutes are left to the Rovo Chair agent, if someone asks it). Allow about two minutes before the app's AI answers, or choose **Plan** yourself and press **Start round 1**. If the model fails twice, the app posts a "Plain summary (no AI)". Absent members can submit a handover so their MCP assistant is instructed to speak from their note (labeled as AI).
+2. Enter a topic, tick at least two roles, and start the meeting. Invited roles receive a Jira notification. With one account your other roles cannot join: keep **Content instructor (drafts)** ticked and choose the kind **Plan**.
+3. Keep the panel open and let the AI Chair propose the agenda (Forge's built-in LLM, capped at US\$2/day per site, and by Atlassian at US\$1 per hour for the whole app across all sites; the first two minutes are left to the Rovo Chair agent, if someone asks it). Allow about two minutes before the app's AI answers, or choose **Plan** yourself and press **Start round 1**. If the model fails twice, the app posts a "Plain summary (no AI)". Absent members can submit a handover so their MCP assistant is instructed to speak from their note (labeled as AI).
 4. After the round summary (**Agreed**, **Different views**, **Still open**, **Left the topic**; the AI Chair has no vote), only the human convener sets the direction, automatically posting each role's action items back to Jira comments.
 
 ## 2. Optional: Rovo agents (plans that include Rovo, or a Forge demo site)
