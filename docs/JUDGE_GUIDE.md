@@ -108,7 +108,7 @@ These controls show only while a request is still open. After section 1 the requ
 1. On any open request, press **More** and open **Progress & meetings**.
 2. Open **Open a new topic**, enter a topic, tick at least two roles, leave the kind on **The chair proposes** and press **Open meeting**. Invited roles receive a Jira notification. With one account your other roles cannot join: keep **Content instructor (drafts)** ticked.
 3. Keep the panel open: the AI Chair proposes the kind of meeting (Forge's built-in LLM, capped at US\$2/day per site, and by Atlassian at US\$1 per hour for the whole app across all sites; the first two minutes are left to the Rovo Chair agent, if someone asks it). Allow about two minutes before the app's AI answers, or choose **Plan** yourself, then press **Start round 1**. In your turn open **Your turn: speak now** and press **Add your view**: the chair sums up only a round in which somebody spoke. Its board then comes by itself after about two minutes. If the model fails twice, the app posts a "Plain summary (no AI)". Absent members can submit a handover so their MCP assistant is instructed to speak from their note (labeled *Their assistant*).
-4. After the round summary (**Agreed**, **Different views**, **Still open**, **Left the topic**; the AI Chair has no vote), only the human convener sets the direction, automatically posting each role's action items back to Jira comments.
+4. After the round summary (**Agreed**, **Different views**, **Still open**, **Left the topic**; the AI Chair has no vote), only the human convener sets the direction: open **End the meeting**, write what was settled, choose who does each step (or untick it) and press **Set the direction**. The outcome and each role's action items are posted back to Jira comments.
 
 ## 2. Optional: Rovo agents (plans that include Rovo, or a Forge demo site)
 
@@ -137,6 +137,7 @@ These controls show only while a request is still open. After section 1 the requ
 
 ## 4. If something differs
 
+- "Not saved. Try again.": your draft is kept; submit it again when it comes back.
 - No welcome card: you already hold a role, or the issue already has a request. Open an issue that has no request. If you hold every role, **Try sample** is there next to **New request**; if you hold only some, first go to **People & access → Try it alone (demo mode)** and press **Remove all my roles** (press twice). With exactly one role that button is not there: press **Take all roles** instead.
 - "Not notified: nobody is listed for this role": add a person to that role.
 - **Needs a person** appears on its own: the release work had to start and the approvals were not finished.

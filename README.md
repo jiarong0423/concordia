@@ -61,7 +61,7 @@ Judging the MCP part? The assistant's own tools answer in this preview too: [no 
 | Step | Do | You see |
 |---|---|---|
 | 1 | Open a standard work item (panel appears automatically; or press Apps → **Concordia**), then press **Try sample** | a sample video collecting requirements |
-| 2 | Three times: press **Use draft**, then submit | **Release moved**, **Why this time**, and Step 1 active |
+| 2 | Three times: press **Use draft**, then submit | **Release moved** and Step 1 active; **Why this time** is under **More** |
 | 3 | Press **Got it**, then **Approve plan** | received is separate from signed; only the next role can sign |
 | 4 | Press **Send back** with a reason, then **Ready for review** | earlier approval cancelled; Step 1 starts clean |
 | 5 | Press **Approve plan** five times | all five signed; publish step reads **Not recorded** |
