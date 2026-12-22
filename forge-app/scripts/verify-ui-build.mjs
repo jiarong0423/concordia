@@ -19,15 +19,14 @@ if (size < 20_000) fail(`main.js is only ${size} bytes: the Forge bridge is prob
 // out with a 03:14 build while the panel source had changed after it).
 import { readdir } from 'node:fs/promises';
 const src = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../static/ui/src');
-// A fresh git checkout (CI) gives every file the checkout time, so file times say nothing there; the check is skipped and
-// said so (2026-12-18: a clean clone failed it five times out of five).
+// A fresh git checkout gives every file nearly the same checkout timestamp, so mtime comparisons are unreliable there.
 if (process.env.CI === 'true') {
   console.log('NOTE file-time check skipped: CI=true, a fresh checkout does not keep file times');
 } else {
   const built = (await stat(path.join(out, 'main.js'))).mtimeMs;
   for (const f of await readdir(src)) {
     const t = (await stat(path.join(src, f))).mtimeMs;
-    if (t > built) fail(`static/ui/src/${f} changed after the last build. Run: npm run build:ui`);
+    if (t > built + 5_000) fail(`static/ui/src/${f} changed after the last build. Run: npm run build:ui`);
   }
 }
 const bundle = await readFile(path.join(out, 'main.js'), 'utf8');

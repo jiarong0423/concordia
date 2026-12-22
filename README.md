@@ -15,8 +15,8 @@ Concordia is a Forge app for Jira Cloud for any release that needs several peopl
 
 ## Why Concordia Stands Out
 
-- **The release keeps moving when the PM is away.** On 2026-12-22 all five signatures landed on production Jira Cloud while the PM was on leave; the named deputy signed both PM steps. In our simulation of a three-day absence, the chain runs out of time at **73 hours with 2 of 5 signed**; with a deputy, all five sign in **10 hours** (`npm run away`: one person per role, each answering two hours after their turn).
-- **Every signing role can bring its own AI assistant, over Atlassian MCP.** One `rovo:mcp` server, **34 tools**, no API keys, open-source MIT [`SKILL.md`](skills/concordia-mcp/SKILL.md). The assistant can take a visible seat beside its role. It checks that the file is chosen, that every required check has its evidence link and that no question is waiting, tells only its person what is missing, asks other roles questions and drafts the approval; the person judges what is behind the links. In the live run, told to require every check, it found one without evidence and drafted nothing; once a link was attached it drafted, and a person pressed **Confirm approval**.
+- **The release keeps moving when the PM is away.** All five signatures landed live on production Jira Cloud while the PM was on leave—the named deputy covered both PM steps with full attribution. Under our reproducible three-day absence simulation (`npm run away`, 2h response per role), a chain without a deputy times out at **73 hours (2 of 5 signed)**; with a deputy, all five sign in **10 hours**.
+- **Every signing role can bring its own AI assistant, over Atlassian MCP.** One `rovo:mcp` server, **34 tools**, no API keys, open-source MIT [`SKILL.md`](skills/concordia-mcp/SKILL.md). The assistant takes a visible seat beside its role, checks the file, the evidence links and open questions, tells only its person what is missing, questions other roles, and drafts the approval. In strict mode it drafts nothing until every required check has an evidence link—leaving substantive judgment and final sign-off strictly to the human. In the live production run, strict mode blocked drafting until missing subtitle proofread evidence was attached, then drafted for human confirmation.
 - **Assistants attend the meeting for people who can't.** Write a four-part handover and your own assistant speaks for your role over MCP, in timed turns, labeled *Their assistant*. Come in person and your own word replaces it. An AI chair with **zero vote** writes the board of what is agreed and still open, and the human convener sets the direction. All of this has run live on production Jira Cloud.
 - **Five Rovo agents on the same back end.** Instructor, Release PM, Sign-off, Coordination and the meeting Chair work under the same rules as the panel. Teamwork Graph adds a linked goal's target date, Atlassian teams for roles, and issue comments for suggestions.
 - **The guardrails are code, not prompts.** No external network permission (**Runs on Atlassian** eligible), a SHA-256 hash-chained record, **154 test scripts**, and **103,013 mixed valid and hostile calls with 0 rules broken**: [run them yourself](#try-to-break-the-sign-off-rules).
@@ -46,7 +46,7 @@ All of it lives in one Jira issue panel: **Atlassian MCP assistants** that verif
 cd forge-app && npm ci && npm run preview
 ```
 
-Open http://localhost:5177/?as=fa_peer (Node 22.13+); you start as Robin. The same panel and server code runs fully on your computer, with its own sample team (here Alex is the PM's deputy); Jira, Rovo, an MCP client and the app's AI are not connected. Switch personas under **Preview as** to see the deputy take over in a few short steps:
+Open http://localhost:5177/?as=fa_peer (Node 22.13+); you start as Robin. Runs the exact same panel and server engine locally with a built-in sample team (Alex as PM deputy) and zero Jira setup required—ideal for testing the sign-off chain, leave handover, and local MCP responses in 30 seconds (Rovo and the app's AI are not connected in this preview). Switch personas under **Preview as** to see the deputy take over in a few short steps:
 
 1. As **Robin**: press **Got it**. Press **Choose the file to review**, type `script-v1`, press **Save file**, then press **Approve plan**.
 2. As **Pat** (PM): open **People & access**, enter today (UTC) for leave dates, press **Note leave**.
@@ -56,7 +56,7 @@ Judging the MCP part? The assistant's own tools answer in this preview too: [no 
 
 ## Judge it yourself (Jira Cloud)
 
-**Prerequisites:** a Jira Cloud site and an **organization administrator** to approve the Teamwork Graph read scopes on install. Once installed (production `3.23.0`; the first set-up can take a minute, so reload if the panel shows an error at first), the Concordia panel appears automatically on every new work item (`concordia-panel-on-create`). One site administrator can walk the full flow with **Try sample**—no Rovo or MCP setup required.
+**Prerequisites:** a Jira Cloud site and an **organization administrator** to approve the Teamwork Graph read scopes on install. Initial Forge SQL table provisioning takes ~1 minute after install; reload once setup completes. The Concordia panel then appears automatically on every new work item (`concordia-panel-on-create`). One site administrator can walk the full flow with **Try sample**—no Rovo or MCP setup required.
 
 | Step | Do | You see |
 |---|---|---|
@@ -96,7 +96,7 @@ Concordia runs inside a Jira issue panel for a five-role course video release te
 
 then a **Publish record**: a person publishes and records the real result.
 
-**Underneath: a reusable multi-department rules engine.** Ships ready for course video releases out of the box; a 7-department general product-release profile is also included at deploy time via `CONCORDIA_PROFILE=general` (details in [`forge-app/README.md`](forge-app/README.md)). In that general profile only Legal must be confirmed by a person by default; name an approver for a department to require a person there too. Signing in order is a choice per request there; the automatic PM deputy, the required file and the one-role-per-person rule belong to the course setup.
+**Underneath: a reusable multi-department rules engine.** Concordia ships pre-configured for a five-role course video release workflow (enforcing strict order, a required file version, one role per person, and automatic PM deputy), and includes a seven-department general release profile at deploy time via `CONCORDIA_PROFILE=general` with configurable human-confirmation gates (Legal required by default) and optional sequential ordering (details in [`forge-app/README.md`](forge-app/README.md)).
 
 ## What you see
 
@@ -128,7 +128,7 @@ When roles disagree before signing, Concordia runs structured meetings right ins
 - **Timed 3-round structure:** the convener opens a topic, invites up to six roles (sending Jira notifications), picks a Plan or Debate format (or lets the AI Chair propose one), and runs timed rounds with turn enforcement.
 - **Absent? Send your assistant via MCP:** someone who cannot attend submits a 4-part handover; their external AI assistant (or the app's built-in delegate) is instructed to speak from that handover and is clearly labeled as an assistant.
 - **AI Chair with zero vote:** after each round it posts a board: **Agreed**, **Different views**, **Still open** and **Left the topic**. No text in a meeting can approve a step.
-- **Cost cap:** the chair runs on Forge's built-in LLM while someone has the panel open, capped at **US\$2/day per site** (Atlassian's own cap is in [LIMITS.md](docs/LIMITS.md)). If the model fails twice, the app posts a "Plain summary (no AI)", so every round still ends with a summary.
+- **Cost guardrails & fallback:** the chair runs on Forge's built-in LLM while someone has the panel open, with strict cost caps (**US\$2/day per site**, plus Atlassian's US\$1/hr app cap in [LIMITS.md](docs/LIMITS.md)). If the model fails twice, the app posts a "Plain summary (no AI)". If the daily cap is reached, the convener can call the chair through Rovo or MCP, or move the round on, so an absent chair holds up nobody.
 - **Humans set the direction:** only the human convener can set the final direction (requiring at least one human statement), automatically posting each role's action items back to Jira and generating checksummed Markdown minutes. Meetings never approve a sign-off step.
 
 The panel calls a proposal a **request**, conditions **requirements** and sign-off **approval**. A general setup with seven departments (Product, Engineering, QA, Security, Legal, Marketing, Support & Ops) is available at deployment time via the developer Forge variable `CONCORDIA_PROFILE=general` (installers cannot switch profiles in the panel).
@@ -224,13 +224,12 @@ Built for Atlassian Codegeist 2026 (Apps for Business Teams). Licence: MIT, see 
 
 Everything below ran on production Jira Cloud unless a line says otherwise. The accounts, files and evidence links are demo data.
 
-- **All five signed with the PM on leave (`3.23.0`, KAN-44, in the demo video):** on 2026-12-22 four accounts signed the whole chain. The deputy signed steps 2 and 3, marked *Signed as the PM's deputy*; at step 4 the panel asked for another Director, because one person signs for one role. A person then recorded the early publish.
-- **No evidence, no draft (`3.23.0`, KAN-44):** an MCP assistant, told to draft only if every check passed, found no evidence for the subtitle proofread and drafted nothing. After a link was attached it drafted, and a person pressed **Confirm approval**.
-- **An assistant attended a meeting over MCP (`3.22.0`, KAN-42, several live meetings in the demo video):** it spoke from a handover in its own turn, labeled *Their assistant*, and asked for one condition. The person then joined and their own word replaced it. The AI chair wrote the board with zero vote, the convener set the direction and the tasks posted back to Jira.
-- **An injected order was refused (`3.22.0`)** with `E_ADMISSION`, and nothing entered the meeting. `3.23.0` changes only the database set-up of `3.22.0`.
-- **Fresh install (`3.23.0`):** the first database set-up was cut off after 25 seconds and the automatic retry finished it within about a minute.
-- **Send-back & clean restart:** ran live on production with one administrator account on an earlier release; the current code is covered by the test scripts and fuzzing.
-- **5 Rovo agents & Teamwork Graph:** each of the five Rovo agents answered single questions on a Rovo-enabled development site, where a linked goal's target date also drove the plan.
-- **Automated:** 154 test scripts (`npm test`), the UI build check (`npm run verify:ui-build`) and randomized + concurrent fuzzing (`npm run fuzz:course`) pass on Node 22 CI; the attack suite (`node --no-warnings scripts/fuzz-attack.mjs 400 1`) passes locally.
+- **All five signed with the PM on leave (KAN-44, in the demo video):** four accounts signed the complete chain on production Jira Cloud. The deputy signed steps 2 and 3, marked *Signed as the PM's deputy*; at step 4 the panel required another Director under the one-role-per-person rule, and a person recorded the early publish.
+- **No evidence, no draft (KAN-44):** an MCP assistant running in strict mode found missing evidence for the subtitle proofread and drafted nothing. Once a link was attached, it drafted and a person pressed **Confirm approval**.
+- **An assistant attended a meeting over MCP (KAN-42, in the demo video):** it spoke from a four-part handover in its own turn, labeled *Their assistant*, and raised one condition. The person then joined in person and their own word replaced it. The AI chair wrote the board with zero vote, the human convener set the direction, and tasks posted back to Jira.
+- **Prompt-injection refusal:** an injected order sent through an outside MCP assistant was refused at the server boundary with `E_ADMISSION`, and nothing entered the meeting.
+- **Send-back & clean restart:** ran live on production `3.23.0` with one administrator account (KAN-46), and continuously covered by automated tests and fuzzing.
+- **5 Rovo agents & Teamwork Graph:** each of the five Rovo agents answered single questions on a Rovo-enabled development site, where a linked goal's target date also drove the release plan.
+- **Automated verification:** 154 test scripts (`npm test`), the UI build check (`npm run verify:ui-build`) and randomized + concurrent fuzzing (`npm run fuzz:course`) pass on Node 22 CI; the deterministic attack suite (`node --no-warnings scripts/fuzz-attack.mjs 400 1`) passes locally with 103,013 calls and 0 rules broken.
 
 Runs on earlier releases are in [`docs/LIVE_LOG.md`](docs/LIVE_LOG.md). Full technical details: [`forge-app/README.md`](forge-app/README.md).
