@@ -458,7 +458,7 @@ modules:
       name: "Submit release window"
       function: submitReleaseWindow
       actionVerb: "CREATE"
-      description: "WRITES. For roles that set release timing (e.g. pm_review, pm_final). State when the release should ship. Do not use for required checks or review durations."
+      description: "WRITES. For the role that sets release timing (pm_review in the course setup). State when the release should ship. Do not use for required checks or review durations."
       inputs:
         dept:
           title: "Your role"
