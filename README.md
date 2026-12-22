@@ -6,7 +6,7 @@ Concordia is a Forge app for Jira Cloud for any release that needs several peopl
 
 | | |
 |---|---|
-| **Demo video** | [Watch the 4:53 demo on YouTube](https://youtu.be/TtfMCZQds2M): five signatures with the PM on leave, and an assistant that attends the meeting over MCP |
+| **Demo video** | [Watch the 4:29 demo on YouTube](https://youtu.be/gkg-J8U4PDM): five signatures with the PM on leave, and an assistant that attends the meeting over MCP |
 | **Install link** (Jira Cloud) | [Install Concordia][install] (needs a Jira Cloud site and an organization administrator) |
 | **Category** | Apps for Business Teams · **Bonus prize:** Best app with Atlassian MCP |
 | **Try locally (30 seconds)** | Clone this repository, then `cd forge-app && npm ci && npm run preview` (Node 22.13+) |
@@ -15,10 +15,10 @@ Concordia is a Forge app for Jira Cloud for any release that needs several peopl
 
 ## Why Concordia Stands Out
 
-- **The release keeps moving when the PM is away.** All five signatures landed live on production Jira Cloud while the PM was on leave—the named deputy covered both PM steps with full attribution. Under our reproducible three-day absence simulation (`npm run away`, 2h response per role), a chain without a deputy times out at **73 hours (2 of 5 signed)**; with a deputy, all five sign in **10 hours**.
+- **The release keeps moving when the PM is away.** All five signatures landed live on production Jira Cloud while the PM was on leave—the named deputy covered both PM steps with full attribution. Under our reproducible three-day absence simulation (`npm run away`, 2h response per role), a chain without a deputy uses up the app's 72-hour window and is escalated at **73 hours (2 of 5 signed)**, still unfinished; with a deputy, all five sign in **10 hours**.
 - **Every signing role can bring its own AI assistant, over Atlassian MCP.** One `rovo:mcp` server, **34 tools**, no API keys, open-source MIT [`SKILL.md`](skills/concordia-mcp/SKILL.md). The assistant takes a visible seat beside its role, checks the file, the evidence links and open questions, tells only its person what is missing, questions other roles, and drafts the approval. In strict mode it drafts nothing until every required check has an evidence link—leaving substantive judgment and final sign-off strictly to the human. In the live production run, strict mode blocked drafting until missing subtitle proofread evidence was attached, then drafted for human confirmation.
 - **Assistants attend the meeting for people who can't.** Write a four-part handover and your own assistant speaks for your role over MCP, in timed turns, labeled *Their assistant*. Come in person and your own word replaces it. An AI chair with **zero vote** writes the board of what is agreed and still open, and the human convener sets the direction. All of this has run live on production Jira Cloud.
-- **Five Rovo agents on the same back end.** Instructor, Release PM, Sign-off, Coordination and the meeting Chair work under the same rules as the panel. They are on screen at [4:02–4:10 in the demo video](https://youtu.be/TtfMCZQds2M?t=242), on a Rovo-enabled development site. Teamwork Graph adds a linked goal's target date, Atlassian teams for roles, and issue comments for suggestions.
+- **Five Rovo agents on the same back end.** Instructor, Release PM, Sign-off, Coordination and the meeting Chair work under the same rules as the panel. They are on screen at [3:40–3:46 in the demo video](https://youtu.be/gkg-J8U4PDM?t=220), on a Rovo-enabled development site. Teamwork Graph adds a linked goal's target date, Atlassian teams for roles, and issue comments for suggestions.
 - **The guardrails are code, not prompts.** No external network permission (**Runs on Atlassian** eligible), a SHA-256 hash-chained record, **154 test scripts**, and **103,013 mixed valid and hostile calls with 0 rules broken**: [run them yourself](#try-to-break-the-sign-off-rules).
 
 ## The problem
@@ -79,7 +79,7 @@ Judging the MCP part? The assistant's own tools answer in this preview too: [no 
 | Design | [What you see](#what-you-see): one panel, whose turn it is, one solid button, light & dark themes |
 | Potential impact | [The problem](#the-problem): all five signed with the PM on leave; the same rules engine serves other departments |
 | Innovation | [What you see](#what-you-see): per-role MCP assistant seats, AI-chaired meetings with zero vote, automatic PM deputy · [MCP skill](skills/concordia-mcp/SKILL.md) |
-| Presentation | [Demo video](https://youtu.be/TtfMCZQds2M) and [Judge it yourself](#judge-it-yourself-jira-cloud) |
+| Presentation | [Demo video](https://youtu.be/gkg-J8U4PDM) and [Judge it yourself](#judge-it-yourself-jira-cloud) |
 | **Bonus: Best app with Atlassian MCP** | 1 `rovo:mcp` server, **34 tools** (16 read-only, 18 write), zero API keys, open-source MIT [`SKILL.md`](skills/concordia-mcp/SKILL.md) |
 | **Rovo agents** | **5 `rovo:agent` modules** + **1 shared `rovo:skill`** (`concordia-comment-to-condition`, used by the four course agents) on the same Forge service layer |
 | **Teamwork Graph** | **6 read-only scopes** reading linked Goals (target dates drive the plan), Teams (batch role assignment), and recent issue comments |
